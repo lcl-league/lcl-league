@@ -3,4 +3,4 @@
  "message": "We're upgrading LCL tonight. Predictions, Fantasy and gold claiming stay open. Everything else reopens at 9:00 AM IST.",
  "message_ml": "ഇന്ന് രാത്രി LCL അപ്‌ഗ്രേഡ് ചെയ്യുന്നു. പ്രവചനങ്ങൾ, ഫാന്റസി, ഗോൾഡ് ക്ലെയിം എന്നിവ തുറന്നിരിക്കും. മറ്റെല്ലാം നാളെ രാവിലെ 9 മണിക്ക് (IST) തുറക്കും.",
  "services": "Predictions, Fantasy and gold claiming stay open",
- "notice_hours": 0, "allow": ["predict", "fantasy", "rewards"], "noInstall": true}
+ "notice_hours": 0, "allow": ["predict", "fantasy", "rewards"], "blockInstall": true}
