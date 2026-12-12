@@ -29,10 +29,10 @@
     if (!onAccount || appBlocked) {           // whole page closed: maintenance screen with links to what stays open
       if (!ov) {
         ov = document.createElement('div'); ov.className = 'lclm-ov';
-        ov.innerHTML = `<div class="lclm-box"><div class="lclm-ic">${appBlocked ? '📲' : '🛠️'}</div><h2></h2><p class="m1"></p><p class="m2"></p><div class="lclm-go"></div><div class="lclm-cd"><small>OPENS IN</small><span></span></div></div>`;
-        ov.querySelector('h2').textContent = appBlocked ? 'The LCL app opens at ' + until : (cfg.title || 'Website maintenance');
-        ov.querySelector('.m1').textContent = appBlocked ? 'The app is closed for maintenance. Meanwhile you can use Predictions, Fantasy and gold claiming on the website in your browser.' : (cfg.message || '');
-        ov.querySelector('.m2').textContent = appBlocked ? '' : (cfg.message_ml || '');
+        ov.innerHTML = `<div class="lclm-box"><div class="lclm-ic">🛠️</div><h2></h2><p class="m1"></p><p class="m2"></p><div class="lclm-go"></div><div class="lclm-cd"><small>OPENS IN</small><span></span></div></div>`;
+        ov.querySelector('h2').textContent = cfg.title || 'Website maintenance';
+        ov.querySelector('.m1').textContent = cfg.message || '';
+        ov.querySelector('.m2').textContent = cfg.message_ml || '';
         const go = ov.querySelector('.lclm-go');
         open.forEach(([ic, t, u]) => { const x = document.createElement('a'); x.className = 'lclm-btn'; x.textContent = ic + ' ' + t; x.href = new URL(u, location.href).href; if (appBlocked) x.target = '_blank'; go.appendChild(x); });
         document.body.appendChild(ov); if (bar) { bar.remove(); bar = null; }
