@@ -26,8 +26,8 @@
     const allow = cfg.allow, ist = d => d.toLocaleTimeString([], { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }), until = ist(new Date(b)) + ' IST';
     const open = allow.map(k => LABEL[k]).filter(Boolean);
     if (cfg.noInstall) blockInstall(true);
-    const appBlocked = cfg.noInstall && standalone();
-    if (!onAccount || appBlocked) {           // whole page closed: maintenance screen with links to what stays open
+    const appBlocked = cfg.noInstall && standalone() && !onAccount;   // the account page always stays usable
+    if (!onAccount) {           // whole page closed: maintenance screen with links to what stays open
       if (!ov) {
         ov = document.createElement('div'); ov.className = 'lclm-ov';
         ov.innerHTML = `<div class="lclm-box"><div class="lclm-ic">🛠️</div><h2></h2><p class="m1"></p><p class="m2"></p><div class="lclm-go"></div><div class="lclm-cd"><small>OPENS IN</small><span></span></div></div>`;
