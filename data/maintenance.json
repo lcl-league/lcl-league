@@ -1,2 +1,6 @@
-{"from": "2026-12-08T20:30:00+05:30", "to": "2026-12-08T20:30:00+05:30", "cancelled": true,
- "title": "", "message": "", "message_ml": "", "notice_hours": 0}
+{"from": "2026-12-12T21:15:00+05:30", "to": "2026-12-13T09:00:00+05:30", "cancelled": false,
+ "title": "🛠️ LCL maintenance",
+ "message": "We're upgrading LCL tonight. Predictions, Fantasy and gold claiming stay open. Everything else, and installing the LCL app, reopens at 9:00 AM IST.",
+ "message_ml": "ഇന്ന് രാത്രി LCL അപ്‌ഗ്രേഡ് ചെയ്യുന്നു. പ്രവചനങ്ങൾ, ഫാന്റസി, ഗോൾഡ് ക്ലെയിം എന്നിവ തുറന്നിരിക്കും. മറ്റെല്ലാം നാളെ രാവിലെ 9 മണിക്ക് (IST) തുറക്കും.",
+ "services": "Predictions, Fantasy and gold claiming stay open",
+ "notice_hours": 0, "allow": ["predict", "fantasy", "rewards"], "noInstall": true}

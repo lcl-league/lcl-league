@@ -652,8 +652,17 @@ function tabsFor(role) {
   const t = [['home', 'Home'], ['predict', 'Predictions'], ['fantasy', 'Fantasy'], ['board', 'Leaderboard'], ['rewards', '🎁 Rewards'], ['top4', 'Top 4 pick'], ['alerts', '🔔 Alerts'], ['profile', 'Profile'], ['security', 'Security']];
   if (role === 'team_owner' || role === 'admin') t.splice(0, 0, ['team', role === 'admin' ? 'Teams' : 'My Team'], ['votes', 'Votes']);
   if (role === 'admin') t.splice(0, 0, ['users', 'Users'], ['approvals', 'Approvals'], ['matches', 'Matches'], ['notify', '📣 Notify'], ['stats', 'Statistics'], ['log', 'Activity log']);
+  const al = maintAllow();   // partial maintenance: fans see only the sections that stay open (admins see everything)
+  if (al && role !== 'admin') return t.filter(x => al.includes(x[0]));
   return t;
 }
+function maintAllow() {
+  const c = window.LCL_MAINT; if (!c || !Array.isArray(c.allow) || c.cancelled) return null;
+  const n = Date.now(); if (n < Date.parse(c.from) || n >= Date.parse(c.to)) return null;
+  try { if (localStorage.getItem('lcl-maint-off') === '1') return null; } catch (_) { }
+  return c.allow;
+}
+window.addEventListener('lcl-maint', () => { if (S.profile && $('#view')) renderDash(); });
 function mqRun(root) {
   $$('.mq', root || document).forEach(e => { const i = e.firstElementChild; if (!i) return; const d = i.scrollWidth - e.clientWidth;
     if (d > 2) { e.classList.add('run'); e.style.setProperty('--d', -(d + 6) + 'px'); e.style.setProperty('--t', Math.max(5, d / 18 + 3).toFixed(1) + 's'); } else e.classList.remove('run'); });
@@ -664,7 +673,7 @@ function renderDash() {
   const p = S.profile, tabs = tabsFor(p.role);
   if (!S.tab && /^#top4/.test(location.hash)) S.tab = 'top4';
   { const q = new URLSearchParams(BOOT_SEARCH); if (!S.tab && q.get('tab')) S.tab = q.get('tab'); if (q.get('survey') && !S.svAsk) { S.svAsk = 1; setTimeout(() => { if (surveyOpen()) openSurvey(); }, 1500); } }
-  if (!S.tab || !tabs.some(t => t[0] === S.tab)) S.tab = 'home';
+  if (!S.tab || !tabs.some(t => t[0] === S.tab)) S.tab = tabs.some(t => t[0] === 'home') ? 'home' : tabs[0][0];
   const firstUser = tabs.findIndex(t => t[0] === 'predict');
   app.innerHTML = `<header class="top"><a class="logo" href="${esc(CFG.siteUrl)}" title="Back to LCL site"><img src="${LOGO}" alt=""><b>LCL <em>Account</em></b></a>
     <button type="button" class="coinchip" ${S.wallet ? '' : 'hidden'} data-act="coins" title="Your gold coins, diamonds and next free coin"><span class="cc-row">🪙 <b data-coins>${S.wallet ? c4(S.wallet.coins) : '–'}</b><i class="cc-sep"></i>💎 <b data-dia>${S.wallet ? S.wallet.diamonds || 0 : 0}</b></span><span class="cc-t" data-bonus>⛏ --</span><i class="cc-p" aria-hidden="true"><i data-bonusbar></i></i></button><button type="button" class="bell" data-act="notices" title="Notifications">🔔<i data-nc hidden></i></button><div class="who"><span class="chip ${p.role}">${esc(roleName(p.role))}${p.team ? ' · ' + esc(p.team) : ''}</span><span class="nm">${esc(p.full_name)}</span>${avatar(S.photo, p.full_name)}</div>
@@ -2286,7 +2295,7 @@ function pushHelp() {
 }
 // after sign-in: invite once every 3 days until the fan decides (never asks the browser without a tap)
 async function pushPrompt() {
-  if (PUSH.inClaude || api.mode === 'demo') return;
+  if (PUSH.inClaude || api.mode === 'demo' || maintAllow() || window.LCL_NOINSTALL) return;
   if (Date.now() - +(ls.get('lcl.pushLater') || 0) < 3 * 864e5) return;
   const guide = PUSH.ios && !PUSH.standalone();
   if (!guide && (!PUSH.supported() || PUSH.perm() !== 'default')) return;
@@ -2340,7 +2349,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 VIEWS.alerts = async () => {
   const [prefs, list, devs, here] = await Promise.all([api.notifPrefs().catch(() => null), api.notifs(200).catch(() => []), api.myDevices().catch(() => []), pushHere().catch(() => false)]);
   S.cache.nlist = list; const f = S.cache.nf || 'all', shown = list.filter(n => nIn(n.category, f)), unread = list.filter(n => !n.read).length;
-  const perm = PUSH.perm(), canInstall = !!window.__lclInstall && !PUSH.standalone();
+  const perm = PUSH.perm(), canInstall = !!window.__lclInstall && !PUSH.standalone() && !window.LCL_NOINSTALL;
   let state;
   if (PUSH.inClaude) state = `<p class="muted">Turn on phone notifications on the LCL website: <b>https://lcl-league.github.io/lcl-league/account.html?tab=alerts</b></p>`;
   else if (PUSH.ios && !PUSH.standalone()) state = `<p class="muted">On iPhone, notifications work in the installed LCL app (iOS 16.4 or later).</p><button class="btn gold" data-act="nios">📱 How to install LCL on iPhone</button>`;
