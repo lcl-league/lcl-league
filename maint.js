@@ -2,7 +2,8 @@
 // Admin preview: open any page with ?maint=off once to bypass on that device (?maint=on to undo).
 (function () {
   try { const q = new URLSearchParams(location.search).get('maint'); if (q === 'off') localStorage.setItem('lcl-maint-off', '1'); if (q === 'on') localStorage.removeItem('lcl-maint-off'); } catch (_) {}
-  let bypass = false; try { bypass = localStorage.getItem('lcl-maint-off') === '1'; } catch (_) {}
+  // admins (signed in on this device) and ?maint=off never see maintenance
+  let bypass = false; try { bypass = localStorage.getItem('lcl-maint-off') === '1' || localStorage.getItem('lcl-admin') === '1'; } catch (_) {}
   const css = `.lclm-ov{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(900px 700px at 80% -10%,#2a3f8f 0,transparent 60%),linear-gradient(180deg,#0a1230,#060b1f);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;text-align:center}
 .lclm-box{max-width:460px}.lclm-ic{font-size:64px}.lclm-box h2{margin:10px 0 8px;font-size:28px;color:#f5c542}.lclm-box p{margin:8px 0;line-height:1.5;color:#c9d3f5;font-size:16px}
 .lclm-cd{margin-top:16px;font-size:34px;font-weight:800;letter-spacing:2px;color:#fff}.lclm-cd small{display:block;font-size:12px;letter-spacing:1px;color:#8ea0d8;font-weight:600}
@@ -14,7 +15,7 @@
   let cfg = null, ov = null, bar = null;
   const LABEL = { predict: ['🎯', 'Predictions', 'account.html?tab=predict'], fantasy: ['🏆', 'Fantasy', 'account.html?tab=fantasy'], rewards: ['🪙', 'Claim gold', 'account.html?tab=rewards'] };
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const onAccount = /account\.html/.test(location.pathname);
+  const onAccount = /\/account(\.html)?\/?$/.test(location.pathname) || !!document.querySelector('script[src*="account.js"]');
   let partial = false, pbar = null, noInst = false;
   function blockInstall(on) {
     if (on === noInst) return; noInst = on; window.LCL_NOINSTALL = on;
@@ -44,6 +45,7 @@
       document.body.appendChild(pbar); document.body.style.paddingTop = (pbar.offsetHeight) + 'px';
     }
   }
+  window.addEventListener('lcl-admin', () => { bypass = true; if (ov) { ov.remove(); ov = null; } if (pbar) { pbar.remove(); pbar = null; document.body.style.paddingTop = ''; } if (noInst) { noInst = false; window.LCL_NOINSTALL = false; document.querySelectorAll('link[rel=x-manifest-off]').forEach(l => { l.rel = 'manifest'; l.href = l.dataset.href; }); } });
   function tick() {
     if (!cfg) return;
     const now = Date.now(), a = Date.parse(cfg.from), b = Date.parse(cfg.to);

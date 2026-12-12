@@ -659,7 +659,7 @@ function tabsFor(role) {
 function maintAllow() {
   const c = window.LCL_MAINT; if (!c || !Array.isArray(c.allow) || c.cancelled) return null;
   const n = Date.now(); if (n < Date.parse(c.from) || n >= Date.parse(c.to)) return null;
-  try { if (localStorage.getItem('lcl-maint-off') === '1') return null; } catch (_) { }
+  try { if (localStorage.getItem('lcl-maint-off') === '1' || localStorage.getItem('lcl-admin') === '1') return null; } catch (_) { }
   return c.allow;
 }
 window.addEventListener('lcl-maint', () => { if (S.profile && $('#view')) renderDash(); });
@@ -670,7 +670,9 @@ function mqRun(root) {
 new MutationObserver(() => { clearTimeout(mqRun.t); mqRun.t = setTimeout(() => mqRun(), 150); }).observe(document.documentElement, { childList: true, subtree: true });
 addEventListener('resize', () => mqRun());
 function renderDash() {
-  const p = S.profile, tabs = tabsFor(p.role);
+  const p = S.profile;
+  try { const was = localStorage.getItem('lcl-admin') === '1', isA = p.role === 'admin'; localStorage.setItem('lcl-admin', isA ? '1' : '0'); if (isA && !was) window.dispatchEvent(new Event('lcl-admin')); } catch (_) { }
+  const tabs = tabsFor(p.role);
   if (!S.tab && /^#top4/.test(location.hash)) S.tab = 'top4';
   { const q = new URLSearchParams(BOOT_SEARCH); if (!S.tab && q.get('tab')) S.tab = q.get('tab'); if (q.get('survey') && !S.svAsk) { S.svAsk = 1; setTimeout(() => { if (surveyOpen()) openSurvey(); }, 1500); } }
   if (!S.tab || !tabs.some(t => t[0] === S.tab)) S.tab = tabs.some(t => t[0] === 'home') ? 'home' : tabs[0][0];
