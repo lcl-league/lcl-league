@@ -1,6 +1,107 @@
 {
  "lineups": [
   {
+   "date": "2026-12-13",
+   "team": "DC",
+   "players": [
+    "vishnu leo",
+    "althaf",
+    "rafi",
+    "sabir",
+    "sherwin t jacob",
+    "ashwin",
+    "jesin"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "team": "SRH",
+   "players": [
+    "mushfik lcl",
+    "ashin",
+    "mowglee",
+    "jabir",
+    "albin lcl",
+    "shabi lcl",
+    "abhilash"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "team": "RR",
+   "players": [
+    "mishalu vk",
+    "subin lcl",
+    "muhammad ali",
+    "anas",
+    "binshad",
+    "hari krishnan lcl",
+    "fahad lcl"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "team": "PBKS",
+   "players": [
+    "fasal",
+    "midlaj",
+    "thoufeeq",
+    "thebseer",
+    "muhammed shibili",
+    "shibili ameen",
+    "churami"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "team": "KKR",
+   "players": [
+    "gokul",
+    "shameer mon",
+    "sajith sv",
+    "arshu",
+    "mubashir",
+    "neethish",
+    "shan"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "team": "GT",
+   "players": [
+    "mohammed jaseel",
+    "jishnu jm 10",
+    "jasim",
+    "nizam",
+    "mashood lcl",
+    "sanal lcl"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "team": "LSG",
+   "players": [
+    "shoukath ali lcl",
+    "ashiq",
+    "safreen",
+    "arif ag7",
+    "harishankar",
+    "aswin"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "team": "CSK",
+   "players": [
+    "vipin",
+    "ajmal khan",
+    "shaafi",
+    "rahfan",
+    "subaidha",
+    "akhil joy"
+   ]
+  },
+  {
    "date": "2026-12-12",
    "team": "MI",
    "players": [
