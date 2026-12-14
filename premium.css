@@ -540,3 +540,13 @@ nav.tabs{background:rgba(6,14,36,.97);-webkit-backdrop-filter:blur(12px);backdro
 .np-ph{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.12);backdrop-filter:blur(10px);border-radius:16px;padding:12px}
 .np-ph img{width:36px;height:36px;border-radius:9px;flex:none}.np-ph div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .np-ph b{font-size:11px;color:#c9d2f5;font-weight:600}.np-ph strong{font-size:14px;color:#fff}.np-ph span{font-size:13px;color:#e3e8ff;line-height:1.35}
+
+/* ───────── scorecard uploads & invites ───────── */
+.sc-up{display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin:6px 0 10px}
+.sc-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);margin:6px 0}
+.sc-t{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sc-b{align-self:flex-start;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+.sc-b.ok{background:rgba(34,197,94,.15);color:#86efac}.sc-b.wait{background:rgba(255,215,0,.12);color:#ffd75e}.sc-b.err{background:rgba(239,68,68,.15);color:#fca5a5}.sc-b.off{background:rgba(148,163,184,.15);color:#cbd5e1}
+.inv-link{display:flex;gap:8px;align-items:center;margin:10px 0;padding:8px 8px 8px 12px;border-radius:12px;background:rgba(0,0,0,.25);border:1px dashed rgba(255,215,0,.4)}
+.inv-link code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#ffe9a8}
+.inv-ban{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:linear-gradient(90deg,rgba(255,215,0,.16),rgba(255,215,0,.06));border:1px solid rgba(255,215,0,.4);color:#fff3c4;font-size:14px;line-height:1.45}

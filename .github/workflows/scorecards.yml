@@ -1,0 +1,45 @@
+name: Publish uploaded scorecards
+# Admins upload STUMPS PDFs on the account page (📄 Scorecards). This job reads them,
+# updates the website data and publishes. Contests and predictions then settle automatically.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: scorecards
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Anything new?
+        id: q
+        run: python3 tools/ci_import.py --check >> "$GITHUB_OUTPUT"
+      - name: Tools
+        if: steps.q.outputs.work == '1'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          pip install -q playwright && python3 -m playwright install --with-deps chromium
+      - name: Read scorecards and rebuild
+        if: steps.q.outputs.work == '1'
+        run: |
+          python3 -m http.server 8796 >/dev/null 2>&1 &
+          sleep 2
+          python3 tools/ci_import.py
+      - name: Publish
+        if: steps.q.outputs.work == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "LCL scorecards"
+          git config user.email "lcl-league@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "Scorecard upload $(date -u +%Y-%m-%dT%H:%M)"
+          git pull --rebase -q && git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || true

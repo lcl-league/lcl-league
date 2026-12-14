@@ -299,6 +299,12 @@ async function liveApi() {
     async maintSet(a, b, m, s) { return ok(await sb.rpc('admin_maintenance', { p_start: a, p_end: b, p_message: m, p_services: s })); },
     async maintCancel() { ok(await sb.rpc('admin_maintenance_cancel')); },
     async notifTemplates() { const { data } = await sb.from('notification_templates').select('*').order('sort'); return data || []; },
+    async scQueue() { return ok(await sb.rpc('scorecard_queue')) || []; },
+    async scUpload(file) { const path = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.pdf'; const up = await sb.storage.from('scorecards').upload(path, file, { contentType: 'application/pdf', upsert: false }); if (up.error) throw new Error(up.error.message); return ok(await sb.rpc('admin_scorecard_add', { p_path: path, p_name: file.name })); },
+    async scRemove(id) { ok(await sb.rpc('admin_scorecard_remove', { p_id: id })); },
+    async myInvite() { return ok(await sb.rpc('my_invite')); },
+    async inviteInfo(c) { const { data } = await sb.rpc('invite_info', { p_code: c }); return data || null; },
+    async claimInvite(c) { return ok(await sb.rpc('claim_invite', { p_code: c })); },
     onNotif(uid, cb) { const ch = sb.channel('lcl-n-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + uid }, p => cb(p.new)).subscribe(); return () => { try { sb.removeChannel(ch); } catch (_) { } }; },
     async noticeMark(ids, state) { const { error } = await sb.rpc('notice_mark', { p_ids: ids, p_state: state }); if (error) throw new Error(friendly(error.message)); },
     async noticeAdd(kind, title, body, ends) { return ok(await sb.rpc('admin_notice_add', { p_kind: kind, p_title: title, p_body: body, p_ends: ends || null })); },
@@ -472,6 +478,7 @@ function demoApi() {
     async pushSubscribe() { }, async pushUnsubscribe() { }, async pushKey() { return null; }, async myDevices() { return []; }, async pushTest() { DN.unshift({ id: Date.now(), category: 'website', title: '🔔 Notifications are working!', body: 'Demo test', url: 'account.html?tab=alerts', priority: 'high', created_at: new Date().toISOString(), read: false }); }, async pushFlush() { return { sent: 0, failed: 0 }; },
     async notifyAdmin() { return { totals: { created: DN.length }, deliveries: { ok: 0, failed: 0 }, scheduled: [], batches: [], recent_auto: [], fans: [{ id: 'demo', name: 'Demo Member', devices: 0 }] }; },
     async notifySend(x) { return x.at ? { scheduled: 1 } : { sent: 1 }; }, async notifyCancel() { }, async maintSet() { }, async maintCancel() { }, async notifTemplates() { return []; },
+    async scQueue() { return []; }, async scUpload() { }, async scRemove() { }, async myInvite() { return { code: 'DEMO42', reward: 2, max: 10, earned: 1, friends: [{ name: 'Irfan', paid: true, done: true }, { name: 'Safreen', paid: false, done: false }] }; }, async inviteInfo() { return 'Fahad'; }, async claimInvite() { return 'ok'; },
     async surveyMine() { return null; }, async surveySubmit() { }, async surveyAll() { return []; },
     async coinsBoard() { return Object.entries(wal).sort((a, b) => b[1].coins - a[1].coins).map(([u, w]) => ({ name: (users.find(x => x.id === u)?.full_name || 'Member').split(' ')[0], coins: w.coins, is_me: u === me().id })); },
     async unsettled() { return []; },
@@ -603,6 +610,7 @@ function renderAuth(view, opt = {}) {
     <button class="btn gold wide">Continue</button></form><button class="lnk back" data-act="logout">Use a different account</button>`;
   app.innerHTML = `${sitelink}<div class="auth"><div class="card glass in">${body}</div></div>`;
   const f = $('input:not([type=hidden])', app); if (f && view !== 'login') f.focus({ preventScroll: true });
+  if (view === 'login' || view === 'register') setTimeout(() => inviteBanner(), 0);
 }
 
 async function onAuthForm(name, form, btn) {
@@ -651,7 +659,7 @@ async function onAuthForm(name, form, btn) {
 function tabsFor(role) {
   const t = [['home', 'Home'], ['predict', 'Predictions'], ['fantasy', 'Fantasy'], ['board', 'Leaderboard'], ['rewards', '🎁 Rewards'], ['top4', 'Top 4 pick'], ['alerts', '🔔 Alerts'], ['profile', 'Profile'], ['security', 'Security']];
   if (role === 'team_owner' || role === 'admin') t.splice(0, 0, ['team', role === 'admin' ? 'Teams' : 'My Team'], ['votes', 'Votes']);
-  if (role === 'admin') t.splice(0, 0, ['users', 'Users'], ['approvals', 'Approvals'], ['matches', 'Matches'], ['notify', '📣 Notify'], ['stats', 'Statistics'], ['log', 'Activity log']);
+  if (role === 'admin') t.splice(0, 0, ['users', 'Users'], ['approvals', 'Approvals'], ['matches', 'Matches'], ['scorecards', '📄 Scorecards'], ['notify', '📣 Notify'], ['stats', 'Statistics'], ['log', 'Activity log']);
   const al = maintAllow();   // partial maintenance: fans see only the sections that stay open (admins see everything)
   if (al && role !== 'admin') return t.filter(x => al.includes(x[0]));
   return t;
@@ -683,7 +691,7 @@ function renderDash() {
     <nav class="tabs" role="tablist">${tabs.map((t, i) => `${i === firstUser && i ? '<span class="sep"></span>' : ''}<button role="tab" data-act="tab" data-v="${t[0]}" class="${t[0] === S.tab ? 'on' : ''}" aria-selected="${t[0] === S.tab}">${t[1]}</button>`).join('')}</nav>
     <div class="ticker" hidden><div class="tk-in" data-ticker></div></div>
     <main id="view"></main>`;
-  showTab(); tickerLoad(); noticeCount(); rtStart(); pushSync();
+  showTab(); tickerLoad(); noticeCount(); rtStart(); pushSync(); inviteClaim();
 }
 async function showTab() {
   $$('.tabs button').forEach(b => { const on = b.dataset.v === S.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); });
@@ -1302,7 +1310,7 @@ async function settleGold() {
   return n;
 }
 const feeFor = m => m && Date.parse(m.starts_at) >= GOLD_FROM ? 1 : 0;
-const REASON = { birthday: '🎂 Birthday reward', anniversary: '💍 Anniversary reward', gift: '🎁 Gift from LCL', contest: '⚔️ Contest entry', welcome: '🎁 Welcome coins', bonus: '⏰ Login bonus', mining: '⛏ Gold mining', compensation: '⚠️ Compensation reward', christmas: '🎄 Christmas reward', newyear: '🎆 New Year reward', leaderboard: '🏆 Season prize', event: '🎉 Event reward', challenge: '🤝 Challenge entry', refund: '↩️ Refund', win: '🏆 Battle won' };
+const REASON = { birthday: '🎂 Birthday reward', anniversary: '💍 Anniversary reward', gift: '🎁 Gift from LCL', contest: '⚔️ Contest entry', welcome: '🎁 Welcome coins', bonus: '⏰ Login bonus', mining: '⛏ Gold mining', compensation: '⚠️ Compensation reward', christmas: '🎄 Christmas reward', newyear: '🎆 New Year reward', leaderboard: '🏆 Season prize', event: '🎉 Event reward', challenge: '🤝 Challenge entry', refund: '↩️ Refund', win: '🏆 Battle won', referral: '🎁 Invite reward' };
 // ---- contests: 🪙 Gold (3/5/10 battles + private challenges; 1 coin from 6 Dec, winner 2) and 💎 Diamond (admin-hosted, later)
 function fxMissing() {
   if (!FX) return [];
@@ -1552,7 +1560,8 @@ VIEWS.rewards = async () => {
   const feedSec = `<section class="sec glass"><h3>🏅 Recent winners · last 12 hours</h3>${feed.length ? `<div class="list">${feed.map(f => `<div class="kvl"><span>✅ <b>${esc(f.name)}</b> · ${REASON[f.reason] || esc(f.reason)}</span><span class="up">+🪙${c4(f.amount)}</span></div>`).join('')}</div>` : '<p class="faint">No rewards in the last 12 hours.</p>'}</section>`;
   const histSec = `<section class="sec glass"><h3>🧾 My reward history</h3>${lg.length ? `<div class="list">${lg.slice(0, 40).map(r => `<div class="kvl"><span>${REASON[r.reason] || esc(r.reason)} <span class="faint small">${new Date(r.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span><span class="${r.delta > 0 ? 'up' : 'dn'}">${r.delta > 0 ? '+' : ''}${c4(r.delta)}</span></div>`).join('')}</div>` : '<p class="faint">Nothing yet.</p>'}</section>`;
   const sv = surveyOpen() ? `<section class="sec glass"><h3>📝 LCL survey · ${SV_LABEL}</h3><p>Tell us what you think of the website — 2 minutes.</p><button type="button" class="btn gold" data-act="survey">Open the survey</button></section>` : '';
-  return hero('🎁 Rewards & transparency', 'Gold mining, reward pools, season prizes and every calculation in the open.') + `<div class="grid">${mineSec}${actSec}</div>${poolSec}${seasonSec}<div class="grid">${feedSec}${histSec}</div>${sv}`;
+  const invSec = await inviteSection();
+  return hero('🎁 Rewards & transparency', 'Gold mining, reward pools, season prizes and every calculation in the open.') + `<div class="grid">${mineSec}${actSec}</div>${invSec}${poolSec}${seasonSec}<div class="grid">${feedSec}${histSec}</div>${sv}`;
 };
 AFTER.rewards = () => bonusTick();
 
@@ -2465,5 +2474,68 @@ document.addEventListener('change', e => {
   if (t.matches('[data-act=naud]')) { const b = $('.na-fans'); if (b) b.hidden = t.value !== 'selected'; }
 });
 document.addEventListener('input', e => { const t = e.target; if (t.matches('[data-act=nfsearch]')) { const q = t.value.toLowerCase(); $$('.na-fl label').forEach(l => { l.hidden = !!q && !l.textContent.toLowerCase().includes(q); }); } });
+
+
+// ================================================================ 📄 admin: scorecard uploads (published by the website update job)
+VIEWS.scorecards = async () => {
+  const [q, st] = await Promise.all([api.scQueue().catch(() => []), fetch('data/uploads.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+  S.cache.scq = q;
+  const row = u => { const s = st[u.id] || {}, when = new Date(u.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const badge = u.removed ? (s.status === 'removed' ? '<span class="sc-b off">🗑 Removed</span>' : '<span class="sc-b wait">⏳ Removing…</span>')
+      : s.status === 'published' ? '<span class="sc-b ok">✅ Published</span>' : s.status === 'error' ? '<span class="sc-b err">⚠️ Not published</span>' : '<span class="sc-b wait">⏳ Waiting for website update</span>';
+    const info = s.status === 'published' ? `<b>${esc((s.teams || []).map(t => t.replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase())).join(' v '))}</b><br><span class="faint small">${esc(s.text || '')}${s.potm ? ' · POTM ' + esc(s.potm) : ''} · ${esc(String(s.date || '').replace('T', ' '))}${s.replaced ? ' · replaced the earlier copy' : ''}</span>`
+      : s.status === 'error' ? `<span class="faint small">${esc(s.error || '')}</span>` : `<span class="faint small">${esc(u.file_name || '')}</span>`;
+    return `<div class="sc-r"><div class="sc-t">${badge}<div>${info}</div><span class="faint small">Uploaded ${when}</span></div>${u.removed ? '' : `<button class="btn sm" data-act="scdel" data-v="${u.id}">Remove</button>`}</div>`; };
+  const waiting = q.some(u => !st[u.id] || (u.removed && (st[u.id] || {}).status !== 'removed'));
+  clearTimeout(S.scT); if (waiting) S.scT = setTimeout(() => { if (S.tab === 'scorecards') showTab(); }, 30000);
+  return hero('📄 Scorecards', 'Upload STUMPS match reports — the website updates by itself.') +
+    `<section class="sec glass"><h3>⬆️ Upload match reports</h3><p class="muted">Choose one or more <b>STUMPS “Match Report” PDFs</b>. The website reads them and publishes the results, stats, points table and player pages, usually within <b>5–15 minutes</b>. Fantasy contests and predictions then settle automatically within 10 minutes.</p>
+      <label class="btn gold sc-up"><input type="file" accept="application/pdf,.pdf" multiple data-act="scfile" hidden>📄 Choose PDF files</label>
+      <p class="faint small">Uploading the same match again replaces the earlier copy. Remove takes the match off the website.</p></section>
+    <section class="sec glass"><div class="nt-h"><h3>🕘 Recent uploads</h3><button class="lnk" data-act="tab" data-v="scorecards">↻ Refresh</button></div>
+      ${q.length ? `<div class="list">${q.slice().reverse().map(row).join('')}</div>` : '<p class="faint">No uploads yet.</p>'}</section>`;
+};
+document.addEventListener('change', async e => {
+  const t = e.target; if (!t.matches('[data-act=scfile]') || !t.files.length) return;
+  const files = [...t.files]; t.value = '';
+  const bad = files.filter(f => !/\.pdf$/i.test(f.name) || f.size > 5 * 1048576);
+  if (bad.length) return toast('Only PDF files up to 5 MB: ' + bad.map(f => f.name).join(', '), 'err');
+  let ok = 0;
+  for (const f of files) { try { await api.scUpload(f); ok++; } catch (err) { toast(f.name + ': ' + err.message, 'err'); } }
+  if (ok) toast(`⬆️ ${ok} scorecard${ok === 1 ? '' : 's'} uploaded — the website updates in 5–15 minutes`, 'ok');
+  showTab();
+});
+
+// ================================================================ 🎁 invite a friend
+const REF_IN = (new URLSearchParams(BOOT_SEARCH).get('ref') || '').trim().toUpperCase().slice(0, 12);
+if (REF_IN) ls.set('lcl.ref', REF_IN);
+async function inviteBanner() {
+  const c = ls.get('lcl.ref'); if (!c || S.profile || !api.inviteInfo) return;
+  const nm = await api.inviteInfo(c).catch(() => null); if (!nm || S.profile) return;
+  const host = $('.auth .brand') || $('.brand'); if (!host || $('.inv-ban')) return;
+  host.insertAdjacentHTML('afterend', `<div class="inv-ban">🎁 <b>${esc(nm)}</b> invited you! Create your account and make your first prediction — you both get <b>🪙2 gold</b>.</div>`);
+}
+async function inviteClaim() {
+  const c = ls.get('lcl.ref'); if (!c || !api.claimInvite) return;
+  const r = await api.claimInvite(c).catch(() => null);
+  if (r === 'ok') toast('🎁 Invite linked! Make your first prediction and you both get 🪙2 gold.', 'ok');
+  if (r && r !== 'inactive') ls.set('lcl.ref', '');
+}
+const inviteLink = code => `${CFG.siteUrl || 'https://lcl-league.github.io/lcl-league'}/account.html?ref=${code}`;
+async function inviteSection() {
+  const v = await api.myInvite().catch(() => null); if (!v) return '';
+  const link = inviteLink(v.code), wa = 'https://wa.me/?text=' + encodeURIComponent(`🏏 Join me on Legendary Cricket League! Predict matches, build fantasy teams and win gold. Sign up with my link and we both get 🪙2 gold: ${link}`);
+  const fr = v.friends || [];
+  return `<section class="sec glass inv"><h3>🎁 Invite friends · earn 🪙${v.reward} each</h3>
+    <p class="muted">Share your link. When a friend signs up and makes their <b>first prediction</b>, you <b>both</b> get 🪙${v.reward} gold. (Up to ${v.max} paid invites.)</p>
+    <div class="inv-link"><code>${esc(link)}</code><button class="btn sm" data-act="invcopy" data-v="${esc(link)}">Copy</button></div>
+    <div class="row" style="justify-content:flex-start"><a class="btn gold" href="${esc(wa)}" target="_blank" rel="noopener">📲 Share on WhatsApp</a></div>
+    <p class="faint small" style="margin-top:10px">Earned so far: <b>🪙${c4((+v.earned || 0) * v.reward)}</b> from ${+v.earned || 0} friend${+v.earned === 1 ? '' : 's'}</p>
+    ${fr.length ? `<div class="list">${fr.map(f => `<div class="kvl"><span>${esc(f.name)}</span><span class="faint small">${f.paid ? '✅ +🪙' + v.reward : f.done ? 'Limit reached' : '⏳ Waiting for first prediction'}</span></div>`).join('')}</div>` : ''}</section>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act=invcopy]'); if (!b) return; navigator.clipboard?.writeText(b.dataset.v).then(() => toast('Link copied ✓', 'ok'), () => toast(b.dataset.v, 'ok')); });
+document.addEventListener('click', async e => { const b = e.target.closest('[data-act=scdel]'); if (!b) return;
+  if (!await confirmBox('Remove this scorecard?', 'The match is taken off the website at the next update (5–15 minutes). Contests already settled are not changed.', 'Remove', 'red')) return;
+  api.scRemove(+b.dataset.v).then(() => { toast('Removed — the website updates in 5–15 minutes', 'ok'); showTab(); }).catch(err => toast(err.message, 'err')); });
 
 boot();
