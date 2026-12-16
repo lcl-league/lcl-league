@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-14T03:57:43.000Z",
+ "updated": "2026-12-16T05:06:05.000Z",
  "fixtures": [
   {
    "id": "s-2026-11-05-indiaa-irelandd",
@@ -805,6 +805,24 @@
  ],
  "matches": [
   {
+   "id": "bufb2364",
+   "date": "2026-09-18T18:00",
+   "tournament": "ENGLAND TOUR OF AUSTRALIA 2026",
+   "teams": [
+    "ENGLANDD",
+    "AUSTRALIAA LCL"
+   ]
+  },
+  {
+   "id": "vsup6928",
+   "date": "2026-09-19T18:00",
+   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
+   "teams": [
+    "NEWZEALANDD",
+    "SOUTH AFRICAA LCL"
+   ]
+  },
+  {
    "id": "zvpe3298",
    "date": "2026-09-22T18:00",
    "tournament": "IRELAND TOUR OF INDIA 2026",
@@ -814,155 +832,11 @@
    ]
   },
   {
-   "id": "iklt7972",
-   "date": "2026-10-02T10:35",
-   "tournament": "INDIA VS NEW ZEALAND 2026",
-   "teams": [
-    "INDIAA",
-    "NEWZEALANDD"
-   ]
-  },
-  {
-   "id": "hpyv9717",
-   "date": "2026-10-23T23:08",
+   "id": "vwms4917",
+   "date": "2026-09-23T18:00",
    "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
    "teams": [
-    "ENGLANDD",
-    "NEWZEALANDD"
-   ]
-  },
-  {
-   "id": "ktcn5174",
-   "date": "2026-11-05T18:31",
-   "tournament": "TRI SERIES 2026",
-   "teams": [
-    "IRELANDD",
-    "INDIAA"
-   ]
-  },
-  {
-   "id": "yojs8992",
-   "date": "2026-11-13T21:28",
-   "tournament": "SENA CUP 2026",
-   "teams": [
-    "NEWZEALANDD",
-    "AUSTRALIAA LCL"
-   ]
-  },
-  {
-   "id": "biim2294",
-   "date": "2026-11-10T20:46",
-   "tournament": "TRI SERIES 2026",
-   "teams": [
-    "IRELANDD",
-    "SRI LANKAA"
-   ]
-  },
-  {
-   "id": "ynmn5085",
-   "date": "2026-11-12T21:23",
-   "tournament": "TRI SERIES 2026",
-   "teams": [
     "SRI LANKAA",
-    "IRELANDD"
-   ]
-  },
-  {
-   "id": "qqwt6723",
-   "date": "2026-11-07T21:23",
-   "tournament": "SENA CUP 2026",
-   "teams": [
-    "NEWZEALANDD",
-    "SOUTH AFRICAA LCL"
-   ]
-  },
-  {
-   "id": "hroc3691",
-   "date": "2026-11-11T19:48",
-   "tournament": "SENA CUP 2026",
-   "teams": [
-    "NEWZEALANDD",
-    "ENGLANDD"
-   ]
-  },
-  {
-   "id": "olza1989",
-   "date": "2026-11-09T20:05",
-   "tournament": "SENA CUP 2026",
-   "teams": [
-    "SOUTH AFRICAA LCL",
-    "NEWZEALANDD"
-   ]
-  },
-  {
-   "id": "ediu1958",
-   "date": "2026-11-06T09:59",
-   "tournament": "SENA CUP 2026",
-   "teams": [
-    "AUSTRALIAA LCL",
-    "ENGLANDD"
-   ]
-  },
-  {
-   "id": "ftik1403",
-   "date": "2026-11-04T18:38",
-   "tournament": "SENA CUP 2026",
-   "teams": [
-    "SOUTH AFRICAA LCL",
-    "ENGLANDD"
-   ]
-  },
-  {
-   "id": "feie8119",
-   "date": "2026-11-09T09:01",
-   "tournament": "SENA CUP 2026",
-   "teams": [
-    "AUSTRALIAA LCL",
-    "ENGLANDD"
-   ]
-  },
-  {
-   "id": "sfof6374",
-   "date": "2026-11-14T04:47",
-   "tournament": "TRI SERIES 2026",
-   "teams": [
-    "SRI LANKAA",
-    "INDIAA"
-   ]
-  },
-  {
-   "id": "esvw6928",
-   "date": "2026-11-02T18:00",
-   "tournament": "INDIA VS SRI LANKA 2026",
-   "teams": [
-    "SRI LANKAA",
-    "INDIAA"
-   ]
-  },
-  {
-   "id": "jzvo5467",
-   "date": "2026-10-31T18:00",
-   "tournament": "INDIA VS SRI LANKA 2026",
-   "teams": [
-    "SRI LANKAA",
-    "INDIAA"
-   ]
-  },
-  {
-   "id": "sfem0882",
-   "date": "2026-10-29T08:39",
-   "tournament": "AUSTRALIA VS IRELAND 2026",
-   "teams": [
-    "IRELANDD",
-    "AUSTRALIAA LCL"
-   ]
-  },
-  {
-   "id": "bufb2364",
-   "date": "2026-09-18T18:00",
-   "tournament": "ENGLAND TOUR OF AUSTRALIA 2026",
-   "teams": [
-    "ENGLANDD",
     "AUSTRALIAA LCL"
    ]
   },
@@ -976,12 +850,48 @@
    ]
   },
   {
-   "id": "dtsc4027",
-   "date": "2026-11-03T20:27",
-   "tournament": "AUSTRALIA VS NEW ZEALAND",
+   "id": "bcko5973",
+   "date": "2026-09-27T18:00",
+   "tournament": "ENGLAND VS SOUTH AFRICA 2026",
+   "teams": [
+    "ENGLANDD",
+    "SOUTH AFRICAA LCL"
+   ]
+  },
+  {
+   "id": "rmib8305",
+   "date": "2026-09-28T11:53",
+   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
+   "teams": [
+    "SRI LANKAA",
+    "AUSTRALIAA LCL"
+   ]
+  },
+  {
+   "id": "iklt7972",
+   "date": "2026-10-02T10:35",
+   "tournament": "INDIA VS NEW ZEALAND 2026",
+   "teams": [
+    "INDIAA",
+    "NEWZEALANDD"
+   ]
+  },
+  {
+   "id": "oubo3659",
+   "date": "2026-10-03T13:32",
+   "tournament": "ENGLAND VS SOUTH AFRICA 2026",
+   "teams": [
+    "SOUTH AFRICAA LCL",
+    "ENGLANDD"
+   ]
+  },
+  {
+   "id": "dlpq3878",
+   "date": "2026-10-04T10:38",
+   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
    "teams": [
     "AUSTRALIAA LCL",
-    "NEWZEALANDD"
+    "SRI LANKAA"
    ]
   },
   {
@@ -994,26 +904,8 @@
    ]
   },
   {
-   "id": "czga5235",
-   "date": "2026-10-30T20:50",
-   "tournament": "AUSTRALIA VS IRELAND 2026",
-   "teams": [
-    "IRELANDD",
-    "AUSTRALIAA LCL"
-   ]
-  },
-  {
-   "id": "raqz8054",
-   "date": "2026-10-27T18:00",
-   "tournament": "INDIA VS SOUTH AFRICA 2026",
-   "teams": [
-    "SOUTH AFRICAA LCL",
-    "INDIAA"
-   ]
-  },
-  {
-   "id": "oubo3659",
-   "date": "2026-10-03T13:32",
+   "id": "uqal3136",
+   "date": "2026-10-08T08:56",
    "tournament": "ENGLAND VS SOUTH AFRICA 2026",
    "teams": [
     "SOUTH AFRICAA LCL",
@@ -1030,8 +922,8 @@
    ]
   },
   {
-   "id": "zszs7791",
-   "date": "2026-10-21T09:52",
+   "id": "btau2438",
+   "date": "2026-10-10T18:00",
    "tournament": "AUSTRALIA VS IRELAND 2026",
    "teams": [
     "IRELANDD",
@@ -1039,44 +931,35 @@
    ]
   },
   {
-   "id": "uqal3136",
-   "date": "2026-10-08T08:56",
-   "tournament": "ENGLAND VS SOUTH AFRICA 2026",
+   "id": "hopt9480",
+   "date": "2026-10-11T18:00",
+   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
    "teams": [
-    "SOUTH AFRICAA LCL",
+    "NEWZEALANDD",
     "ENGLANDD"
    ]
   },
   {
-   "id": "eyrl7991",
-   "date": "2026-10-30T08:47",
-   "tournament": "INDIA VS SOUTH AFRICA 2026",
+   "id": "hclf0667",
+   "date": "2026-10-14T18:00",
+   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
    "teams": [
-    "SOUTH AFRICAA LCL",
-    "INDIAA"
-   ]
-  },
-  {
-   "id": "bcko5973",
-   "date": "2026-09-27T18:00",
-   "tournament": "ENGLAND VS SOUTH AFRICA 2026",
-   "teams": [
-    "ENGLANDD",
+    "SRI LANKAA",
     "SOUTH AFRICAA LCL"
    ]
   },
   {
-   "id": "zbkf5288",
-   "date": "2026-11-01T19:55",
-   "tournament": "AUSTRALIA VS NEW ZEALAND",
+   "id": "tupe9297",
+   "date": "2026-10-17T18:00",
+   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
    "teams": [
-    "AUSTRALIAA LCL",
+    "ENGLANDD",
     "NEWZEALANDD"
    ]
   },
   {
-   "id": "btau2438",
-   "date": "2026-10-10T18:00",
+   "id": "zszs7791",
+   "date": "2026-10-21T09:52",
    "tournament": "AUSTRALIA VS IRELAND 2026",
    "teams": [
     "IRELANDD",
@@ -1093,44 +976,8 @@
    ]
   },
   {
-   "id": "viaj0645",
-   "date": "2026-09-15T18:00",
-   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
-   "teams": [
-    "INDIAA",
-    "IRELANDD"
-   ]
-  },
-  {
-   "id": "hclf0667",
-   "date": "2026-10-14T18:00",
-   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
-   "teams": [
-    "SRI LANKAA",
-    "SOUTH AFRICAA LCL"
-   ]
-  },
-  {
-   "id": "vsup6928",
-   "date": "2026-09-19T18:00",
-   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
-   "teams": [
-    "NEWZEALANDD",
-    "SOUTH AFRICAA LCL"
-   ]
-  },
-  {
-   "id": "hopt9480",
-   "date": "2026-10-11T18:00",
-   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
-   "teams": [
-    "NEWZEALANDD",
-    "ENGLANDD"
-   ]
-  },
-  {
-   "id": "tupe9297",
-   "date": "2026-10-17T18:00",
+   "id": "hpyv9717",
+   "date": "2026-10-23T23:08",
    "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
    "teams": [
     "ENGLANDD",
@@ -1138,35 +985,143 @@
    ]
   },
   {
-   "id": "rmib8305",
-   "date": "2026-09-28T11:53",
-   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
+   "id": "raqz8054",
+   "date": "2026-10-27T18:00",
+   "tournament": "INDIA VS SOUTH AFRICA 2026",
    "teams": [
-    "SRI LANKAA",
+    "SOUTH AFRICAA LCL",
+    "INDIAA"
+   ]
+  },
+  {
+   "id": "sfem0882",
+   "date": "2026-10-29T08:39",
+   "tournament": "AUSTRALIA VS IRELAND 2026",
+   "teams": [
+    "IRELANDD",
     "AUSTRALIAA LCL"
    ]
   },
   {
-   "id": "dlpq3878",
-   "date": "2026-10-04T10:38",
-   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
+   "id": "eyrl7991",
+   "date": "2026-10-30T08:47",
+   "tournament": "INDIA VS SOUTH AFRICA 2026",
+   "teams": [
+    "SOUTH AFRICAA LCL",
+    "INDIAA"
+   ]
+  },
+  {
+   "id": "czga5235",
+   "date": "2026-10-30T20:50",
+   "tournament": "AUSTRALIA VS IRELAND 2026",
+   "teams": [
+    "IRELANDD",
+    "AUSTRALIAA LCL"
+   ]
+  },
+  {
+   "id": "jzvo5467",
+   "date": "2026-10-31T18:00",
+   "tournament": "INDIA VS SRI LANKA 2026",
+   "teams": [
+    "SRI LANKAA",
+    "INDIAA"
+   ]
+  },
+  {
+   "id": "zbkf5288",
+   "date": "2026-11-01T19:55",
+   "tournament": "AUSTRALIA VS NEW ZEALAND",
    "teams": [
     "AUSTRALIAA LCL",
+    "NEWZEALANDD"
+   ]
+  },
+  {
+   "id": "esvw6928",
+   "date": "2026-11-02T18:00",
+   "tournament": "INDIA VS SRI LANKA 2026",
+   "teams": [
+    "SRI LANKAA",
+    "INDIAA"
+   ]
+  },
+  {
+   "id": "dtsc4027",
+   "date": "2026-11-03T20:27",
+   "tournament": "AUSTRALIA VS NEW ZEALAND",
+   "teams": [
+    "AUSTRALIAA LCL",
+    "NEWZEALANDD"
+   ]
+  },
+  {
+   "id": "ftik1403",
+   "date": "2026-11-04T18:38",
+   "tournament": "SENA CUP 2026",
+   "teams": [
+    "SOUTH AFRICAA LCL",
+    "ENGLANDD"
+   ]
+  },
+  {
+   "id": "ktcn5174",
+   "date": "2026-11-05T18:31",
+   "tournament": "TRI SERIES 2026",
+   "teams": [
+    "IRELANDD",
+    "INDIAA"
+   ]
+  },
+  {
+   "id": "ediu1958",
+   "date": "2026-11-06T09:59",
+   "tournament": "SENA CUP 2026",
+   "teams": [
+    "AUSTRALIAA LCL",
+    "ENGLANDD"
+   ]
+  },
+  {
+   "id": "qqwt6723",
+   "date": "2026-11-07T21:23",
+   "tournament": "SENA CUP 2026",
+   "teams": [
+    "NEWZEALANDD",
+    "SOUTH AFRICAA LCL"
+   ]
+  },
+  {
+   "id": "feie8119",
+   "date": "2026-11-09T09:01",
+   "tournament": "SENA CUP 2026",
+   "teams": [
+    "AUSTRALIAA LCL",
+    "ENGLANDD"
+   ]
+  },
+  {
+   "id": "olza1989",
+   "date": "2026-11-09T20:05",
+   "tournament": "SENA CUP 2026",
+   "teams": [
+    "SOUTH AFRICAA LCL",
+    "NEWZEALANDD"
+   ]
+  },
+  {
+   "id": "biim2294",
+   "date": "2026-11-10T20:46",
+   "tournament": "TRI SERIES 2026",
+   "teams": [
+    "IRELANDD",
     "SRI LANKAA"
    ]
   },
   {
-   "id": "vwms4917",
-   "date": "2026-09-23T18:00",
-   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
-   "teams": [
-    "SRI LANKAA",
-    "AUSTRALIAA LCL"
-   ]
-  },
-  {
-   "id": "hlkv0974",
-   "date": "2026-11-19T19:44",
+   "id": "hroc3691",
+   "date": "2026-11-11T19:48",
    "tournament": "SENA CUP 2026",
    "teams": [
     "NEWZEALANDD",
@@ -1174,12 +1129,30 @@
    ]
   },
   {
-   "id": "lseb4412",
-   "date": "2026-11-16T20:17",
+   "id": "ynmn5085",
+   "date": "2026-11-12T21:23",
+   "tournament": "TRI SERIES 2026",
+   "teams": [
+    "SRI LANKAA",
+    "IRELANDD"
+   ]
+  },
+  {
+   "id": "yojs8992",
+   "date": "2026-11-13T21:28",
    "tournament": "SENA CUP 2026",
    "teams": [
-    "SOUTH AFRICAA LCL",
-    "ENGLANDD"
+    "NEWZEALANDD",
+    "AUSTRALIAA LCL"
+   ]
+  },
+  {
+   "id": "sfof6374",
+   "date": "2026-11-14T04:47",
+   "tournament": "TRI SERIES 2026",
+   "teams": [
+    "SRI LANKAA",
+    "INDIAA"
    ]
   },
   {
@@ -1192,12 +1165,12 @@
    ]
   },
   {
-   "id": "vscb6349",
-   "date": "2026-11-18T19:43",
+   "id": "lseb4412",
+   "date": "2026-11-16T20:17",
    "tournament": "SENA CUP 2026",
    "teams": [
     "SOUTH AFRICAA LCL",
-    "AUSTRALIAA LCL"
+    "ENGLANDD"
    ]
   },
   {
@@ -1207,6 +1180,24 @@
    "teams": [
     "SRI LANKAA",
     "INDIAA"
+   ]
+  },
+  {
+   "id": "vscb6349",
+   "date": "2026-11-18T19:43",
+   "tournament": "SENA CUP 2026",
+   "teams": [
+    "SOUTH AFRICAA LCL",
+    "AUSTRALIAA LCL"
+   ]
+  },
+  {
+   "id": "hlkv0974",
+   "date": "2026-11-19T19:44",
+   "tournament": "SENA CUP 2026",
+   "teams": [
+    "NEWZEALANDD",
+    "ENGLANDD"
    ]
   },
   {
@@ -1255,12 +1246,12 @@
    ]
   },
   {
-   "id": "jqvp1738",
-   "date": "2026-11-30T19:00",
-   "tournament": "LCL S09",
+   "id": "hqgk7925",
+   "date": "2026-11-29T18:15",
+   "tournament": "CONTINENTAL CUP 2026",
    "teams": [
-    "ROYAL CHALLENGERS BANGALORE",
-    "GUJARAT TITANS"
+    "IRELANDD",
+    "SOUTH AFRICAA LCL"
    ]
   },
   {
@@ -1273,12 +1264,12 @@
    ]
   },
   {
-   "id": "jcgr7570",
-   "date": "2026-12-01T20:30",
+   "id": "jqvp1738",
+   "date": "2026-11-30T19:00",
    "tournament": "LCL S09",
    "teams": [
-    "CHENNAI SUPER KINGS",
-    "MUMBAI INDIANS"
+    "ROYAL CHALLENGERS BANGALORE",
+    "GUJARAT TITANS"
    ]
   },
   {
@@ -1288,6 +1279,15 @@
    "teams": [
     "LUCKNOW SUPER GAINTS",
     "DELHI CAPITALS"
+   ]
+  },
+  {
+   "id": "jcgr7570",
+   "date": "2026-12-01T20:30",
+   "tournament": "LCL S09",
+   "teams": [
+    "CHENNAI SUPER KINGS",
+    "MUMBAI INDIANS"
    ]
   },
   {
@@ -1324,15 +1324,6 @@
    "teams": [
     "MUMBAI INDIANS",
     "LUCKNOW SUPER GAINTS"
-   ]
-  },
-  {
-   "id": "hqgk7925",
-   "date": "2026-11-29T18:15",
-   "tournament": "CONTINENTAL CUP 2026",
-   "teams": [
-    "IRELANDD",
-    "SOUTH AFRICAA LCL"
    ]
   },
   {
@@ -1514,6 +1505,42 @@
     "LUCKNOW SUPER GAINTS",
     "CHENNAI SUPER KINGS"
    ]
+  },
+  {
+   "id": "kshi7930",
+   "date": "2026-12-14T19:41",
+   "tournament": "LCL S09",
+   "teams": [
+    "SUNRISERS HYDERABAD",
+    "ROYAL CHALLENGERS BANGALORE"
+   ]
+  },
+  {
+   "id": "jkiq2691",
+   "date": "2026-12-14T19:45",
+   "tournament": "LCL S09",
+   "teams": [
+    "MUMBAI INDIANS",
+    "RAJASTHAN ROYALS"
+   ]
+  },
+  {
+   "id": "arkd7318",
+   "date": "2026-12-15T20:46",
+   "tournament": "LCL S09",
+   "teams": [
+    "CHENNAI SUPER KINGS",
+    "GUJARAT TITANS"
+   ]
+  },
+  {
+   "id": "cvmk2315",
+   "date": "2026-12-15T20:51",
+   "tournament": "LCL S09",
+   "teams": [
+    "KOLKATA KNIGHT RIDERS",
+    "DELHI CAPITALS"
+   ]
   }
  ],
  "home": {
@@ -1524,26 +1551,18 @@
    {
     "name": "Gujarat Titans",
     "code": "GT",
-    "p": 7,
-    "w": 6,
-    "pts": 12,
-    "nrr": 4.359
+    "p": 8,
+    "w": 7,
+    "pts": 14,
+    "nrr": 4.868
    },
    {
     "name": "Delhi Capitals",
     "code": "DC",
-    "p": 5,
-    "w": 4,
-    "pts": 8,
-    "nrr": 5.397
-   },
-   {
-    "name": "Sunrisers Hyderabad",
-    "code": "SH",
     "p": 6,
-    "w": 4,
-    "pts": 8,
-    "nrr": 0.869
+    "w": 5,
+    "pts": 10,
+    "nrr": 4.926
    },
    {
     "name": "Lucknow Super Giants",
@@ -1554,12 +1573,28 @@
     "nrr": 0.687
    },
    {
+    "name": "Sunrisers Hyderabad",
+    "code": "SH",
+    "p": 7,
+    "w": 4,
+    "pts": 8,
+    "nrr": -0.343
+   },
+   {
     "name": "Mumbai Indians",
     "code": "MI",
-    "p": 5,
+    "p": 6,
     "w": 3,
     "pts": 6,
-    "nrr": 2.225
+    "nrr": 0.551
+   },
+   {
+    "name": "Royal Challengers Bangalore",
+    "code": "RCB",
+    "p": 6,
+    "w": 3,
+    "pts": 6,
+    "nrr": -0.252
    },
    {
     "name": "Punjab Kings",
@@ -1572,34 +1607,26 @@
    {
     "name": "Kolkata Knight Riders",
     "code": "KKR",
-    "p": 6,
+    "p": 7,
     "w": 2,
     "pts": 4,
-    "nrr": -1.278
-   },
-   {
-    "name": "Royal Challengers Bangalore",
-    "code": "RCB",
-    "p": 5,
-    "w": 2,
-    "pts": 4,
-    "nrr": -2.014
+    "nrr": -1.454
    },
    {
     "name": "Chennai Super Kings",
     "code": "CSK",
-    "p": 6,
+    "p": 7,
     "w": 1,
     "pts": 2,
-    "nrr": -2.287
+    "nrr": -3.067
    },
    {
     "name": "Rajasthan Royals",
     "code": "RR",
-    "p": 5,
-    "w": 0,
-    "pts": 0,
-    "nrr": -7.534
+    "p": 6,
+    "w": 1,
+    "pts": 2,
+    "nrr": -5.078
    }
   ]
  },
