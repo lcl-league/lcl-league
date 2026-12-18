@@ -1,6 +1,57 @@
 {
  "lineups": [
   {
+   "date": "2026-12-17",
+   "team": "KKR",
+   "players": [
+    "sajith sv",
+    "arshu",
+    "neethish",
+    "mubashir",
+    "shan",
+    "gokul",
+    "anson"
+   ]
+  },
+  {
+   "date": "2026-12-17",
+   "team": "MI",
+   "players": [
+    "nandhu",
+    "fadu",
+    "kiran kk",
+    "draco",
+    "suhail",
+    "gowrinadh"
+   ]
+  },
+  {
+   "date": "2026-12-17",
+   "team": "GT",
+   "players": [
+    "mohammed jaseel",
+    "jishnu jm 10",
+    "jasim",
+    "nizam",
+    "aakash",
+    "sanal lcl",
+    "mashood lcl"
+   ]
+  },
+  {
+   "date": "2026-12-17",
+   "team": "DC",
+   "players": [
+    "vishnu leo",
+    "rafi",
+    "ashwin",
+    "jesin",
+    "sherwin t jacob",
+    "althaf",
+    "sabir"
+   ]
+  },
+  {
    "date": "2026-12-13",
    "team": "DC",
    "players": [

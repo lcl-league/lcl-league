@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T08:50:19.000Z",
+ "updated": "2026-12-18T08:05:35.000Z",
  "fixtures": [
   {
    "id": "s-2026-11-05-indiaa-irelandd",
@@ -805,15 +805,6 @@
  ],
  "matches": [
   {
-   "id": "bufb2364",
-   "date": "2026-09-18T18:00",
-   "tournament": "ENGLAND TOUR OF AUSTRALIA 2026",
-   "teams": [
-    "ENGLANDD",
-    "AUSTRALIAA LCL"
-   ]
-  },
-  {
    "id": "vsup6928",
    "date": "2026-09-19T18:00",
    "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
@@ -1559,6 +1550,24 @@
     "LUCKNOW SUPER GAINTS",
     "ROYAL CHALLENGERS BANGALORE"
    ]
+  },
+  {
+   "id": "annb8127",
+   "date": "2026-12-17T21:26",
+   "tournament": "LCL S09",
+   "teams": [
+    "KOLKATA KNIGHT RIDERS",
+    "MUMBAI INDIANS"
+   ]
+  },
+  {
+   "id": "eiah4292",
+   "date": "2026-12-17T21:33",
+   "tournament": "LCL S09",
+   "teams": [
+    "GUJARAT TITANS",
+    "DELHI CAPITALS"
+   ]
   }
  ],
  "home": {
@@ -1569,18 +1578,18 @@
    {
     "name": "Gujarat Titans",
     "code": "GT",
-    "p": 8,
+    "p": 9,
     "w": 7,
     "pts": 14,
-    "nrr": 4.868
+    "nrr": 3.636
    },
    {
     "name": "Delhi Capitals",
     "code": "DC",
-    "p": 6,
-    "w": 5,
-    "pts": 10,
-    "nrr": 4.926
+    "p": 7,
+    "w": 6,
+    "pts": 12,
+    "nrr": 4.768
    },
    {
     "name": "Lucknow Super Giants",
@@ -1601,10 +1610,10 @@
    {
     "name": "Mumbai Indians",
     "code": "MI",
-    "p": 6,
-    "w": 3,
-    "pts": 6,
-    "nrr": 0.551
+    "p": 7,
+    "w": 4,
+    "pts": 8,
+    "nrr": 1.74
    },
    {
     "name": "Royal Challengers Bangalore",
@@ -1615,20 +1624,20 @@
     "nrr": -0.403
    },
    {
-    "name": "Kolkata Knight Riders",
-    "code": "KKR",
-    "p": 7,
-    "w": 2,
-    "pts": 4,
-    "nrr": -1.454
-   },
-   {
     "name": "Punjab Kings",
     "code": "PK",
     "p": 6,
     "w": 2,
     "pts": 4,
     "nrr": -1.541
+   },
+   {
+    "name": "Kolkata Knight Riders",
+    "code": "KKR",
+    "p": 8,
+    "w": 2,
+    "pts": 4,
+    "nrr": -2.321
    },
    {
     "name": "Chennai Super Kings",
