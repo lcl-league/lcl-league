@@ -1,6 +1,30 @@
 {
  "lineups": [
   {
+   "date": "2026-12-20",
+   "team": "MI",
+   "players": [
+    "nandhu",
+    "fadu",
+    "kiran kk",
+    "gowrinadh",
+    "manya",
+    "suhail"
+   ]
+  },
+  {
+   "date": "2026-12-20",
+   "team": "SRH",
+   "players": [
+    "mushfik lcl",
+    "sree raj lcl",
+    "ashin",
+    "shabi lcl",
+    "albin lcl",
+    "vaishak"
+   ]
+  },
+  {
    "date": "2026-12-17",
    "team": "KKR",
    "players": [
