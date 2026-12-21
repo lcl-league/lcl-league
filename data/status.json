@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-20T19:14:24.000Z",
+ "updated": "2026-12-21T07:33:42.000Z",
  "fixtures": [
   {
    "id": "s-2026-11-05-indiaa-irelandd",
@@ -1561,6 +1561,24 @@
    ]
   },
   {
+   "id": "ubgp7527",
+   "date": "2026-12-18T20:28",
+   "tournament": "LCL S09",
+   "teams": [
+    "CHENNAI SUPER KINGS",
+    "RAJASTHAN ROYALS"
+   ]
+  },
+  {
+   "id": "fzik4574",
+   "date": "2026-12-18T20:34",
+   "tournament": "LCL S09",
+   "teams": [
+    "ROYAL CHALLENGERS BANGALORE",
+    "PUNJAB KINGS"
+   ]
+  },
+  {
    "id": "azyc8303",
    "date": "2026-12-20T20:51",
    "tournament": "LCL S09",
@@ -1643,20 +1661,28 @@
     "nrr": 2.471
    },
    {
-    "name": "Royal Challengers Bangalore",
-    "code": "RCB",
-    "p": 7,
-    "w": 3,
-    "pts": 6,
-    "nrr": -0.403
-   },
-   {
     "name": "Punjab Kings",
     "code": "PK",
-    "p": 7,
+    "p": 8,
+    "w": 3,
+    "pts": 6,
+    "nrr": -0.104
+   },
+   {
+    "name": "Royal Challengers Bangalore",
+    "code": "RCB",
+    "p": 8,
+    "w": 3,
+    "pts": 6,
+    "nrr": -1.509
+   },
+   {
+    "name": "Chennai Super Kings",
+    "code": "CSK",
+    "p": 8,
     "w": 2,
     "pts": 4,
-    "nrr": -1.734
+    "nrr": -2.515
    },
    {
     "name": "Kolkata Knight Riders",
@@ -1667,20 +1693,12 @@
     "nrr": -3.172
    },
    {
-    "name": "Chennai Super Kings",
-    "code": "CSK",
-    "p": 7,
-    "w": 1,
-    "pts": 2,
-    "nrr": -3.067
-   },
-   {
     "name": "Rajasthan Royals",
     "code": "RR",
-    "p": 7,
+    "p": 8,
     "w": 1,
     "pts": 2,
-    "nrr": -4.257
+    "nrr": -3.73
    }
   ]
  },
