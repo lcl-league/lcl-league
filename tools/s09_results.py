@@ -81,6 +81,14 @@ for m in S9:
     'winner': (m.get('result') or {}).get('winner'), 'text': m.get('resultText'), 'potm': potm_id,
     'top_bat': [s['id'] for s in bats if s['r'] == mr and mr > 0], 'top_bowl': [s['id'] for s in bowls if s['w'] == mw and mw > 0],
     'points': pts, 'lines': {s['id']: ({'r': s['r'], 'b': s['b']} if s['bat'] else {}) | ({'w': s['w'], 'rc': s['rc'], 'balls': s['balls']} if s['bowl'] else {}) for s in stats.values()}})
+# anyone who has batted, bowled or been in a line-up this season is no longer "yet to play"
+_played = {k for r in results for k in (r.get('points') or {})}
+try:
+  _played |= {k for l in json.load(open(os.path.join(SITE, 'tools/s09_lineups.json')))['lineups'] for k in l['players']}
+except Exception: pass
+for _t in feed.get('teams', []):
+  for _p in _t.get('players', []):
+    if _p.get('src') == 'auction' and any(k in _played for k in _p.get('keys', [])): _p['src'] = 'played'
 feed['results'] = results; feed['updated'] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
 json.dump(feed, open(os.path.join(SITE, 'data/s09.json'), 'w'), separators=(',', ':'))
 json.dump(d, open(os.path.join(SITE, 'data/league.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
