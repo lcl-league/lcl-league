@@ -44,7 +44,7 @@ export function PlayerLinkCard() {
   return (
     <Section title="Your player profile" eyebrow="Match-day alerts">
       <div className="card card-pad space-y-4">
-        <p className="text-[13.5px] text-sub flex gap-2"><BellRing size={18} className="shrink-0 text-gold" />Link your account to your player. Once an LCL admin approves it, you get an alert on the morning of each match day (8:00 AM UAE) and another 15 minutes before your match starts.</p>
+        <p className="text-[13.5px] text-sub flex gap-2"><BellRing size={18} className="shrink-0 text-gold" />Link your account to your player. Once an LCL admin approves it, you get an alert at 8:00 AM India time on each match day and another 15 minutes before your match starts.</p>
         {err && <p className="rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-[13px]">{err}</p>}
         {link && link.status !== 'rejected' ? (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card2/60 p-3">

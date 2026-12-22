@@ -2556,21 +2556,31 @@ async function playerLinkSection() {
   if (!api.myLink) return '';
   let link; try { link = await api.myLink(); } catch (e) { return ''; }
   if (link === undefined) return '';   // not installed yet
-  const box = inner => `<section class="sec glass" id="plink"><h3>🏏 Your player profile</h3><p>Link your account to your player. Once an LCL admin approves it, you get an alert on the morning of each match day and another 15 minutes before your match starts.</p>${inner}</section>`;
+  const box = inner => `<section class="sec glass" id="plink"><h3>🏏 Your player profile</h3><p>Link your account to your player. Once an LCL admin approves it, you get an alert at 8:00 AM India time on each match day and another 15 minutes before your match starts.</p>${inner}</section>`;
   if (link && link.status !== 'rejected') {
     const st = link.status === 'approved' ? '<span class="chip approved">✅ Linked</span>' : '<span class="chip pending">⏳ Waiting for admin approval</span>';
     return box(`<div class="list"><div class="row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b>${esc(link.player_name)}</b>${link.team ? `<span class="muted">${esc(link.team.replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase()))}</span>` : ''}${st}
       <span style="margin-left:auto"><button class="btn sm" data-act="plinkcancel">${link.status === 'approved' ? 'Unlink' : 'Cancel request'}</button></span></div></div>`);
   }
-  let feed = null, taken = []; try { [feed, taken] = await Promise.all([api.feed(), api.linkTaken()]); } catch (_) { }
-  const teams = (feed && feed.teams) || [];
-  if (!teams.length) return box('<p class="faint small">The player list isn’t available right now. Try again later.</p>');
-  const tk = new Set(taken);
-  const opts = teams.map(t => `<optgroup label="${esc(t.name)}">${(t.players || []).slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => { const k = (p.keys && p.keys[0]) || p.id; return `<option value="${esc(k)}|${esc(p.name)}|${esc(t.name)}" ${tk.has(k) ? 'disabled' : ''}>${esc(p.name)}${tk.has(k) ? ' (already linked)' : ''}</option>`; }).join('')}</optgroup>`).join('');
+  let list = [], taken = [];
+  try { const [r, t] = await Promise.all([fetch('data/players.json', { cache: 'no-cache' }).then(x => x.ok ? x.json() : null), api.linkTaken()]); list = (r && r.players) || []; taken = t || []; } catch (_) { }
+  if (!list.length) return box('<p class="faint small">The player list isn’t available right now. Try again later.</p>');
+  PL.list = list; PL.taken = new Set(taken);
   return box(`${link && link.status === 'rejected' ? `<div class="okmsg" style="background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.4);color:#fde68a">Your last request (${esc(link.player_name)}) was not approved${link.note ? ': ' + esc(link.note) : ''}. You can send a new one.</div>` : ''}
-    <label class="fld" style="max-width:520px"><span>Which player are you?</span><select id="plinkpick"><option value="">Choose your name…</option>${opts}</select></label>
-    <button class="btn gold" data-act="plinkreq">Send link request</button>`);
+    <label class="fld" style="max-width:520px"><span>Which player are you? <span class="faint">(${list.length} players, all seasons)</span></span><input id="plinkq" type="search" placeholder="Type your player name" autocomplete="off" data-plinkq="1"></label>
+    <div class="list" id="plinkres" style="max-width:620px"></div>`);
 }
+const PL = { list: [], taken: new Set() };
+const plTc = t => t ? t.replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase()) : '';
+document.addEventListener('input', e => {
+  if (!e.target.matches || !e.target.matches('[data-plinkq]')) return;
+  const q = e.target.value.trim().toLowerCase(), box = document.getElementById('plinkres'); if (!box) return;
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  const hits = PL.list.filter(p => p.n.toLowerCase().includes(q) || (p.f && p.f.toLowerCase().includes(q))).sort((a, b) => (b.d || '').localeCompare(a.d || '')).slice(0, 10);
+  box.innerHTML = hits.length ? hits.map(p => `<div class="row" style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><b>${esc(p.n)}</b>${p.f ? ` <span class="faint small">${esc(p.f)}</span>` : ''}<br><span class="faint small">${esc([plTc(p.t), p.i].filter(Boolean).join(' · ') || 'No current team')} · ${p.m} matches</span></div>
+    ${PL.taken.has(p.k) ? '<span class="faint small">Already linked</span>' : `<button class="btn sm gold" data-act="plinkreq" data-v="${esc(p.k)}">This is me</button>`}</div>`).join('')
+    : '<p class="faint small">No player with that name. Try the name used on STUMPS.</p>';
+});
 async function adminLinkSection() {
   if (!api.adminLinks) return '';
   let rows; try { rows = await api.adminLinks(); } catch (_) { return ''; }
@@ -2587,7 +2597,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act^=plink]'); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v;
   try {
-    if (a === 'plinkreq') { const s = document.getElementById('plinkpick'); if (!s || !s.value) return toast('Choose your name from the list first.'); const [k, n, t] = s.value.split('|'); busy(b, true); await api.linkRequest(k, n, t); toast('Request sent. An admin will approve it soon.', 'ok'); return showTab(); }
+    if (a === 'plinkreq') { const p = PL.list.find(x => x.k === v); if (!p) return; if (!confirm(`Link your account to ${p.n}? An LCL admin will check and approve it.`)) return; busy(b, true); await api.linkRequest(p.k, p.n, p.t || null); toast('Request sent. An admin will approve it soon.', 'ok'); return showTab(); }
     if (a === 'plinkcancel') { if (!confirm('Remove the link to your player profile?')) return; busy(b, true); await api.linkCancel(); toast('Link removed', 'ok'); return showTab(); }
     if (a === 'plinkok') { busy(b, true); await api.adminLinkDecide(v, true); toast('Approved ✓', 'ok'); return showTab(); }
     if (a === 'plinkno') { const note = prompt('Reason (optional, the fan sees it):') ; if (note === null) return; busy(b, true); await api.adminLinkDecide(v, false, null, note); toast('Rejected', 'ok'); return showTab(); }

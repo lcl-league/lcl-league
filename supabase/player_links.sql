@@ -2,7 +2,7 @@
 --  • A fan picks his player on the website → request is "pending" → admins get an alert.
 --  • An admin approves or rejects it (one account per player).
 --  • Approved fans get, for their team's matches:
---      - a morning alert at 8:00 AM UAE time (9:30 AM IST) on match days
+--      - a morning alert at 8:00 AM India time (IST) on match days
 --      - a reminder 15 minutes before the start
 --    Both use the "Match updates" notification setting and reach phones like every other alert.
 
@@ -99,17 +99,17 @@ end $$;
 -- match-day alerts for linked players (runs every 5 minutes)
 create or replace function public.lcl_notify_players() returns text
 language plpgsql security definer set search_path = public as $$
-declare uae timestamp := now() at time zone 'Asia/Dubai'; dday date := (now() at time zone 'Asia/Dubai')::date; n int := 0; r record;
+declare ist timestamp := now() at time zone 'Asia/Kolkata'; dday date := (now() at time zone 'Asia/Kolkata')::date; n int := 0; r record;
   tm text := 'FMHH12:MI AM';
 begin
-  -- morning alert, from 8:00 AM UAE time, once per player per day
-  if extract(hour from uae) >= 8 then
+  -- morning alert, from 8:00 AM India time, once per player per day
+  if extract(hour from ist) >= 8 then
     for r in select l.user_id, l.player_name, m.match_id, m.team_a, m.team_b, m.starts_at,
                row_number() over (partition by l.user_id order by m.starts_at) k
              from public.lcl_player_links l
              join public.prediction_matches m on upper(m.team_a) = l.team or upper(m.team_b) = l.team
              where l.status = 'approved' and l.team is not null
-               and (m.starts_at at time zone 'Asia/Dubai')::date = dday and m.starts_at > now() loop
+               and (m.starts_at at time zone 'Asia/Kolkata')::date = dday and m.starts_at > now() loop
       if r.k > 1 then continue; end if;
       n := n + coalesce((select 1 where public.lcl_notify(r.user_id, 'match', '🏏 You have a match today!',
         initcap(r.team_a) || ' vs ' || initcap(r.team_b) || ' at ' || to_char(r.starts_at at time zone 'Asia/Dubai', tm) || ' UAE / '

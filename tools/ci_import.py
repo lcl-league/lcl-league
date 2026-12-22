@@ -56,6 +56,7 @@ def main():
     json.dump(d, open(LEAGUE, 'w'), ensure_ascii=False, separators=(',', ':'))
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 's09_results.py'), ROOT], check=True)
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'status_json.py')], check=True)
+    subprocess.run(['node', os.path.join(ROOT, 'tools', 'players_json.mjs')], check=False)   # player list for profile links
     json.dump(st, open(STATE, 'w'), indent=1, ensure_ascii=False)
     print('CHANGED')
 
