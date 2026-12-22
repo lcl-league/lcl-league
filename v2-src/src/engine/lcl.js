@@ -1568,7 +1568,7 @@ const LCL = (() => {
     const nm = p.name, s = [];
     const roleTxt = role === 'All-rounder' ? 'an all-rounder' : role === 'Batter' ? 'a batter' : 'a bowler';
     const roleRows = playerCards(model).rows.filter(x => x.role === role), rr = roleRows.filter(x => x.ovr > C.ovr).length + 1;
-    s.push(`${nm} is ${roleTxt}, rated ${C.ovr} Overall (${C.level}), #${rr} of ${roleRows.length} ${role === 'All-rounder' ? 'all-rounders' : role.toLowerCase() + 's'}, across ${r.m} matches on STUMPS.`);
+    s.push(`${nm} is ${roleTxt}, rated ${C.ovr} Overall (${C.level}), #${rr} of ${roleRows.length} ${role === 'All-rounder' ? 'all-rounders' : role.toLowerCase() + 's'}, across ${r.m} matches.`);
     if (role !== 'Bowler' && r.bat.inn >= 10) {
       const avg = vals.find(x => x.k === 'avg');
       let t = `With the bat he has ${r.bat.r.toLocaleString()} runs in ${r.bat.inn} innings${avg ? ` at an average of ${avg.txt}` : ''}${sr ? `, striking at ${sr.txt}` : ''}`;
