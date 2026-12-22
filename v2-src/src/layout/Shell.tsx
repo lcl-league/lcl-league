@@ -109,7 +109,7 @@ export default function Shell() {
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMenu(false)} />
           <div className="absolute inset-y-0 left-0 w-[84%] max-w-[320px] overflow-y-auto bg-bg p-3 shadow-glass page-enter">
             <div className="mb-2 flex items-center justify-between px-1">
-              <div className="flex items-center gap-2.5"><Avatar src={photo} name={profile?.full_name || 'You'} size={40} /><div className="leading-tight"><div className="font-semibold">{profile?.full_name || 'LCL fan'}</div><div className="text-[12px] text-mute">{isAdmin ? 'Administrator' : 'Member'}{me ? ` · ${me.name}` : ''}</div></div></div>
+              <div className="flex items-center gap-2.5"><Avatar src={photo} name={profile?.full_name || 'You'} size={40} /><div className="leading-tight"><div className="font-semibold">{profile?.full_name || 'LCL fan'}</div><div className="text-[12px] text-mute">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : 'Member'}{me ? ` · ${me.name}` : ''}</div></div></div>
               <button className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" onClick={() => setMenu(false)} aria-label="Close menu"><X size={20} /></button>
             </div>
             <nav className="space-y-0.5">{navList(() => setMenu(false))}</nav>

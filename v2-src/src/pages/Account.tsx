@@ -10,6 +10,7 @@ import { Avatar, Empty, Loading, PageHead, Section, Seg, TeamBadge } from '../co
 import { useTheme } from '../layout/Shell';
 import { AdminLinks, PlayerLinkCard } from '../components/PlayerLink';
 import { AdminEdits, MyPlayerCard, useMyPlayer } from '../components/MyPlayer';
+import { AdminActivity, AdminTeam } from '../components/AdminTeam';
 
 // ---------------- global search ----------------
 export function SearchPage() {
@@ -103,7 +104,7 @@ export function Profile() {
           <div className="relative"><Avatar src={photo} name={profile?.full_name || 'You'} size={112} className="ring-4 ring-gold/50" />
             <button className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-full bg-gold text-[#1a1203] shadow-glow" onClick={() => file.current?.click()} aria-label="Change photo">{busy === 'photo' ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}</button>
             <input ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></div>
-          <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? 'Administrator' : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className="font-disp text-[40px] font-extrabold uppercase leading-none">{profile?.full_name || 'LCL fan'}</h1><div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
+          <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className="font-disp text-[40px] font-extrabold uppercase leading-none">{profile?.full_name || 'LCL fan'}</h1><div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
           {wallet && <a href={R + 'account.html?tab=rewards'} className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
         </div>
       </section>
@@ -203,6 +204,8 @@ export function Admin() {
       {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
       <AdminLinks />
       <AdminEdits />
+      <AdminTeam />
+      <AdminActivity />
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`${R}account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">

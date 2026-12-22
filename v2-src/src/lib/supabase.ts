@@ -71,9 +71,11 @@ const here = () => location.origin + location.pathname;
 export type Profile = { id: string; full_name: string | null; mobile: string | null; role: string | null; team: string | null; photo_path: string | null; [k: string]: unknown };
 export type PlayerLink = { user_id: string; player_key: string; player_name: string; team: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; requested_at: string; decided_at: string | null };
 export type AdminLink = PlayerLink & { full_name: string | null; mobile: string | null };
-export type PlayerInfo = { full?: string; district?: string; natTeam?: string; role?: string; bat?: string; bowl?: string; jersey?: string; fav?: string; about?: string };
-export type PlayerEdit = { id: number; user_id: string; player_key: string; player_name: string; photo_path: string | null; info: PlayerInfo | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; published: string | null; note: string | null; requested_at: string; decided_at: string | null };
-export type AdminEdit = PlayerEdit & { full_name: string | null; mobile: string | null; cur_photo: string | null; cur_info: PlayerInfo | null };
+export type PlayerInfo = { full?: string; district?: string; location?: string; natTeam?: string; role?: string; bat?: string; bowl?: string; jersey?: string; fav?: string; about?: string };
+export type PrivateDates = { dob?: string; anniv?: string };
+export type PlayerEdit = { id: number; user_id: string; player_key: string; player_name: string; photo_path: string | null; info: PlayerInfo | null; private?: PrivateDates | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; published: string | null; note: string | null; requested_at: string; decided_at: string | null };
+export type AdminEdit = PlayerEdit & { full_name: string | null; mobile: string | null; cur_photo: string | null; cur_info: PlayerInfo | null; cur_private?: PrivateDates | null };
+export type TeamAdmin = { id: string; name: string | null; mobile: string | null; head: boolean; blocked: boolean };
 export type PublicPlayer = { player_key: string; photo_path: string | null; info: PlayerInfo; updated_at: string };
 export type Notif = { id: number; category: string; title: string; body: string; url: string | null; priority: string; created_at: string; read: boolean };
 
@@ -155,9 +157,9 @@ export const api = {
     ok(await sb.storage.from(PB).upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
     return path;
   },
-  async editSubmit(photo: string | null, info: PlayerInfo | null) {
-    if (TEST) { const l = tLink(); const e = tGet('t.edits', []).map((x: any) => x.status === 'pending' ? { ...x, status: 'cancelled' } : x); tSet('t.edits', [{ id: Date.now(), user_id: 't', player_key: l.player_key, player_name: l.player_name, photo_path: photo, info, status: 'pending', published: null, note: null, requested_at: new Date().toISOString(), decided_at: null }, ...e]); return; }
-    const r = ok(await sb.rpc('player_edit_submit', { p_photo: photo, p_info: info })) as any;
+  async editSubmit(photo: string | null, info: PlayerInfo | null, priv: PrivateDates | null = null) {
+    if (TEST) { const l = tLink(); const e = tGet('t.edits', []).map((x: any) => x.status === 'pending' ? { ...x, status: 'cancelled' } : x); tSet('t.edits', [{ id: Date.now(), user_id: 't', player_key: l.player_key, player_name: l.player_name, photo_path: photo, info, private: priv, status: 'pending', published: null, note: null, requested_at: new Date().toISOString(), decided_at: null }, ...e]); return; }
+    const r = ok(await sb.rpc('player_edit_submit', { p_photo: photo, p_info: info, p_private: priv })) as any;
     if (r?.stale?.length) sb.storage.from(PB).remove(r.stale);
   },
   async editCancel(id: number) { if (TEST) { tSet('t.edits', tGet('t.edits', []).map((x: any) => x.id === id ? { ...x, status: 'cancelled' } : x)); return; } const ph = ok(await sb.rpc('player_edit_cancel', { p_id: id })); if (ph) sb.storage.from(PB).remove([ph]); },
@@ -173,5 +175,11 @@ export const api = {
     if (TEST) { const all = tGet('t.edits', []), e = all.find((x: any) => x.id === id); const pub = tGet('t.pub', []); if (photo || info) { const c = pub.find((y: any) => y.player_key === e.player_key) || { player_key: e.player_key, photo_path: null, info: {}, updated_at: '' }; if (photo && e.photo_path) c.photo_path = e.photo_path; if (info && e.info) c.info = { ...c.info, ...e.info }; tSet('t.pub', [...pub.filter((y: any) => y.player_key !== e.player_key), c]); } tSet('t.edits', all.map((x: any) => x.id === id ? { ...x, status: photo || info ? 'approved' : 'rejected', published: photo && info ? 'both' : photo ? 'photo' : info ? 'info' : null, note: note || null } : x)); return; }
     ok(await sb.rpc('admin_player_edit_decide', { p_id: id, p_photo: photo, p_info: info, p_note: note || null }));
   },
+  // admin team (head admin adds/removes admins) and the log of admin changes
+  async adminTeam(): Promise<{ me_head: boolean; admins: TeamAdmin[] } | undefined> { if (TEST) return { me_head: true, admins: [{ id: 't', name: 'Fahad Hameed', mobile: '+971500000000', head: true, blocked: false }, ...tGet('t.admins', [])] }; const { data, error } = await sb.rpc('admin_team'); if (error) { if (missing(error)) return undefined; throw new Error(friendly(error.message)); } return data as any; },
+  async adminTeamSearch(q: string): Promise<{ id: string; name: string; mobile: string; role: string }[]> { if (TEST) return [{ id: 'u1', name: 'Vipin', mobile: '+971501234567', role: 'user' }, { id: 'u2', name: 'Sabir', mobile: '+971559876543', role: 'team_owner' }].filter(x => x.name.toLowerCase().includes(q.toLowerCase())); return (ok(await sb.rpc('admin_team_search', { q })) as any) || []; },
+  async adminTeamSet(id: string, admin: boolean, name = '') { if (TEST) { const a = tGet('t.admins', []).filter((x: any) => x.id !== id); if (admin) a.push({ id, name, mobile: '', head: false, blocked: false }); tSet('t.admins', a); return; } ok(await sb.rpc('admin_team_set', { p_user: id, p_admin: admin })); },
+  async adminActivity(actor?: string): Promise<any[]> { if (TEST) return [{ at: new Date().toISOString(), actor: 't', actor_name: 'Sabir', area: 'lcl_player_edits', action: 'update', target: '12', detail: { status: { from: 'pending', to: 'approved' } } }, { at: new Date(Date.now() - 36e5).toISOString(), actor: 't', actor_name: 'Fahad Hameed', area: 'profiles', action: 'update', target: 'u2', target_name: 'Sabir', detail: { role: { from: 'user', to: 'admin' } } }, { at: new Date(Date.now() - 72e5).toISOString(), actor: 't', actor_name: 'Sabir', area: 'lcl_scorecard_uploads', action: 'insert', target: '88', detail: { file_name: 'Stumps_Match_Report.pdf' } }]; return (ok(await sb.rpc('admin_activity', { p_limit: 200, p_actor: actor || null })) as any) || []; },
+  async celebrationsToday(): Promise<{ kind: string; name: string }[]> { if (TEST) return []; const { data, error } = await sb.rpc('celebrations_today'); return error ? [] : (data as any) || []; },
   async activity(): Promise<any> { const { data } = await sb.rpc('activity_stats'); return (data || [])[0] || null; }
 };

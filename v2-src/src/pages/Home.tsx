@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../lib/supabase';
 import { Flame, Sparkles, Star, Trophy, Zap, Cake, Heart } from 'lucide-react';
 import { LCL, resultText, teamScore, useData, P } from '../lib/data';
 import { currentTour, lastDate, toursByDate, useSeasonLeaders } from '../lib/hooks';
@@ -19,6 +20,9 @@ export default function Home() {
   const feats = useMemo(() => M ? [...M.milestones].filter((x: any) => x.m && x.p).sort((a: any, b: any) => (b.m.date || '').localeCompare(a.m.date || '')).slice(0, 8) : [], [M]);
   const recs = useMemo(() => M ? LCL.records(M, {}) : null, [M]);
   const hats = useMemo(() => M ? LCL.hatTricks(M).slice(-3).reverse() : [], [M]);
+  const md = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(5, 10);   // India date
+  const [extra, setExtra] = useState<any[]>([]);
+  useEffect(() => { api.celebrationsToday().then(r => setExtra(r.map(x => ({ md, t: x.kind, n: x.name })))).catch(() => { }); }, [md]);
   if (!M) return <Loading />;
 
   const live = fixtures.filter((f: any) => f.status === 'live');
@@ -33,8 +37,7 @@ export default function Home() {
   const trending = cards ? [...cards.rows].filter((r: any) => r.form && r.form.ratio != null && r.form.n >= 5).sort((a: any, b: any) => b.form.ratio - a.form.ratio).slice(0, 10) : [];
   const trend = trending.length ? trending : (cards ? cards.rows.slice(0, 8) : []);
   const tours = toursByDate(M).filter((t: any) => t.tier === 1).slice(0, 4);
-  const md = new Date().toISOString().slice(5, 10);
-  const today = (celebrations || []).filter((c: any) => c.md === md);
+  const today = [...(celebrations || []).filter((c: any) => c.md === md), ...extra].filter((c: any, i: number, a: any[]) => a.findIndex(x => x.t === c.t && String(x.n).toLowerCase() === String(c.n).toLowerCase()) === i);
   const hello = profile?.full_name ? profile.full_name.split(' ')[0] : 'legend';
 
   return (

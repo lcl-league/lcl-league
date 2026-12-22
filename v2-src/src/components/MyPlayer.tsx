@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, CheckCircle2, Clock, ImagePlus, Loader2, Pencil, Send, X, XCircle, ChevronRight, CalendarDays } from 'lucide-react';
-import { api, type AdminEdit, type PlayerEdit, type PlayerInfo } from '../lib/supabase';
+import { Camera, CheckCircle2, Clock, ImagePlus, Loader2, Pencil, Send, X, XCircle, ChevronRight, CalendarDays, Lock, MapPin } from 'lucide-react';
+import { api, type AdminEdit, type PlayerEdit, type PlayerInfo, type PrivateDates } from '../lib/supabase';
 import { LCL, profileOf, useData, type Model, type Player } from '../lib/data';
 import { dfmt, fx, n0, tfmt } from '../lib/format';
 import { Avatar, Pill, Section, Stat, TeamBadge } from './ui';
@@ -11,7 +11,7 @@ export const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 
 export const ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper batter'];
 export const BATS = ['Right-hand bat', 'Left-hand bat'];
 export const BOWLS = ['Does not bowl', 'Right-arm fast', 'Right-arm medium', 'Right-arm off-spin', 'Right-arm leg-spin', 'Left-arm fast', 'Left-arm medium', 'Left-arm orthodox spin', 'Left-arm wrist spin'];
-export const INFO_LABEL: Record<keyof PlayerInfo, string> = { full: 'Full name', district: 'Home town', natTeam: 'Country', role: 'Playing role', bat: 'Batting style', bowl: 'Bowling style', jersey: 'Jersey number', fav: 'Favourite cricketer', about: 'About me' };
+export const INFO_LABEL: Record<keyof PlayerInfo, string> = { full: 'Full name', district: 'Home town', location: 'Current location', natTeam: 'Country', role: 'Playing role', bat: 'Batting style', bowl: 'Bowling style', jersey: 'Jersey number', fav: 'Favourite cricketer', about: 'About me' };
 const KEYS = Object.keys(INFO_LABEL) as (keyof PlayerInfo)[];
 const showVal = (k: keyof PlayerInfo, v?: string) => !v ? '—' : k === 'natTeam' ? (NAT[v] || v) : k === 'jersey' ? '#' + v : v;
 
@@ -91,7 +91,7 @@ export function MyPlayerCard() {
           {last5.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-mute">Last 5 matches</div>
             <div className="divide-y divide-line/70 rounded-2xl border border-line">{last5.map((x: any) => { const opp = x.m._teams.find((t: any) => t !== x.team); const r = x.bat.reduce((s: number, b: any) => s + b.e.r, 0), bl = x.bat.reduce((s: number, b: any) => s + b.e.b, 0), out = x.bat.some((b: any) => b.e.out), w = x.bowl.reduce((s: number, b: any) => s + b.e.w, 0), rc = x.bowl.reduce((s: number, b: any) => s + b.e.r, 0); const won = x.m._winner === x.team;
               return <Link key={x.m.id} to={`/matches/${encodeURIComponent(x.m.id)}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2"><span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-bold ${won ? 'bg-pitch/20 text-pitch' : x.m._winner ? 'bg-red/15 text-red' : 'bg-card2 text-mute'}`}>{won ? 'W' : x.m._winner ? 'L' : '–'}</span><span className="min-w-0 flex-1 truncate text-[13px]">v {opp?.name} <span className="text-mute">· {dfmt(x.m.date)}</span></span><span className="shrink-0 text-right text-[12.5px] tabular-nums">{x.bat.length ? <b>{r}{out ? '' : '*'} ({bl})</b> : <span className="text-mute">DNB</span>}{x.bowl.length > 0 && <span className="text-mute"> · {w}/{rc}</span>}</span></Link>; })}</div></div>}
-          {(prof.about || prof.fav || prof.district) && <div className="rounded-2xl border border-line bg-card2/60 p-3 text-[13.5px]">{prof.about && <p className="text-sub">“{prof.about}”</p>}<div className="mt-1 flex flex-wrap gap-x-4 text-[12.5px] text-mute">{prof.district && <span>From {prof.district}</span>}{prof.fav && <span>Favourite: {prof.fav}</span>}</div></div>}
+          {(prof.about || prof.fav || prof.district || prof.location) && <div className="rounded-2xl border border-line bg-card2/60 p-3 text-[13.5px]">{prof.about && <p className="text-sub">“{prof.about}”</p>}<div className="mt-1 flex flex-wrap gap-x-4 text-[12.5px] text-mute">{prof.district && <span>From {prof.district}</span>}{prof.location && <span>Lives in {prof.location}</span>}{prof.fav && <span>Favourite: {prof.fav}</span>}</div></div>}
           {edits !== undefined && <>
             {pending && <PendingNote e={pending} />}
             {edits?.[0] && edits[0].status !== 'pending' && edits[0].status !== 'cancelled' && edits[0].decided_at && Date.now() - +new Date(edits[0].decided_at) < 14 * 864e5 && <DecidedNote e={edits[0]} />}
@@ -108,11 +108,11 @@ export function MyPlayerCard() {
 function PendingNote({ e }: { e: PlayerEdit }) {
   const u = usePhotoUrls([e.photo_path]);
   const [busy, setBusy] = useState(false);
-  const changes = e.info ? KEYS.filter(k => e.info![k] !== undefined) : [];
+  const changes = [...(e.info ? KEYS.filter(k => e.info![k] !== undefined).map(k => INFO_LABEL[k].toLowerCase()) : []), ...(e.private?.dob !== undefined ? ['date of birth'] : []), ...(e.private?.anniv !== undefined ? ['anniversary'] : [])];
   return <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3">
     {e.photo_path && u[e.photo_path] && <img src={u[e.photo_path]} alt="" className="h-14 w-14 rounded-full object-cover ring-2 ring-gold/50" />}
     <div className="min-w-0 flex-1 text-[13px]"><div className="flex items-center gap-1.5 font-semibold text-gold"><Clock size={14} />Waiting for admin approval</div>
-      <div className="text-sub">Sent {dfmt(e.requested_at)}: {[e.photo_path && 'new photo', changes.length && changes.map(k => INFO_LABEL[k].toLowerCase()).join(', ')].filter(Boolean).join(' · ')}</div></div>
+      <div className="text-sub">Sent {dfmt(e.requested_at)}: {[e.photo_path && 'new photo', changes.length && changes.join(', ')].filter(Boolean).join(' · ')}</div></div>
     <button className="btn-ghost btn-sm" disabled={busy} onClick={async () => { if (!confirm('Cancel this update?')) return; setBusy(true); try { await api.editCancel(e.id); edited(); } finally { setBusy(false); } }}>{busy ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}Cancel</button>
   </div>;
 }
@@ -162,6 +162,7 @@ function EditForm({ p, start, onDone }: { p: Player; start?: PlayerEdit; onDone:
   const prof: any = (M && profileOf(M, p)) || {};
   const cur: PlayerInfo = Object.fromEntries(KEYS.map(k => [k, prof[k] ?? ''])) as any;
   const [f, setF] = useState<PlayerInfo>(() => ({ ...cur, ...(start?.info || {}) }));
+  const [priv, setPriv] = useState<PrivateDates>(() => ({ ...(start?.private || {}) }));
   const [file, setFile] = useState<File | null>(null), [photo, setPhoto] = useState<{ b: Blob; url: string } | null>(null);
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
@@ -172,8 +173,9 @@ function EditForm({ p, start, onDone }: { p: Player; start?: PlayerEdit; onDone:
     try {
       const path = photo ? await api.uploadPlayerPhoto(photo.b) : (start?.photo_path || null);
       const info = changed.length ? Object.fromEntries(changed.map(k => [k, (f[k] || '').trim()])) as PlayerInfo : null;
-      if (!path && !info) throw new Error('Nothing changed yet — add a photo or change a detail.');
-      await api.editSubmit(path, info); edited(); setDone(true);
+      const pv = (priv.dob || priv.anniv || start?.private) ? { ...(priv.dob !== undefined ? { dob: priv.dob } : {}), ...(priv.anniv !== undefined ? { anniv: priv.anniv } : {}) } : null;
+      if (!path && !info && !pv) throw new Error('Nothing changed yet — add a photo or change a detail.');
+      await api.editSubmit(path, info, pv); edited(); setDone(true);
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
   if (done) return <div className="rounded-2xl border border-pitch/40 bg-pitch/10 p-4 text-[13.5px]"><div className="flex items-center gap-2 font-semibold text-pitch"><CheckCircle2 size={16} />Sent for approval</div><p className="mt-1 text-sub">An LCL admin will check it. You’ll get a notification when it’s live.</p><button className="btn-ghost btn-sm mt-3" onClick={onDone}>Close</button></div>;
@@ -191,19 +193,28 @@ function EditForm({ p, start, onDone }: { p: Player; start?: PlayerEdit; onDone:
     <div className="grid gap-3 sm:grid-cols-2">
       <label><span className="label">{INFO_LABEL.full}</span><input className="input" maxLength={60} value={f.full || ''} onChange={set('full')} /></label>
       <label><span className="label">{INFO_LABEL.district}</span><input className="input" maxLength={60} placeholder="e.g. Kannur, Kerala" value={f.district || ''} onChange={set('district')} /></label>
+      <label><span className="label">{INFO_LABEL.location}</span><input className="input" maxLength={60} placeholder="e.g. Dubai, UAE" value={f.location || ''} onChange={set('location')} /></label>
       <label><span className="label">{INFO_LABEL.role}</span>{sel('role', ROLES)}</label>
       <label><span className="label">{INFO_LABEL.jersey}</span><input className="input" inputMode="numeric" maxLength={3} value={f.jersey || ''} onChange={e => setF({ ...f, jersey: e.target.value.replace(/\D/g, '') })} /></label>
       <label><span className="label">{INFO_LABEL.bat}</span>{sel('bat', BATS)}</label>
       <label><span className="label">{INFO_LABEL.bowl}</span>{sel('bowl', BOWLS)}</label>
       <label><span className="label">{INFO_LABEL.natTeam} (LCL international team)</span>{sel('natTeam', Object.keys(NAT), v => NAT[v])}</label>
       <label><span className="label">{INFO_LABEL.fav}</span><input className="input" maxLength={60} value={f.fav || ''} onChange={set('fav')} /></label>
+      <div className="rounded-2xl border border-gold/30 bg-gold/5 p-3 sm:col-span-2">
+        <div className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold"><Lock size={14} className="text-gold" />Private — for wishes only</div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label><span className="label">Date of birth</span><input type="date" className="input" max={new Date(Date.now() - 8 * 365.25 * 864e5).toISOString().slice(0, 10)} value={priv.dob || ''} onChange={e => setPriv({ ...priv, dob: e.target.value })} /></label>
+          <label><span className="label">Wedding anniversary <span className="font-normal text-mute">(if married)</span></span><input type="date" className="input" max={new Date().toISOString().slice(0, 10)} value={priv.anniv || ''} onChange={e => setPriv({ ...priv, anniv: e.target.value })} /></label>
+        </div>
+        <p className="mt-2 text-[12px] text-mute">Your date of birth and anniversary are never shown on the website. They are used only so LCL can wish you on the day (and include you in the celebration gifts). Only LCL admins can see them.</p>
+      </div>
       <label className="sm:col-span-2"><span className="label">{INFO_LABEL.about} <span className="font-normal text-mute">({(f.about || '').length}/300)</span></span><textarea className="input h-24 py-3" maxLength={300} placeholder="A line or two about you as a cricketer" value={f.about || ''} onChange={set('about')} /></label>
     </div>
     {err && <p className="rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-[13px]">{err}</p>}
     <div className="flex flex-wrap items-center gap-2">
-      <button className="btn-gold" disabled={busy || (!photo && !changed.length && !start)} onClick={submit}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}Send for approval</button>
+      <button className="btn-gold" disabled={busy || (!photo && !changed.length && !start && !priv.dob && !priv.anniv)} onClick={submit}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}Send for approval</button>
       <button className="btn-ghost" onClick={onDone}>Cancel</button>
-      <span className="text-[12px] text-mute">{[photo && 'new photo', changed.length && `${changed.length} detail${changed.length > 1 ? 's' : ''} changed`].filter(Boolean).join(' · ')}</span>
+      <span className="text-[12px] text-mute">{[photo && 'new photo', changed.length && `${changed.length} detail${changed.length > 1 ? 's' : ''} changed`, (priv.dob || priv.anniv) && 'private dates'].filter(Boolean).join(' · ')}</span>
     </div>
   </div>;
 }
@@ -212,7 +223,7 @@ function EditForm({ p, start, onDone }: { p: Player; start?: PlayerEdit; onDone:
 export function PlayerAbout({ p }: { p: Player }) {
   const { M } = useData();
   const prof: any = (M && profileOf(M, p)) || {};
-  const rows = (['role', 'bat', 'bowl', 'jersey', 'fav'] as const).filter(k => prof[k]);
+  const rows = (['location', 'role', 'bat', 'bowl', 'jersey', 'fav'] as const).filter(k => prof[k]);
   if (!rows.length && !prof.about) return null;
   return <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">About</div>
     {prof.about && <p className="mb-2 text-[13.5px] text-sub">“{prof.about}”</p>}
@@ -235,7 +246,8 @@ export function AdminEdits() {
   const card = (r: AdminEdit) => {
     const p = M?.players.get(r.player_key), prof: any = (M && p && profileOf(M, p)) || {};
     const keys = r.info ? KEYS.filter(k => r.info![k] !== undefined) : [];
-    const s = pick[r.id] || { ph: !!r.photo_path, inf: !!keys.length };
+    const hasPriv = !!r.private && (r.private.dob !== undefined || r.private.anniv !== undefined);
+    const s = pick[r.id] || { ph: !!r.photo_path, inf: !!keys.length || hasPriv };
     return <div key={r.id} className="space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-2 text-[14px]"><b>{r.full_name || 'Fan'}</b><span className="text-mute">→</span>{p ? <Link to={`/players/${p.slug}`} className="link font-semibold">{r.player_name}</Link> : <b>{r.player_name}</b>}<span className="text-[12px] text-mute">· {r.mobile || ''} · {dfmt(r.requested_at)}</span>{r.status !== 'pending' && <Pill tone={r.status === 'approved' ? 'win' : 'loss'}>{r.status === 'approved' ? `Published ${r.published === 'both' ? '' : r.published}` : 'Rejected'}</Pill>}</div>
       {r.photo_path && <div className="flex items-center gap-3">
@@ -244,10 +256,14 @@ export function AdminEdits() {
         <ChevronRight size={18} className="text-mute" />
         <div className="text-center">{u[r.photo_path] ? <a href={u[r.photo_path]} target="_blank" rel="noreferrer"><img src={u[r.photo_path]} alt="" className="h-24 w-24 rounded-full object-cover ring-2 ring-gold" /></a> : <Loader2 className="animate-spin" />}<div className="mt-1 text-[11px] text-gold">New photo</div></div>
       </div>}
-      {keys.length > 0 && <div className="flex items-start gap-3">
+      {(keys.length > 0 || hasPriv) && <div className="flex items-start gap-3">
         {r.status === 'pending' && <input type="checkbox" className="mt-1 h-5 w-5 accent-[rgb(var(--gold))]" checked={s.inf} onChange={e => setPick({ ...pick, [r.id]: { ...s, inf: e.target.checked } })} aria-label="Publish details" />}
-        <div className="min-w-0 flex-1 divide-y divide-line/60 rounded-xl border border-line text-[13px]">{keys.map(k => <div key={k} className="grid grid-cols-[110px_1fr] gap-2 px-3 py-2"><span className="text-mute">{INFO_LABEL[k]}</span><span className="min-w-0 break-words"><span className="text-mute line-through">{showVal(k, prof[k])}</span> → <b>{showVal(k, r.info![k])}</b></span></div>)}</div>
+        <div className="min-w-0 flex-1 divide-y divide-line/60 rounded-xl border border-line text-[13px]">{!keys.length && <div className="px-3 py-2 text-mute">Private dates only (shown below)</div>}{keys.map(k => <div key={k} className="grid grid-cols-[110px_1fr] gap-2 px-3 py-2"><span className="text-mute">{INFO_LABEL[k]}</span><span className="min-w-0 break-words"><span className="text-mute line-through">{showVal(k, prof[k])}</span> → <b>{showVal(k, r.info![k])}</b></span></div>)}</div>
       </div>}
+      {r.private && (r.private.dob !== undefined || r.private.anniv !== undefined) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-gold/30 bg-gold/5 px-3 py-2 text-[13px]"><span className="flex items-center gap-1 font-semibold"><Lock size={13} className="text-gold" />Private (wishes only)</span>
+        {r.private.dob !== undefined && <span>Birthday: <b>{r.private.dob ? dfmt(r.private.dob) : 'removed'}</b>{r.cur_private?.dob ? <span className="text-mute"> (was {dfmt(r.cur_private.dob)})</span> : null}</span>}
+        {r.private.anniv !== undefined && <span>Anniversary: <b>{r.private.anniv ? dfmt(r.private.anniv) : 'removed'}</b>{r.cur_private?.anniv ? <span className="text-mute"> (was {dfmt(r.cur_private.anniv)})</span> : null}</span>}
+        {!keys.length && <span className="text-mute">Saved with “Publish details”.</span>}</div>}
       {r.note && <div className="text-[12.5px] text-mute">Note: {r.note}</div>}
       {r.status === 'pending' && <div className="flex flex-wrap gap-2">
         <button className="btn-gold btn-sm" disabled={!!busy || (!s.ph && !s.inf)} onClick={() => act('a' + r.id, () => api.adminEditDecide(r.id, s.ph, s.inf))}>{busy === 'a' + r.id && <Loader2 size={14} className="animate-spin" />}{s.ph && s.inf ? 'Publish all' : s.ph ? 'Publish photo only' : s.inf ? 'Publish details only' : 'Publish'}</button>
