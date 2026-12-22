@@ -5,7 +5,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8796/index.html?classic')
+    pg.goto('http://localhost:8796/classic.html')
     pg.wait_for_function('typeof statusJSON === "function" && typeof S !== "undefined" && S.M', timeout=120000)
     pg.wait_for_timeout(4000)
     x = pg.evaluate('statusJSON()')
