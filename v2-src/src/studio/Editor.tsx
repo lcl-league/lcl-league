@@ -6,6 +6,7 @@ import { STYLES, buildPoster, carryEdits, crestSrc, playerPhoto, ICON, type Meta
 import { useData } from '../lib/data';
 import { store, favs } from './store';
 import './segment';
+import { AiPanel } from './AiPanel';
 
 type Tab = 'design' | 'add' | 'edit' | 'layers' | 'export';
 const clone = (x: any) => JSON.parse(JSON.stringify(x));
@@ -131,6 +132,18 @@ export default function Editor({ initial, onBack }: { initial: Project; onBack: 
     hist.current.past.push(clone(layers)); hist.current.future = [];
     setProj(p => ({ ...p, meta: m2, layers: carryEdits(p.layers, fresh) })); setSel(null);
   };
+  // teams on this poster (for colour words in AI prompts) and putting an AI picture in as the background
+  const teamNames = useMemo(() => {
+    if (!M || !meta) return undefined;
+    const f: any = meta.fixture ? fixtures.find((x: any) => x.id === meta.fixture) : null, m: any = meta.match ? M.byId.get(meta.match) : null;
+    return { a: f?.A?.name || m?._teams?.[0]?.name, b: f?.B?.name || m?._teams?.[1]?.name };
+  }, [M, meta?.fixture, meta?.match, fixtures]);
+  const applyAiBg = (src: string) => {
+    const i = layers.findIndex(l => l.role === 'bg');
+    const bg: Layer = { id: i >= 0 ? layers[i].id : uid(), name: 'AI background', kind: 'image', src, mode: 'orig', fit: 'cover', x: 0, y: 0, w: W, h: H, locked: true, role: 'bg' };
+    (bg as any)._edited = true;
+    commit(i >= 0 ? layers.map((l, k) => k === i ? bg : l) : [bg, ...layers]);
+  };
   const save = async () => {
     setBusy('save'); setMsg('');
     try { const thumb = await renderProject(proj, .28, 'image/jpeg', .8); const p = { ...proj, thumb }; await store.put(p); setProj(p); setMsg('Saved to My Creations.'); }
@@ -157,7 +170,7 @@ export default function Editor({ initial, onBack }: { initial: Project; onBack: 
   // ---------- UI ----------
   const tabs: [Tab, string, any][] = [['design', 'Design', Palette], ['add', 'Add', Plus], ['edit', 'Edit', SlidersHorizontal], ['layers', 'Layers', LayersIcon], ['export', 'Export', Download]];
   const panel = (t: Tab) => {
-    if (t === 'design') return <DesignPanel meta={meta} restyle={restyle} />;
+    if (t === 'design') return <><DesignPanel meta={meta} restyle={restyle} /><div className="border-t border-line"><AiPanel teams={teamNames} onApply={applyAiBg} /></div></>;
     if (t === 'add') return <AddPanel add={add} uploadTo={uploadTo} />;
     if (t === 'edit') return cur ? <Props l={cur} patch={(ch, e) => patch(cur.id, ch, e)} uploadTo={uploadTo} /> : <p className="p-3 text-[13px] text-mute">Tap any part of the poster to edit it: text, photo, colours, glow and more.</p>;
     if (t === 'layers') return <LayerList layers={layers} sel={sel} setSel={id => { setSel(id); }} patch={patch} />;

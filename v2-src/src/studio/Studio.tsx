@@ -9,6 +9,7 @@ import { STYLES, CATEGORIES, buildPoster, s09Squad, matchNumber, matchNumberOf, 
 import { store, favs, lastUsed } from './store';
 import Editor, { shrinkFile } from './Editor';
 import './segment';
+import { AiAdmin } from './AiPanel';
 
 export default function Studio() {
   const { id } = useParams();
@@ -157,8 +158,11 @@ function Creations() {
 }
 
 function AiCard() {
-  return <Section title="Create with AI" eyebrow="Needs setup"><div className="card card-pad space-y-2 text-[13.5px]">
-    <p className="flex gap-2"><Sparkles size={18} className="shrink-0 text-gold" />AI-generated stadium backgrounds from a written description need a paid image-generation account connected through a secure server. Until that is set up, every poster uses the studio’s own built-in cinematic backgrounds — no AI needed.</p>
-    <p className="text-sub">Player photos and match details are never AI-generated: real photos and recorded data only.</p>
+  return <Section title="Create with AI" eyebrow="Backgrounds"><div className="space-y-3">
+    <div className="card card-pad space-y-2 text-[13.5px]">
+      <p className="flex gap-2"><Sparkles size={18} className="shrink-0 text-gold" />Open any poster, go to <b>Design</b>, and use <b>Create with AI</b> to describe a background — generate one or three, then apply it to the poster. Your players, crests and match details stay on top.</p>
+      <p className="text-sub">Player photos and match details are never AI-generated: real photos and recorded data only.</p>
+    </div>
+    <AiAdmin />
   </div></Section>;
 }

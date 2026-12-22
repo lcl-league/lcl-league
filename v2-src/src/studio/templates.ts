@@ -217,6 +217,7 @@ export function carryEdits(oldL: Layer[], newL: Layer[]): Layer[] {
   const byRole = new Map(oldL.filter(l => l.role).map(l => [l.role!, l]));
   return newL.map(l => {
     const o = l.role ? byRole.get(l.role) : null; if (!o) return l;
+    if (l.role === 'bg' && o.kind === 'image') return o;   // an AI background stays when the style changes
     if (l.kind === 'text' && o.text !== undefined && (o as any)._edited) return { ...l, text: o.text, _edited: true } as any;
     if (l.kind === 'image' && (o as any)._edited) return { ...l, src: o.src, mode: o.mode, crop: o.crop, _edited: true } as any;
     return l;
