@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // local screenshot builds only (VITE_TEST_AUTH=1); never set for the published site
-    if (import.meta.env.VITE_TEST_AUTH === '1') { const q = new URLSearchParams(location.search); if (q.get('out') !== '1') { setSession({ user: { id: 't', email: 'test@example.com' } } as any); setProfile({ id: 't', full_name: 'Fahad Hameed', mobile: '+971500000000', role: 'admin', team: null, photo_path: null }); } setReady(true); return; }
+    if (import.meta.env.VITE_TEST_AUTH === '1') { const q = new URLSearchParams(location.search); if (q.get('out') !== '1') { const fan = q.get('fan') === '1'; setSession({ user: { id: 't', email: fan ? 'm971501234567@members.lcl-league.netlify.app' : 'test@example.com' } } as any); setProfile({ id: 't', full_name: fan ? 'Vipin' : 'Fahad Hameed', mobile: fan ? '+971 50 123 4567' : '+971500000000', role: fan ? 'user' : 'admin', team: null, photo_path: null }); } setReady(true); return; }
     let alive = true;
     sb.auth.getSession().then(async ({ data }) => { if (!alive) return; await load(data.session); setReady(true); });
     const { data: sub } = sb.auth.onAuthStateChange((ev, s) => {
