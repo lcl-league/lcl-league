@@ -110,7 +110,7 @@ export default function Home() {
 
       <Section title="Trending players" eyebrow="In form now" action={<More to="/players" />}>
         <div className="-mx-3 flex gap-3 overflow-x-auto px-3 pb-2 no-scrollbar sm:mx-0 sm:px-0">
-          {trend.map((r: any) => <Link key={r.p.key} to={`/players/${r.p.slug}`} className="card group min-w-[168px] overflow-hidden transition hover:-translate-y-1 hover:border-gold/50">
+          {trend.map((r: any) => <Link key={r.p.key} to={`/players/${r.p.slug}`} className="card group w-[168px] shrink-0 overflow-hidden transition hover:-translate-y-1 hover:border-gold/50">
             <div className="relative h-28 hero-navy grid place-items-center"><Avatar p={r.p} size={76} className="ring-4 ring-gold/40" /><span className="absolute right-2 top-2 rounded-lg bg-gold px-1.5 py-0.5 font-disp text-[15px] font-extrabold text-[#1a1203]">{r.ovr}</span></div>
             <div className="p-3"><div className="truncate font-semibold group-hover:text-gold">{r.p.name}</div><div className="text-[12px] text-mute">{r.role}{r.p.dom ? ` · ${r.p.dom.code}` : ''}</div><div className="mt-1 flex items-center justify-between text-[11px] font-semibold"><span className="text-pitch">Form: {r.form.label}</span><span className="text-mute">{r.form.runs ?? 0}r · {r.form.wkts ?? 0}w</span></div></div>
           </Link>)}

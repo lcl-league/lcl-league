@@ -79,4 +79,6 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 
 /* phones: grid and flex children may shrink below their content, so long names truncate instead of widening the page */
 .grid > *, .card { min-width: 0; }
+/* sideways-scrolling rows keep each item at its own width (cards must not squeeze to fit the screen) */
+.flex.overflow-x-auto > * { flex-shrink: 0; }
 html, body { overflow-x: clip; }
