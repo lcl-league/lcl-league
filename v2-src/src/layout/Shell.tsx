@@ -13,7 +13,7 @@ export const NAV: [string, string, any][] = [
   ['/records', 'Records', Activity], ['/news', 'News', Newspaper], ['/rules', 'Rule Book', ScrollText]
 ];
 const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/notifications', 'Notifications', Bell], ['/profile', 'Profile', UserRound], ['/settings', 'Settings', Settings]];
-const BOTTOM: [string, string, any][] = [['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/live', 'Live', Radio], ['/stats', 'Stats', BarChart3], ['/profile', 'Profile', UserRound]];
+const BOTTOM: [string, string, any][] = [['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/rankings', 'Rankings', Medal], ['/stats', 'Stats', BarChart3], ['/profile', 'Profile', UserRound]];
 
 export function useTheme(): [boolean, () => void] {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
