@@ -7,6 +7,7 @@ import { dfmt, fx, plural } from '../lib/format';
 import { Avatar, DataTable, Empty, LiveDot, Loading, PageHead, Pill, PlayerLink, Section, Seg, TeamBadge, TeamLink } from '../components/ui';
 import { FixtureCard, MatchCard } from '../components/cards';
 import { Commentary } from '../components/Commentary';
+import { ShareResultButton } from '../components/ShareCard';
 
 type F = { cat: string; fmt: string; tour: string; team: string };
 export function Filters({ f, set, show = ['cat', 'fmt', 'tour', 'team'] }: { f: F; set: (f: F) => void; show?: (keyof F)[] }) {
@@ -124,6 +125,7 @@ export function MatchDetail() {
             <div className="order-2 text-center score text-[20px] text-white/40">VS</div>
           </div>
           <div className="mt-5 rounded-xl bg-white/[.07] px-4 py-2.5 text-center text-[14px] font-semibold text-gold">{resultText(m)}</div>
+          {!m.lite && <div className="mt-3 flex justify-center"><ShareResultButton M={M} m={m} /></div>}
         </div>
       </section>
 

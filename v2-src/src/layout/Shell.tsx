@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity } from 'lucide-react';
 import { LOGO, Avatar } from '../components/ui';
 import { useMyPlayer } from '../components/MyPlayer';
+import { InstallButton } from '../components/Install';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/supabase';
 import { photoOf, useData } from '../lib/data';
@@ -65,6 +66,7 @@ export default function Shell() {
       <div className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">You</div>
       {ACCOUNT.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
       <a href={R + 'account.html'} className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-sub hover:bg-card2 hover:text-ink"><BookOpen size={18} />Gold, Predictions & Fantasy</a>
+      <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
       {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
     </>
   );

@@ -50,11 +50,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let dead = false;
     (async () => {
+      // 1) show the copy saved on this phone at once (if any); 2) when the fresh download arrives, swap it in if it changed
+      const w = window as any;
+      const net: Promise<string> = w.__lclNet || fetch(DATA + 'league.json?v=' + Math.floor(Date.now() / 6e4), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('league.json ' + r.status); return r.text(); });
+      const extras = Promise.all([getJSON('s09.json').catch(() => null), getJSON('celebrations.json').catch(() => [])]);
+      let shown = '';
+      const show = async (text: string) => {
+        const league = JSON.parse(text); const M = LCL.build(league); const [s09, cel] = await extras;
+        if (!dead) { shown = text; setState({ M, s09, error: null, fixtures: buildFixtures(M, league.fixtures), updated: league.updated, celebrations: cel || [] }); }
+      };
+      try { const saved: string | null = await (w.__lclCache || Promise.resolve(null)); if (saved && !dead) await show(saved); } catch { /* bad saved copy: wait for the download */ }
       try {
-        const [league, s09, cel] = await Promise.all([getJSON('league.json'), getJSON('s09.json').catch(() => null), getJSON('celebrations.json').catch(() => [])]);
-        const M = LCL.build(league);
-        if (!dead) setState({ M, s09, error: null, fixtures: buildFixtures(M, league.fixtures), updated: league.updated, celebrations: cel || [] });
-      } catch (e: any) { if (!dead) setState(s => ({ ...s, error: e.message || 'Could not load the cricket data.' })); }
+        const text = await net;
+        if (text !== shown) await show(text);
+        try { const c = await caches.open('lcl-data-1'); await c.put(w.__lclKey || new URL(DATA + 'league.json', location.href).href, new Response(text, { headers: { 'content-type': 'application/json' } })); } catch { /* no cache storage */ }
+      } catch (e: any) { if (!dead && !shown) setState(s => ({ ...s, error: e.message || 'Could not load the cricket data.' })); }
     })();
     return () => { dead = true; };
   }, []);

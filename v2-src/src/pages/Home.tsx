@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import { dfmt, dday, tfmt, n0 } from '../lib/format';
 import { Avatar, Empty, FormStrip, LiveDot, Loading, More, Pill, PlayerLink, Pitchlines, Section, TeamBadge, TeamLink } from '../components/ui';
 import { FixtureCard, MatchCard } from '../components/cards';
+import { InstallBanner } from '../components/Install';
 
 export default function Home() {
   const { M, fixtures, news, celebrations } = { ...useData(), news: useData().M?.data.news || [] } as any;
@@ -35,6 +36,7 @@ export default function Home() {
 
   return (
     <div className="space-y-8">
+      <InstallBanner />
       {/* featured banner */}
       <section className="relative overflow-hidden rounded-3xl hero-navy p-5 sm:p-8 shadow-glass">
         <Pitchlines />
