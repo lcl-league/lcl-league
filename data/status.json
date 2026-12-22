@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-21T07:33:42.000Z",
+ "updated": "2026-12-22T16:19:16.000Z",
  "fixtures": [
   {
    "id": "s-2026-11-05-indiaa-irelandd",
@@ -805,15 +805,6 @@
  ],
  "matches": [
   {
-   "id": "zvpe3298",
-   "date": "2026-09-22T18:00",
-   "tournament": "IRELAND TOUR OF INDIA 2026",
-   "teams": [
-    "INDIAA",
-    "IRELANDD"
-   ]
-  },
-  {
    "id": "vwms4917",
    "date": "2026-09-23T18:00",
    "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
@@ -1613,6 +1604,24 @@
     "PUNJAB KINGS",
     "LUCKNOW SUPER GAINTS"
    ]
+  },
+  {
+   "id": "fvbt9000",
+   "date": "2026-12-21T21:14",
+   "tournament": "LCL S09",
+   "teams": [
+    "KOLKATA KNIGHT RIDERS",
+    "ROYAL CHALLENGERS BANGALORE"
+   ]
+  },
+  {
+   "id": "phge7004",
+   "date": "2026-12-21T21:24",
+   "tournament": "LCL S09",
+   "teams": [
+    "CHENNAI SUPER KINGS",
+    "DELHI CAPITALS"
+   ]
   }
  ],
  "home": {
@@ -1631,10 +1640,10 @@
    {
     "name": "Delhi Capitals",
     "code": "DC",
-    "p": 8,
-    "w": 6,
-    "pts": 12,
-    "nrr": 3.261
+    "p": 9,
+    "w": 7,
+    "pts": 14,
+    "nrr": 3.668
    },
    {
     "name": "Sunrisers Hyderabad",
@@ -1661,6 +1670,14 @@
     "nrr": 2.471
    },
    {
+    "name": "Royal Challengers Bangalore",
+    "code": "RCB",
+    "p": 9,
+    "w": 4,
+    "pts": 8,
+    "nrr": -1.076
+   },
+   {
     "name": "Punjab Kings",
     "code": "PK",
     "p": 8,
@@ -1669,28 +1686,20 @@
     "nrr": -0.104
    },
    {
-    "name": "Royal Challengers Bangalore",
-    "code": "RCB",
-    "p": 8,
-    "w": 3,
-    "pts": 6,
-    "nrr": -1.509
-   },
-   {
     "name": "Chennai Super Kings",
     "code": "CSK",
-    "p": 8,
+    "p": 9,
     "w": 2,
     "pts": 4,
-    "nrr": -2.515
+    "nrr": -2.964
    },
    {
     "name": "Kolkata Knight Riders",
     "code": "KKR",
-    "p": 9,
+    "p": 10,
     "w": 2,
     "pts": 4,
-    "nrr": -3.172
+    "nrr": -3.395
    },
    {
     "name": "Rajasthan Royals",
