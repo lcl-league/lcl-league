@@ -8528,11 +8528,11 @@ function playerLegacy(p) {
 // ======================= RULES (official LCL Rule Book, loaded on demand from data/rules.json) =======================
 const RULE_FORMATS = [
   ['Innings', '10 overs', '20 overs', '35 overs', '2 innings each', '8 overs', '8 overs', '100 balls (5-ball overs)'],
-  ['Wickets', '10', '10', '10', '10', '10', '6', '9'],
+  ['Wickets', '10', '10', '10', '10', '6', '6', '9'],
   ['Max bowlers', '6', '6', '7', '5 per session', '–', 'All players', '–'],
   ['Overs per bowler', '2', '4', '7', 'No limit', '–', '2', '4'],
   ['Batting powerplay', 'Overs 1–4', 'Overs 1–6', 'Overs 1–7', 'No', 'Overs 1–2', '1 over in 2–4', 'Overs 1–5 (+6th if 5 sixes)'],
-  ['Bowling powerplay', 'No', 'No', '5 in a row, overs 18–30', 'No', '1 over in 5–7', '1 over in 5–7', '2 in a row after over 5'],
+  ['Bowling powerplay', 'No', 'No', '5 in a row, overs 18–30', 'No', 'No', '1 over in 5–7', '2 in a row after over 5'],
   ['Special overs', '–', '–', '–', 'Follow-on (45%)', '–', '–', '15–16 Dhamaki Daal'],
   ['Strike rotation', 'No', 'Yes', 'Yes', 'Yes', '–', '–', 'No'],
   ['Impact Player', 'Yes', 'Yes', 'Yes', 'No', '–', '–', 'Yes'],
@@ -8555,7 +8555,7 @@ function vRules() {
   ${q ? '' : `<section class="sec"><h2>Formats at a glance</h2><div class="tbl-wrap"><table class="fmt-tbl"><thead><tr><th class="l">Rule</th>${RULE_FMT_HEAD.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${RULE_FORMATS.map(r => `<tr><td class="l"><b>${r[0]}</b></td>${r.slice(1).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
    <p class="small muted">A summary of Parts 5 and 6. "–" means the rule book doesn't say for that format. The full wording below always applies.</p></section>
   <section class="sec"><h2>Penalties at a glance</h2><div class="grid g3">
-   <div class="panel"><h3>Batting</h3><div class="rec"><span class="lbl">Invalid digit or pattern</span><span class="who">Hit Wicket</span></div><div class="rec"><span class="lbl">Wrong batter bats</span><span class="who">Hit Wicket</span></div><div class="rec"><span class="lbl">No batter after the Final Call</span><span class="who">Hit Wicket</span></div></div>
+   <div class="panel"><h3>Batting</h3><div class="rec"><span class="lbl">Invalid digit or pattern</span><span class="who">Hit Wicket</span></div><div class="rec"><span class="lbl">Invalid input (symbol, space, mixed emoji)</span><span class="who">Hit Wicket + maiden</span></div><div class="rec"><span class="lbl">Wrong batter bats</span><span class="who">Hit Wicket</span></div><div class="rec"><span class="lbl">Player not in Playing XI bats</span><span class="who">Hit Wicket + maiden</span></div><div class="rec"><span class="lbl">No batter after the Final Call</span><span class="who">Hit Wicket</span></div></div>
    <div class="panel"><h3>Bowling</h3><div class="rec"><span class="lbl">Invalid digit or pattern</span><span class="who">No Ball + Free Hit + 1 run</span></div><div class="rec"><span class="lbl">Player not in Playing XI bowls</span><span class="who">No Ball + Free Hit + 1 run</span></div><div class="rec"><span class="lbl">No bowler after the Final Call</span><span class="who">No Ball + Free Hit</span></div><p class="small muted" style="margin:6px 0 0">Test matches: No Ball only, no extra run or Free Hit.</p></div>
    <div class="panel"><h3>Timeouts</h3><div class="rec"><span class="lbl">First Call</span><span class="who">Bat symbol / scoreboard posted</span></div><div class="rec"><span class="lbl">Second Call</span><span class="who">+2 minutes</span></div><div class="rec"><span class="lbl">Final Call</span><span class="who">+1 minute</span></div><div class="rec"><span class="lbl">Penalty</span><span class="who">+1 minute after Final Call</span></div></div>
   </div></section>`}
