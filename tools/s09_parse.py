@@ -60,7 +60,7 @@ def parse(path):
                 mm = re.match(r'(.+?)\s{2,}(.+?)\s{2,}(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+[\d.]+$', s)
                 if not mm: continue
                 nm, dis = mm.group(1).strip(), mm.group(2).strip()
-                if nm.lower().startswith('non striker'): continue
+                if nm.lower().startswith('non striker'): solo = True; continue   # one batter at a time
                 cap = '(C)' in nm; kp = '(WK)' in nm.upper(); nm = re.sub(r'\s*\((C|WK|c|wk)\)', '', nm).strip()
                 k = kind_of(dis)
                 bat.append({'name': nm, 'captain': cap, 'keeper': kp, 'dis': dis, 'kind': k, 'out': k not in ('not out', 'retired'), 'bowler': bowler_of(dis, k),
@@ -76,7 +76,7 @@ def parse(path):
                 bowl.append({'name': nm, 'captain': cap, 'o': mm.group(2), 'balls': balls_of(mm.group(2)), 'm': int(mm.group(3)), 'r': int(mm.group(4)), 'w': int(mm.group(5)),
                              'dots': int(mm.group(6)), 'f4': int(mm.group(7)), 's6': int(mm.group(8)), 'wd': int(mm.group(9)), 'nb': int(mm.group(10))})
         ext = ext_n
-        inns.append({'team': team, 'batting': bat, 'bowling': bowl, 'fow': fow, 'extras': ext, 'total': total, 'wkts': wk, 'overs': overs, 'balls': balls_of(overs), 'extrasText': extrasText, 'num': n})
+        inns.append({'team': team, 'solo': bool(locals().get('solo')), 'batting': bat, 'bowling': bowl, 'fow': fow, 'extras': ext, 'total': total, 'wkts': wk, 'overs': overs, 'balls': balls_of(overs), 'extrasText': extrasText, 'num': n})
     if len(inns) == 2: inns[0]['opp'], inns[1]['opp'] = inns[1]['team'], inns[0]['team']
     now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
     return {'source': 'STUMPS', 'id': info(t, 'Match ID'), 'tournament': info(t, 'Tournament'), 'club': info(t, 'Club'), 'title': info(t, 'Match Title'),

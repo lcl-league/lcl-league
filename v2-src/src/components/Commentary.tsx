@@ -14,6 +14,9 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 const plural = (n: number, w: string) => `${n} ${n === 1 ? w : w === 'six' ? 'sixes' : w + 's'}`;
 
 const PH = {
+  openSolo: ['{a} walks out to open for {team}.', 'Here we go! {a} takes guard for {team}.', '{a} gets {team} under way.'],
+  chaseSolo: ['{team} need {need} from {ov} overs. {a} starts the chase.', 'Target {need} — {a} walks out for {team} needing {rr} an over.'],
+  soloStand: ['{a} added {r} on his own before falling.', '{a} carried the score along by {r}.'],
   open: ['{team} walk out to bat, {a} and {b} taking guard.', 'Here we go! {a} and {b} open up for {team}.', '{team} get us under way — {a} and {b} at the crease.', 'The openers are out: {a} and {b} for {team}. Fielders spread, bowler at the top of his mark…'],
   chaseOpen: ['{team} need {need} to win from {ov} overs. {a} and {b} begin the chase.', 'Target {need}. {a} and {b} walk out with {team} needing {rr} an over.', 'The chase is on! {team} want {need} in {ov} overs — {a} and {b} to start.'],
   bowled: ['BOWLED HIM! {bowler} knocks back the stumps — {bat} has to go.', 'Timber! {bowler} hits the target and {bat} is on his way.', 'Through the gate! {bat} is cleaned up by {bowler}.', 'Clean bowled! {bowler} gets one past {bat} and the bails fly.', 'OUT! {bowler} beats {bat} all ends up — middle stump says goodbye.'],
@@ -47,7 +50,7 @@ const PH = {
   potm: ['Player of the Match: {p}.', '{p} is named Player of the Match.']
 };
 
-function dismissal(e: any, rnd: () => number, pick: (a: string[]) => string) {
+function dismissal(e: any, rnd: () => number, pick: (a: string[]) => string, nm: (s: string) => string = x => x) {
   const dis = String(e.dis || ''); const v: Record<string, string> = { bat: e.name, bowler: e.bowler || '', dis: dis && !/^out$/i.test(dis) ? ` — ${dis}` : '' };
   let k: keyof typeof PH = 'generic';
   if (e.kind === 'bowled') k = 'bowled';
@@ -57,6 +60,7 @@ function dismissal(e: any, rnd: () => number, pick: (a: string[]) => string) {
   else if (e.kind === 'hit wicket') k = 'hitwicket';
   else if (e.kind === 'retired') k = 'retired';
   if (!v.bowler && (k === 'bowled' || k === 'lbw')) k = 'generic';
+  ['bowler', 'fielder', 'keeper'].forEach(x => { if (v[x]) v[x] = nm(v[x]); });
   let s = fill(pick(PH[k]), v);
   const bd = [e.f4 ? plural(e.f4, 'four') : '', e.s6 ? plural(e.s6, 'six') : ''].filter(Boolean).join(', ');
   const kv = { r: e.r, b: e.b, bd: bd ? ` (${bd})` : '' };
@@ -73,13 +77,16 @@ export function writeCommentary(M: Model, m: any) {
   const rnd = seeded(String(m.id)), pick = (a: string[]) => a[Math.floor(rnd() * a.length)];
   const lim = (m.oversLimit || 0) * 6;
   const out: { team: any; head: string; events: Ev[]; foot: string[] }[] = [];
+  const known = new Map<string, string>(); m.innings.forEach((i: any) => { i.batting.forEach((e: any) => known.set(String(e.name).toLowerCase(), e.name)); i.bowling.forEach((e: any) => known.set(String(e.name).toLowerCase(), e.name)); });
+  const nameFix = (x: string) => known.get(String(x).toLowerCase()) || (x === x.toUpperCase() ? x.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : x);
   m.innings.forEach((inn: any, k: number) => {
     const team = inn._team, tn = team?.name || inn.team, bats = inn.batting.filter((e: any) => !e.placeholder);
+    const solo = !!inn.solo || inn.batting.some((e: any) => /^non striker/i.test(e.name || ''));   // one batter at a time
     const ev: Ev[] = [];
     const chase = k === 1 && m.innings.length === 2 && m.format !== 'Test';
     const tgt = chase ? m.innings[0].total + 1 : 0;
     const open = { team: tn, a: bats[0]?.name || '', b: bats[1]?.name || '' };
-    const head = chase && lim ? fill(pick(PH.chaseOpen), { ...open, need: tgt, ov: m.oversLimit, rr: (tgt / m.oversLimit).toFixed(1) }) : bats.length > 1 ? fill(pick(PH.open), open) : `${tn} begin their innings.`;
+    const head = solo ? fill(pick(chase && lim ? PH.chaseSolo : PH.openSolo), { ...open, need: tgt, ov: m.oversLimit, rr: lim ? (tgt / m.oversLimit).toFixed(1) : '' }) : chase && lim ? fill(pick(PH.chaseOpen), { ...open, need: tgt, ov: m.oversLimit, rr: (tgt / m.oversLimit).toFixed(1) }) : bats.length > 1 ? fill(pick(PH.open), open) : `${tn} begin their innings.`;
     const fow = (inn.fow || []).slice().sort((a: any, b: any) => a.wkt - b.wkt);
     const byName = new Map(bats.map((e: any) => [String(e.name).toLowerCase(), e]));
     let lastScore = 0, lastBall = 0, recent: { b: number; s: number }[] = [];
@@ -87,10 +94,10 @@ export function writeCommentary(M: Model, m: any) {
     let next = 2;
     fow.forEach((f: any, i: number) => {
       const b = ball(f.over), part = f.score - lastScore;
-      if (part >= 20 && i > 0) { const [a, c] = atCrease; ev.push({ over: f.over, tag: 'P', text: fill(pick(PH.stand), { r: part, a: a || '', b: c || '' }) }); }
+      if (part >= 20 && i > 0 && !solo) { const [a, c] = atCrease; ev.push({ over: f.over, tag: 'P', text: fill(pick(PH.stand), { r: part, a: a || '', b: c || '' }) }); }
       const e: any = byName.get(String(f.name).toLowerCase()) || { name: f.name, r: 0, b: 0, kind: '', dis: 'out' };
       if (e.r >= 50) ev.push({ over: f.over, tag: '50', text: fill(pick(e.r >= 100 ? PH.hundred : PH.fifty), { bat: e.name }) });
-      ev.push({ over: f.over, tag: 'W', text: `${dismissal(e, rnd, pick)} ${tn} ${f.score}/${f.wkt}.` });
+      ev.push({ over: f.over, tag: 'W', text: `${dismissal(e, rnd, pick, nameFix)} ${tn} ${f.score}/${f.wkt}.` });
       if (e.s6 >= 3) ev.push({ over: f.over, tag: 'S', text: fill(pick(PH.sixes), { bat: e.name, s: e.s6 }) });
       recent.push({ b, s: f.score }); recent = recent.filter(x => b - x.b <= 9);
       if (recent.length >= 3) {
