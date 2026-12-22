@@ -25,7 +25,10 @@ export default function Home() {
   const up = fixtures.filter((f: any) => f.status === 'upcoming').slice(0, 6);
   const awaiting = fixtures.filter((f: any) => f.status === 'awaiting').slice(-2);
   const recent = M.matches.slice(-6).reverse();
-  const featured = live[0] || up[0] || null;
+  // the next match day: every match of that day (live ones first), so a double-header shows both
+  const nextDay = up[0]?.date;
+  const featuredList = [...live, ...(nextDay ? fixtures.filter((f: any) => f.status === 'upcoming' && f.date === nextDay) : [])].slice(0, 3);
+  const featured = featuredList[0] || null;
   const latest = M.matches[M.matches.length - 1];
   const trending = cards ? [...cards.rows].filter((r: any) => r.form && r.form.ratio != null && r.form.n >= 5).sort((a: any, b: any) => b.form.ratio - a.form.ratio).slice(0, 10) : [];
   const trend = trending.length ? trending : (cards ? cards.rows.slice(0, 8) : []);
@@ -51,18 +54,19 @@ export default function Home() {
             </div>
           </div>
           {featured ? (
-            <div className="glass rounded-2xl !bg-white/[.06] !border-white/15 p-4">
-              <div className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-wider text-white/60">
-                <span className="truncate font-semibold">{featured.title || 'Next match'}</span>
-                {featured.status === 'live' ? <Pill tone="live"><LiveDot /> In progress</Pill> : <Pill tone="gold">Next match</Pill>}
+            <div className="space-y-3">{featuredList.map((f: any, i: number) => (
+            <div key={f.id} className="glass rounded-2xl !bg-white/[.06] !border-white/15 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-white/60">
+                <span className="truncate font-semibold">{f.title || 'Next match'}</span>
+                {f.status === 'live' ? <Pill tone="live"><LiveDot /> In progress</Pill> : <Pill tone="gold">{featuredList.length > 1 ? `Match ${i + 1} of ${featuredList.length}` : 'Next match'}</Pill>}
               </div>
               <div className="flex items-center gap-3">
-                <div className="flex flex-1 flex-col items-center gap-2 text-center"><TeamBadge t={featured.A} size={64} /><span className="text-[13px] font-semibold">{featured.A.name}</span></div>
-                <div className="text-center"><div className="score text-[30px] text-white/80">VS</div>{featured.start && <div className="text-[12px] text-white/60">{dday(featured.date)} {dfmt(featured.date, false)}<br />{tfmt(featured.start)}</div>}</div>
-                <div className="flex flex-1 flex-col items-center gap-2 text-center"><TeamBadge t={featured.B} size={64} /><span className="text-[13px] font-semibold">{featured.B.name}</span></div>
+                <div className="flex flex-1 flex-col items-center gap-2 text-center"><TeamBadge t={f.A} size={featuredList.length > 1 ? 54 : 64} /><span className="text-[13px] font-semibold">{f.A.name}</span></div>
+                <div className="text-center"><div className="score text-[30px] text-white/80">VS</div>{f.start && <div className="text-[12px] text-white/60">{dday(f.date)} {dfmt(f.date, false)}<br />{tfmt(f.start)}</div>}</div>
+                <div className="flex flex-1 flex-col items-center gap-2 text-center"><TeamBadge t={f.B} size={featuredList.length > 1 ? 54 : 64} /><span className="text-[13px] font-semibold">{f.B.name}</span></div>
               </div>
-              {featured.umpire && <div className="mt-3 text-center text-[12px] text-white/55">Umpire duty: {featured.umpire}</div>}
-            </div>
+              {f.umpire && <div className="mt-3 text-center text-[12px] text-white/55">Umpire duty: {f.umpire}</div>}
+            </div>))}</div>
           ) : latest && (
             <Link to={`/matches/${encodeURIComponent(latest.id)}`} className="glass block rounded-2xl !bg-white/[.06] !border-white/15 p-4">
               <div className="mb-2 text-[11px] uppercase tracking-wider text-white/60">Latest result · {dfmt(latest.date)}</div>
