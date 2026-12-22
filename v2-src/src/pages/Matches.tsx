@@ -6,6 +6,7 @@ import { fmtName, FORMATS, toursByDate } from '../lib/hooks';
 import { dfmt, fx, plural } from '../lib/format';
 import { Avatar, DataTable, Empty, LiveDot, Loading, PageHead, Pill, PlayerLink, Section, Seg, TeamBadge, TeamLink } from '../components/ui';
 import { FixtureCard, MatchCard } from '../components/cards';
+import { Commentary } from '../components/Commentary';
 
 type F = { cat: string; fmt: string; tour: string; team: string };
 export function Filters({ f, set, show = ['cat', 'fmt', 'tour', 'team'] }: { f: F; set: (f: F) => void; show?: (keyof F)[] }) {
@@ -40,7 +41,7 @@ export default function Matches() {
         <Seg label="Match list" value={view} onChange={v => setSp({ view: v })} options={[['live', <span className="flex items-center gap-1.5">{live.length > 0 && <LiveDot />}Live</span>], ['upcoming', `Upcoming (${fixtures.filter(x => x.status === 'upcoming').length})`], ['results', 'Completed']]} />
       </PageHead>
       {view === 'live' && (live.length ? <div className="grid gap-3 md:grid-cols-2">{live.map(x => <FixtureCard key={x.id} f={x} />)}</div>
-        : <Empty title="No match in progress right now" icon="📡">LCL matches are scored on STUMPS and the scorecard is added after each game. Matches show here while they are being played.</Empty>)}
+        : <Empty title="No match in progress right now" icon="📡">LCL matches are scored live and the scorecard is added after each game. Matches show here while they are being played.</Empty>)}
       {view === 'upcoming' && <>
         <Filters f={f} set={setF} show={['team']} />
         {up.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 stagger">{up.map(x => <FixtureCard key={x.id} f={x} />)}</div> : <Empty title="No upcoming fixtures" icon="📅" />}
@@ -63,7 +64,7 @@ export function Live() {
   return (
     <div className="space-y-6">
       <PageHead eyebrow="Match centre" title={<span className="flex items-center gap-3">Live scores {live.length > 0 && <span className="inline-flex items-center gap-2 rounded-full bg-red px-3 py-1 text-[14px] tracking-wider"><span className="h-2 w-2 rounded-full bg-white animate-pulseDot" />{live.length} LIVE</span>}</span>}
-        sub="LCL matches are scored on the STUMPS app. A match shows as in progress from its start time, and its full scorecard appears here once the match report is uploaded — usually the same night." />
+        sub="LCL matches are scored live. A match shows as in progress from its start time, and its full scorecard appears here once the match report is uploaded — usually the same night." />
       <Section title="In progress">{live.length ? <div className="grid gap-3 md:grid-cols-2">{live.map(x => <FixtureCard key={x.id} f={x} />)}</div> : <Empty title="No match being played right now" icon="📡">{next[0]?.start ? `Next: ${next[0].A.name} v ${next[0].B.name}, ${dfmt(next[0].date)}.` : ''}</Empty>}</Section>
       {wait.length > 0 && <Section title="Finished — scorecard to come"><div className="grid gap-3 md:grid-cols-2">{wait.map(x => <FixtureCard key={x.id} f={x} />)}</div></Section>}
       <Section title="Coming up"><div className="grid gap-3 md:grid-cols-2">{next.map(x => <FixtureCard key={x.id} f={x} />)}</div></Section>
@@ -128,7 +129,7 @@ export function MatchDetail() {
 
       <div className="seg w-full" role="tablist">{tabs.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
       {innTabs}
-      {m.lite && tab !== 'info' && tab !== 'summary' && <Empty title="Result only for this match" icon="📄">This match came from the STUMPS website, which keeps team scores but not the full scorecard.</Empty>}
+      {m.lite && tab !== 'info' && tab !== 'summary' && <Empty title="Result only for this match" icon="📄">This match came from an older record, which keeps team scores but not the full scorecard.</Empty>}
 
       {tab === 'summary' && <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
@@ -151,10 +152,13 @@ export function MatchDetail() {
       </div>}
 
       {tab === 'scorecard' && I && !m.lite && <Scorecard m={m} I={I} />}
-      {tab === 'commentary' && !m.lite && (I && I.overSeq ? <div className="card card-pad space-y-2">
-        <div className="text-[13px] text-mute mb-1">Over by over, from the ball data in the match report.</div>
-        {I.overSeq.map((o: string[], k: number) => <div key={k} className="flex items-center gap-3 border-b border-line/60 pb-2"><span className="w-16 text-[12px] font-semibold text-mute">Over {k + 1}</span><span className="flex flex-1 flex-wrap gap-1">{o.map((t, j) => <span key={j} className={`grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-[12px] font-bold ${/^W$/i.test(t) ? 'bg-red text-white' : t === '6' ? 'bg-gold text-[#1a1203]' : t === '4' ? 'bg-blue text-white' : 'bg-card2 text-sub'}`}>{t === '0' ? '•' : t}</span>)}</span><span className="score text-[18px]">{o.reduce((s, t) => s + (/^\d+$/.test(t) ? +t : 0), 0)}</span></div>)}
-      </div> : <Empty title="No ball-by-ball commentary for this match" icon="🎙️">LCL match reports from STUMPS list the scorecard, not ball-by-ball commentary. Over-by-over runs show here for matches whose report includes ball data.</Empty>)}
+      {tab === 'commentary' && !m.lite && <div className="space-y-4">
+        {I && I.overSeq && <div className="card card-pad space-y-2">
+          <div className="text-[13px] text-mute mb-1">Over by over</div>
+          {I.overSeq.map((o: string[], k: number) => <div key={k} className="flex items-center gap-3 border-b border-line/60 pb-2"><span className="w-16 text-[12px] font-semibold text-mute">Over {k + 1}</span><span className="flex flex-1 flex-wrap gap-1">{o.map((t, j) => <span key={j} className={`grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-[12px] font-bold ${/^W$/i.test(t) ? 'bg-red text-white' : t === '6' ? 'bg-gold text-[#1a1203]' : t === '4' ? 'bg-blue text-white' : 'bg-card2 text-sub'}`}>{t === '0' ? '•' : t}</span>)}</span><span className="score text-[18px]">{o.reduce((s, t) => s + (/^\d+$/.test(t) ? +t : 0), 0)}</span></div>)}
+        </div>}
+        <Commentary m={m} />
+      </div>}
       {tab === 'partnerships' && I && !m.lite && <Partnerships I={I} />}
       {tab === 'fow' && I && !m.lite && (I.fow.length ? <div className="card overflow-hidden"><table className="tbl"><thead><tr><th className="l">Wicket</th><th className="l">Batter</th><th>Score</th><th>Over</th></tr></thead><tbody>
         {I.fow.map((x: any) => { const p = P(M, x.name, m.date); return <tr key={x.wkt}><td className="l font-semibold">{x.wkt}</td><td className="l"><PlayerLink p={p} name={x.name} /></td><td className="font-semibold">{x.score}-{x.wkt}</td><td>{x.over}</td></tr>; })}
@@ -173,7 +177,7 @@ function InfoList({ m }: { m: any }) {
     [Award, 'Format', `${m.format === 'Club' ? (m._tour.league || 'League') : fmtName(m.format)}${m.oversLimit ? ` · ${m.oversLimit} overs` : ''}`],
     [Coins, 'Toss', m.toss ? `${LCL.teamInfo(m.toss.team, M.cfg).name}, chose to ${m.toss.decision}` : (m.tossText || '–')],
     [MapPin, 'Venue', m.venue || '–'],
-    [Star, 'Source', /^h-/.test(m.id) ? 'STUMPS website (result only)' : `STUMPS match report · ID ${m.id}`]
+    [Star, 'Source', /^h-/.test(m.id) ? 'Result only' : `Match report · ID ${m.id}`]
   ];
   return <div className="card divide-y divide-line/70">{rows.map(([I, l, v]) => <div key={l} className="flex items-center gap-3 px-4 py-3 text-[13.5px]"><I size={16} className="text-gold shrink-0" /><span className="w-24 shrink-0 text-mute">{l}</span><span className="min-w-0 flex-1 font-medium">{v}</span></div>)}</div>;
 }

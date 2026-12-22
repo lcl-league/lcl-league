@@ -187,7 +187,7 @@ export function Admin() {
   const awaiting = fixtures.filter(f => f.status === 'awaiting');
   const send = async () => { setSending(true); setNmsg(''); try { await api.notifySend(nt); setNmsg('Sent to everyone.'); setNt({ title: '', body: '', category: 'website', url: '' }); } catch (e: any) { setNmsg(e.message); } finally { setSending(false); } };
   const tools: [string, string, string, any][] = [
-    ['Match management', 'Prediction matches, results and settling', 'matches', CalendarDays], ['Scorecard management', 'Upload STUMPS match report PDFs', 'scorecards', BarChart3],
+    ['Match management', 'Prediction matches, results and settling', 'matches', CalendarDays], ['Scorecard management', 'Upload match report PDFs', 'scorecards', BarChart3],
     ['User management', 'Accounts, roles and approvals', 'users', Users], ['Team & player management', 'Team lists and player approvals', 'approvals', Shield],
     ['Notification management', 'Send, schedule and track alerts', 'notify', Bell], ['Activity log', 'Sign-ins and actions', 'activity', Trophy]
   ];

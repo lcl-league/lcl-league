@@ -70,7 +70,7 @@ export function PlayerLinkCard() {
                   : <button className="btn-gold btn-sm" disabled={!!busy} onClick={() => run(p.key, () => requestLink(M, s09, p))}>{busy === p.key ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}This is me</button>}
               </div>;
             })}</div>}
-            {q.trim().length >= 2 && !hits.length && <p className="text-[13px] text-mute">No player with that name. Try the name used on STUMPS.</p>}
+            {q.trim().length >= 2 && !hits.length && <p className="text-[13px] text-mute">No player with that name. Try the name shown on the scorecard.</p>}
           </div>
         )}
       </div>

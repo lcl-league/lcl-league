@@ -2496,8 +2496,8 @@ VIEWS.scorecards = async () => {
     return `<div class="sc-r"><div class="sc-t">${badge}<div>${info}</div><span class="faint small">Uploaded ${when}</span></div>${u.removed ? '' : `<button class="btn sm" data-act="scdel" data-v="${u.id}">Remove</button>`}</div>`; };
   const waiting = q.some(u => !st[u.id] || (u.removed && (st[u.id] || {}).status !== 'removed'));
   clearTimeout(S.scT); if (waiting) S.scT = setTimeout(() => { if (S.tab === 'scorecards') showTab(); }, 30000);
-  return hero('📄 Scorecards', 'Upload STUMPS match reports — the website updates by itself.') +
-    `<section class="sec glass"><h3>⬆️ Upload match reports</h3><p class="muted">Choose one or more <b>STUMPS “Match Report” PDFs</b>. The website reads them and publishes the results, stats, points table and player pages, usually within <b>5–15 minutes</b>. Fantasy contests and predictions then settle automatically within 10 minutes.</p>
+  return hero('📄 Scorecards', 'Upload match reports — the website updates by itself.') +
+    `<section class="sec glass"><h3>⬆️ Upload match reports</h3><p class="muted">Choose one or more <b>“Match Report” PDFs</b>. The website reads them and publishes the results, stats, points table and player pages, usually within <b>5–15 minutes</b>. Fantasy contests and predictions then settle automatically within 10 minutes.</p>
       <label class="btn gold sc-up"><input type="file" accept="application/pdf,.pdf" multiple data-act="scfile" hidden>📄 Choose PDF files</label>
       <p class="faint small">Uploading the same match again replaces the earlier copy. Remove takes the match off the website.</p></section>
     <section class="sec glass"><div class="nt-h"><h3>🕘 Recent uploads</h3><button class="lnk" data-act="tab" data-v="scorecards">↻ Refresh</button></div>
@@ -2579,7 +2579,7 @@ document.addEventListener('input', e => {
   const hits = PL.list.filter(p => p.n.toLowerCase().includes(q) || (p.f && p.f.toLowerCase().includes(q))).sort((a, b) => (b.d || '').localeCompare(a.d || '')).slice(0, 10);
   box.innerHTML = hits.length ? hits.map(p => `<div class="row" style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><b>${esc(p.n)}</b>${p.f ? ` <span class="faint small">${esc(p.f)}</span>` : ''}<br><span class="faint small">${esc([plTc(p.t), p.i].filter(Boolean).join(' · ') || 'No current team')} · ${p.m} matches</span></div>
     ${PL.taken.has(p.k) ? '<span class="faint small">Already linked</span>' : `<button class="btn sm gold" data-act="plinkreq" data-v="${esc(p.k)}">This is me</button>`}</div>`).join('')
-    : '<p class="faint small">No player with that name. Try the name used on STUMPS.</p>';
+    : '<p class="faint small">No player with that name. Try the name shown on the scorecard.</p>';
 });
 async function adminLinkSection() {
   if (!api.adminLinks) return '';

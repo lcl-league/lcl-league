@@ -85,7 +85,7 @@ export default function News() {
   const share = (s: Story) => { const url = location.origin + location.pathname + '#' + (s.to || '/news'); const txt = `🏏 *${s.head}*\n${s.body}\n${url}`; window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); };
   return (
     <div className="space-y-5">
-      <PageHead eyebrow="Latest" title="News" sub="Results, records, milestones and awards races — written automatically from STUMPS scorecards, plus the LCL Daily bulletin. Tap Share to send a story to WhatsApp." />
+      <PageHead eyebrow="Latest" title="News" sub="Results, records, milestones and awards races — written automatically from match scorecards, plus the LCL Daily bulletin. Tap Share to send a story to WhatsApp." />
       <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:flex-wrap sm:px-0">{['all', ...types].map(t => <button key={t} onClick={() => { setF(t); setN(20); }} className={`chip !h-9 !px-3.5 !text-[12.5px] ${f === t ? '!bg-gold !text-[#1a1203] !border-gold' : ''}`}>{t === 'all' ? `All (${all.length})` : t}</button>)}</div>
       {shown.length ? <div className="space-y-3">{shown.slice(0, n).map(s => (
         <article key={s.id} className="card card-pad">
