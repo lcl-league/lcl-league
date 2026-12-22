@@ -1,6 +1,7 @@
+import { CHEVRON, SHAPES, STARS, codeSize, crestShape, inkOn } from '../lib/crest';
 import { Link } from 'react-router-dom';
 import { R } from '../lib/root';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, ArrowUpDown } from 'lucide-react';
 import { brandOf, photoOf, useData, type Player, type Team } from '../lib/data';
 import { initials } from '../lib/format';
@@ -65,13 +66,22 @@ export function Seg<T extends string>({ value, onChange, options, label }: { val
 
 export function TeamBadge({ t, size = 36, className = '' }: { t: Team; size?: number; className?: string }) {
   const { M } = useData();
+  const id = useId().replace(/:/g, '');
   const b = brandOf(M, t);
   const code = t?.tbd ? 'TBD' : (t?.code || '?');
+  const shape = crestShape(code, t?.name || '');
+  const cls = className.split(/\s+/).filter(c => !/^!?(ring|rounded)/.test(c)).join(' ');   // crests have their own outline
   return (
-    <span className={`inline-grid place-items-center shrink-0 rounded-xl font-disp font-extrabold text-white ring-1 ring-white/15 ${className}`}
-      style={{ width: size, height: size, fontSize: Math.max(10, size * (code.length > 3 ? .27 : .34)), background: `linear-gradient(140deg, ${b.c1}, ${b.c3})`, boxShadow: `inset 0 -3px 0 ${b.c2}` }} aria-hidden="true">
-      {code}
-    </span>
+    <svg viewBox="0 0 100 100" width={size} height={size} className={`shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,.35)] ${cls}`} aria-hidden="true">
+      <defs><linearGradient id={'g' + id} x1="10%" y1="0%" x2="90%" y2="100%"><stop offset="0" stopColor={b.c1} /><stop offset="1" stopColor={b.c3} /></linearGradient><clipPath id={'c' + id}><path d={SHAPES[shape]} /></clipPath></defs>
+      <path d={SHAPES[shape]} fill={`url(#g${id})`} />
+      <path d="M0 0 H100 L0 62 Z" fill="rgba(255,255,255,.10)" clipPath={`url(#c${id})`} />
+      <path d={SHAPES[shape]} fill="none" stroke={b.c2} strokeWidth="5" />
+      <path d={SHAPES[shape]} fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.6" transform="translate(50 50) scale(.84) translate(-50 -50)" />
+      {size >= 28 && <path d={STARS} fill={b.c2} />}
+      {size >= 28 && <path d={CHEVRON} fill={b.c2} />}
+      <text x="50" y={size >= 28 ? 63 : 61} textAnchor="middle" fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif" fontWeight="800" fontSize={size >= 28 ? codeSize(code) : codeSize(code) + 6} fill={inkOn(b.c1)}>{code}</text>
+    </svg>
   );
 }
 export function TeamLink({ t, short = false, className = '' }: { t: Team; short?: boolean; className?: string }) {

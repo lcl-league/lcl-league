@@ -3,6 +3,7 @@ import { Loader2, Share2 } from 'lucide-react';
 import { brandOf, P, photoOf, resultText, type Model } from '../lib/data';
 import { LOGO } from './ui';
 import { dfmt } from '../lib/format';
+import { drawCrest } from '../lib/crest';
 
 // A ready-to-post result picture (1080 × 1350, Instagram portrait) drawn on a canvas.
 const W = 1080, H = 1350;
@@ -34,9 +35,7 @@ export async function drawResult(M: Model, m: any): Promise<Blob> {
   for (const t of m._teams) {
     const b = brandOf(M, t), won = m._winner === t;
     rr(g, 64, y, W - 128, 170, 34); g.fillStyle = won ? 'rgba(245,185,66,.12)' : 'rgba(255,255,255,.05)'; g.fill(); g.lineWidth = 3; g.strokeStyle = won ? 'rgba(245,185,66,.55)' : 'rgba(255,255,255,.1)'; g.stroke();
-    const gr = g.createLinearGradient(96, y + 25, 216, y + 145); gr.addColorStop(0, b.c1); gr.addColorStop(1, b.c3); rr(g, 96, y + 25, 120, 120, 28); g.fillStyle = gr; g.fill();
-    g.fillStyle = b.c2; g.fillRect(96, y + 137, 120, 8);
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 ${String(t.code).length > 3 ? 38 : 48}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.fillText(t.code, 156, y + 103);
+    drawCrest(g, t.code, t.name, b, 86, y + 15, 140);
     const inns = m.innings.filter((i: any) => i._team === t);
     const sc = inns.map((i: any) => `${i.total}/${i.wkts}`).join(' & ') || '–', ov = inns.map((i: any) => `${i.overs} ov`).join(' & ');
     g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = '800 86px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(sc, W - 104, y + 108);
