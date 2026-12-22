@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { R } from './root';
 import { LCL } from '../engine/lcl.js';
 import { BRAND_PRESETS } from '../engine/presets.js';
 
 // All cricket data comes from the existing LCL data files, read-only. Nothing here writes to them.
-export const DATA = '../data/';
+export const DATA = R + 'data/';
 export type Model = any; export type Match = any; export type Team = any; export type Player = any; export type Tour = any;
 
 export type Fixture = {
@@ -68,7 +69,7 @@ export const P = (M: Model, name: string, date?: string) => name ? M.players.get
 export const photoOf = (M: Model, p: Player): string | null => {
   const c = p && M.cfg.players[p.key];
   const ph = c && (c.photo || (c.profile && c.profile.photo));
-  return ph ? (/^(https?:|data:)/.test(ph) ? ph : '../' + ph) : null;
+  return ph ? (/^(https?:|data:)/.test(ph) ? ph : R + ph) : null;
 };
 export const profileOf = (M: Model, p: Player) => (p && M.cfg.players[p.key] && M.cfg.players[p.key].profile) || null;
 

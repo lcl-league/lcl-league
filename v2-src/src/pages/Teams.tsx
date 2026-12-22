@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { R } from '../lib/root';
 import { Link, useParams } from 'react-router-dom';
 import { Trophy, Crown, Medal } from 'lucide-react';
 import { LCL, P, brandOf, teamScore, useData } from '../lib/data';
@@ -95,7 +96,7 @@ export function TeamProfile() {
         return <div className="space-y-3">
           <p className="text-[13px] text-mute">{d.squad ? `${s09.title} squad, from the auction.` : 'Players from this team’s last 12 matches.'}</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{rows.map(({ p, x }: any, i: number) => <Link key={i} to={p ? `/players/${p.slug}` : '#'} className="card card-pad flex items-center gap-3 hover:border-gold/50">
-            <Avatar p={p} name={x?.name} src={x?.photo ? '../' + x.photo : undefined} size={46} />
+            <Avatar p={p} name={x?.name} src={x?.photo ? R + x.photo : undefined} size={46} />
             <div className="min-w-0"><div className="truncate font-semibold">{p?.name || x?.name}{x?.captain && <Crown size={13} className="ml-1 inline text-gold" />}</div><div className="truncate text-[11.5px] text-mute">{x?.cat ? `${x.cat}${x.price ? ` · ${x.price / 100} Cr` : ''}` : `${p?.matches.length || 0} matches`}</div></div>
           </Link>)}</div>
         </div>;

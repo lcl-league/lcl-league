@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
+import { R } from '../lib/root';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, ArrowUpDown } from 'lucide-react';
 import { brandOf, photoOf, useData, type Player, type Team } from '../lib/data';
 import { initials } from '../lib/format';
 
-export const LOGO = '../data/brand/lcl-icon.png';
+export const LOGO = R + 'data/brand/lcl-icon.png';
 
 export function Section({ title, eyebrow, action, children, className = '' }: { title: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (

@@ -6,8 +6,17 @@
   <title>LCL — Legendary Cricket League</title>
   <meta name="theme-color" content="#071426" />
   <meta name="robots" content="noindex" />
-  <link rel="icon" href="../data/app/icon-192.png" />
-  <link rel="apple-touch-icon" href="../data/app/icon-180.png" />
+  <link rel="icon" href="%VITE_ROOT%data/app/icon-192.png" />
+  <link rel="manifest" href="%VITE_ROOT%manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LCL" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="%VITE_ROOT%data/app/icon-180.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" href="%VITE_ROOT%data/app/splash-1170x2532.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" href="%VITE_ROOT%data/app/splash-1290x2796.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href="%VITE_ROOT%data/app/splash-1125x2436.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="%VITE_ROOT%data/app/splash-750x1334.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;600&display=swap" rel="stylesheet" />
   <script>try{var t=localStorage.getItem('lcl2.theme');if(t==='light')document.documentElement.classList.remove('dark')}catch(e){}</script>
@@ -16,6 +25,7 @@
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
   <!-- shared maintenance notice (same file as the rest of the site) -->
-  <script src="../maint.js?v=7" defer></script>
+  <script src="%VITE_ROOT%maint.js?v=7" defer></script>
+  <script src="%VITE_ROOT%pwa.js?v=4" defer></script>
 </body>
 </html>

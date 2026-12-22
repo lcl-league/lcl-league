@@ -1,0 +1,25 @@
+name: Switch to the new website
+# One-time job: during tonight's maintenance (22 Dec 2026, about 8:35 PM IST) the new website
+# becomes the main address. Running it again does nothing.
+on:
+  schedule:
+    - cron: '5 15 22 12 *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: scorecards
+  cancel-in-progress: false
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Switch
+        run: bash tools/switch_to_new_site.sh
+      - name: Publish
+        run: |
+          git config user.name "LCL website"
+          git config user.email "lcl-league@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || { git commit -m "New LCL website is now the main address"; git push; }

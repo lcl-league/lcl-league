@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { R } from '../lib/root';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search as SearchIcon, Bell, Check, Trash2, Camera, Loader2, LogOut, Moon, Sun, Shield, Trophy, Users, CalendarDays, BarChart3, ExternalLink } from 'lucide-react';
 import { LCL, useData } from '../lib/data';
@@ -62,7 +63,7 @@ export function Notifications() {
       {!list ? <Loading /> : shown.length ? <div className="card divide-y divide-line/70">{shown.map(n => (
         <div key={n.id} className={`flex gap-3 px-4 py-3.5 ${n.read ? '' : 'bg-gold/[.06]'}`}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card2 text-[20px]" aria-hidden="true">{CAT[n.category] || '🔔'}</span>
-          <button className="min-w-0 flex-1 text-left" onClick={async () => { if (!n.read) await mark([n.id], 'read'); if (n.url) { if (/^https?:/.test(n.url) && !n.url.includes('lcl-league.github.io')) window.open(n.url, '_blank'); else if (n.url.includes('account.html')) location.href = '../account.html' + (n.url.split('account.html')[1] || ''); else if (n.url.includes('#/')) nav(n.url.split('#')[1]); else nav('/'); } }}>
+          <button className="min-w-0 flex-1 text-left" onClick={async () => { if (!n.read) await mark([n.id], 'read'); if (n.url) { if (/^https?:/.test(n.url) && !n.url.includes('lcl-league.github.io')) window.open(n.url, '_blank'); else if (n.url.includes('account.html')) location.href = R + 'account.html' + (n.url.split('account.html')[1] || ''); else if (n.url.includes('#/')) nav(n.url.split('#')[1]); else nav('/'); } }}>
             <div className="flex items-center gap-2"><span className={`truncate text-[14px] ${n.read ? 'font-medium' : 'font-bold'}`}>{n.title}</span>{!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-gold" />}</div>
             <p className="mt-0.5 line-clamp-2 text-[13px] text-sub">{n.body}</p><div className="mt-1 text-[11.5px] text-mute">{ago(n.created_at)}</div>
           </button>
@@ -100,7 +101,7 @@ export function Profile() {
             <button className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-full bg-gold text-[#1a1203] shadow-glow" onClick={() => file.current?.click()} aria-label="Change photo">{busy === 'photo' ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}</button>
             <input ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></div>
           <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? 'Administrator' : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className="font-disp text-[40px] font-extrabold uppercase leading-none">{profile?.full_name || 'LCL fan'}</h1><div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
-          {wallet && <a href="../account.html?tab=rewards" className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
+          {wallet && <a href={R + 'account.html?tab=rewards'} className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
         </div>
       </section>
       {msg && <div className="card card-pad text-[13.5px]">{msg}</div>}
@@ -113,7 +114,7 @@ export function Profile() {
           <button className="btn-gold" disabled={busy === 'name' || name.trim().length < 2} onClick={save}>{busy === 'name' && <Loader2 size={16} className="animate-spin" />}Save changes</button>
         </div></Section>
         <Section title="Your LCL games"><div className="card divide-y divide-line/70">
-          {[['Predictions', 'predict', '🎯'], ['Fantasy', 'fantasy', '⭐'], ['Rewards & gold', 'rewards', '🪙'], ['Leaderboard', 'board', '🏆']].map(([l, t, i]) => <a key={t} href={`../account.html?tab=${t}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">{i}</span><span className="flex-1 font-medium">{l}</span><ExternalLink size={15} className="text-mute" /></a>)}
+          {[['Predictions', 'predict', '🎯'], ['Fantasy', 'fantasy', '⭐'], ['Rewards & gold', 'rewards', '🪙'], ['Leaderboard', 'board', '🏆']].map(([l, t, i]) => <a key={t} href={`${R}account.html?tab=${t}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">{i}</span><span className="flex-1 font-medium">{l}</span><ExternalLink size={15} className="text-mute" /></a>)}
         </div><p className="text-[12px] text-mute">These open on the LCL games page with the same sign-in.</p></Section>
       </div>
       <div className="flex flex-wrap gap-2"><Link to="/settings" className="btn-ghost">Account settings</Link><button className="btn-ghost text-red" onClick={signOut}><LogOut size={16} />Sign out</button></div>
@@ -173,7 +174,7 @@ export function News() {
 // ---------------- rule book ----------------
 export function Rules() {
   const [R, setR] = useState<any>(null), [ml, setMl] = useState(false), [q, setQ] = useState(''), [open, setOpen] = useState(0);
-  useEffect(() => { fetch('../data/rules.json', { cache: 'no-cache' }).then(r => r.json()).then(setR).catch(() => setR({ parts: [] })); }, []);
+  useEffect(() => { fetch(R + 'data/rules.json', { cache: 'no-cache' }).then(r => r.json()).then(setR).catch(() => setR({ parts: [] })); }, []);
   if (!R) return <Loading />;
   const s = q.trim().toLowerCase();
   const parts = (R.parts || []).map((p: any, i: number) => ({ ...p, i, hit: !s || p.html.toLowerCase().includes(s) || p.title.toLowerCase().includes(s) })).filter((p: any) => p.hit);
@@ -217,7 +218,7 @@ export function Admin() {
       </div>
       {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
       <AdminLinks />
-      <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`../account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>
+      <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`${R}account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">
           <input className="input" placeholder="Title" maxLength={80} value={nt.title} onChange={e => setNt({ ...nt, title: e.target.value })} />
