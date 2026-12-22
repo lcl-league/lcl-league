@@ -71,10 +71,18 @@ const here = () => location.origin + location.pathname;
 export type Profile = { id: string; full_name: string | null; mobile: string | null; role: string | null; team: string | null; photo_path: string | null; [k: string]: unknown };
 export type PlayerLink = { user_id: string; player_key: string; player_name: string; team: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; requested_at: string; decided_at: string | null };
 export type AdminLink = PlayerLink & { full_name: string | null; mobile: string | null };
+export type PlayerInfo = { full?: string; district?: string; natTeam?: string; role?: string; bat?: string; bowl?: string; jersey?: string; fav?: string; about?: string };
+export type PlayerEdit = { id: number; user_id: string; player_key: string; player_name: string; photo_path: string | null; info: PlayerInfo | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; published: string | null; note: string | null; requested_at: string; decided_at: string | null };
+export type AdminEdit = PlayerEdit & { full_name: string | null; mobile: string | null; cur_photo: string | null; cur_info: PlayerInfo | null };
+export type PublicPlayer = { player_key: string; photo_path: string | null; info: PlayerInfo; updated_at: string };
 export type Notif = { id: number; category: string; title: string; body: string; url: string | null; priority: string; created_at: string; read: boolean };
 
 // local screenshot builds only (VITE_TEST_AUTH=1): fake player-link answers so the screens can be filmed
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
+const tGet = (k: string, d: any) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
+const tSet = (k: string, v: any) => localStorage.setItem(k, JSON.stringify(v));
+const missing = (e: any) => /function|schema cache|does not exist/i.test(e?.message || '');
+const PB = 'player-photos';
 const tLink = () => { try { return JSON.parse(localStorage.getItem('t.link') || 'null'); } catch { return null; } };
 export const api = {
   async session(): Promise<Session | null> { return (await sb.auth.getSession()).data.session; },
@@ -138,5 +146,32 @@ export const api = {
   async adminLinks(): Promise<AdminLink[] | undefined> { if (TEST) { const l = tLink(); return l ? [{ ...l, full_name: 'Fahad Hameed', mobile: '+971 50 123 4567' }] : []; } const { data, error } = await sb.rpc('admin_player_links'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return (data as any) || []; },
   async adminLinkDecide(u: string, approve: boolean, note?: string) { if (TEST) { const l = tLink(); localStorage.setItem('t.link', JSON.stringify({ ...l, status: approve ? 'approved' : 'rejected' })); return; } ok(await sb.rpc('admin_player_link_decide', { p_user: u, p_approve: approve, p_team: null, p_note: note || null })); },
   async adminLinkRemove(u: string) { ok(await sb.rpc('admin_player_link_remove', { p_user: u })); },
+  // linked players update their photo and details; admins publish them
+  async myEdits(): Promise<PlayerEdit[] | undefined> { if (TEST) return tGet('t.edits', []); const { data, error } = await sb.rpc('my_player_edits'); if (error) { if (missing(error)) return undefined; throw new Error(friendly(error.message)); } return (data as any) || []; },
+  async uploadPlayerPhoto(blob: Blob): Promise<string> {
+    if (TEST) return await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result)); f.readAsDataURL(blob); });
+    const s = await this.session(); if (!s) throw new Error('Please sign in again.');
+    const path = `${s.user.id}/${Date.now()}.jpg`;
+    ok(await sb.storage.from(PB).upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+    return path;
+  },
+  async editSubmit(photo: string | null, info: PlayerInfo | null) {
+    if (TEST) { const l = tLink(); const e = tGet('t.edits', []).map((x: any) => x.status === 'pending' ? { ...x, status: 'cancelled' } : x); tSet('t.edits', [{ id: Date.now(), user_id: 't', player_key: l.player_key, player_name: l.player_name, photo_path: photo, info, status: 'pending', published: null, note: null, requested_at: new Date().toISOString(), decided_at: null }, ...e]); return; }
+    const r = ok(await sb.rpc('player_edit_submit', { p_photo: photo, p_info: info })) as any;
+    if (r?.stale?.length) sb.storage.from(PB).remove(r.stale);
+  },
+  async editCancel(id: number) { if (TEST) { tSet('t.edits', tGet('t.edits', []).map((x: any) => x.id === id ? { ...x, status: 'cancelled' } : x)); return; } const ph = ok(await sb.rpc('player_edit_cancel', { p_id: id })); if (ph) sb.storage.from(PB).remove([ph]); },
+  async publicPlayers(): Promise<PublicPlayer[]> { if (TEST) return tGet('t.pub', []); const { data, error } = await sb.rpc('player_public_profiles'); return error ? [] : (data as any) || []; },
+  async playerPhotoUrls(paths: string[]): Promise<Record<string, string>> {
+    const out: Record<string, string> = {}; const real = paths.filter(p => p && !p.startsWith('data:'));
+    paths.filter(p => p && p.startsWith('data:')).forEach(p => { out[p] = p; });
+    if (real.length) { const { data } = await sb.storage.from(PB).createSignedUrls(real, 7 * 86400); (data || []).forEach((d: any) => { if (d.signedUrl && d.path) out[d.path] = d.signedUrl; }); }
+    return out;
+  },
+  async adminEdits(): Promise<AdminEdit[] | undefined> { if (TEST) { const pub = tGet('t.pub', []); return tGet('t.edits', []).filter((x: any) => x.status !== 'cancelled').map((x: any) => { const c = pub.find((y: any) => y.player_key === x.player_key); return { ...x, full_name: 'Vipin', mobile: '+971 50 123 4567', cur_photo: c?.photo_path || null, cur_info: c?.info || null }; }); } const { data, error } = await sb.rpc('admin_player_edits'); if (error) { if (missing(error)) return undefined; throw new Error(friendly(error.message)); } return (data as any) || []; },
+  async adminEditDecide(id: number, photo: boolean, info: boolean, note?: string) {
+    if (TEST) { const all = tGet('t.edits', []), e = all.find((x: any) => x.id === id); const pub = tGet('t.pub', []); if (photo || info) { const c = pub.find((y: any) => y.player_key === e.player_key) || { player_key: e.player_key, photo_path: null, info: {}, updated_at: '' }; if (photo && e.photo_path) c.photo_path = e.photo_path; if (info && e.info) c.info = { ...c.info, ...e.info }; tSet('t.pub', [...pub.filter((y: any) => y.player_key !== e.player_key), c]); } tSet('t.edits', all.map((x: any) => x.id === id ? { ...x, status: photo || info ? 'approved' : 'rejected', published: photo && info ? 'both' : photo ? 'photo' : info ? 'info' : null, note: note || null } : x)); return; }
+    ok(await sb.rpc('admin_player_edit_decide', { p_id: id, p_photo: photo, p_info: info, p_note: note || null }));
+  },
   async activity(): Promise<any> { const { data } = await sb.rpc('activity_stats'); return (data || [])[0] || null; }
 };

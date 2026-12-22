@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { R } from '../lib/root';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search as SearchIcon, Bell, Check, Trash2, Camera, Loader2, LogOut, Moon, Sun, Shield, Trophy, Users, CalendarDays, BarChart3, ExternalLink } from 'lucide-react';
-import { LCL, useData } from '../lib/data';
+import { LCL, photoOf, useData } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { api, realEmail, pwCheck, type Notif } from '../lib/supabase';
 import { ago, dfmt } from '../lib/format';
 import { Avatar, Empty, Loading, PageHead, Section, Seg, TeamBadge } from '../components/ui';
 import { useTheme } from '../layout/Shell';
 import { AdminLinks, PlayerLinkCard } from '../components/PlayerLink';
+import { AdminEdits, MyPlayerCard, useMyPlayer } from '../components/MyPlayer';
 
 // ---------------- global search ----------------
 export function SearchPage() {
@@ -84,7 +85,9 @@ async function shrink(file: File, size = 400): Promise<Blob> {
   } finally { URL.revokeObjectURL(url); }
 }
 export function Profile() {
-  const { profile, session, photo, refresh, signOut, isAdmin } = useAuth();
+  const { profile, session, photo: own, refresh, signOut, isAdmin } = useAuth();
+  const { p: me } = useMyPlayer(); const { M } = useData();
+  const photo = own || (me && M ? photoOf(M, me) : null);
   const [name, setName] = useState(profile?.full_name || '');
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState(''), [wallet, setWallet] = useState<any>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -105,6 +108,7 @@ export function Profile() {
         </div>
       </section>
       {msg && <div className="card card-pad text-[13.5px]">{msg}</div>}
+      <MyPlayerCard />
       <PlayerLinkCard />
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Edit profile"><div className="card card-pad space-y-4">
@@ -198,6 +202,7 @@ export function Admin() {
       </div>
       {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
       <AdminLinks />
+      <AdminEdits />
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`${R}account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">

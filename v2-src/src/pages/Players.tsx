@@ -6,6 +6,7 @@ import { dfmt, fx, n0 } from '../lib/format';
 import { Avatar, DataTable, Empty, Loading, PageHead, Pill, Section, Seg, Stat, TeamBadge, TeamLink } from '../components/ui';
 import { MiniBars } from '../components/charts';
 import { ThisIsMe } from '../components/PlayerLink';
+import { PlayerAbout } from '../components/MyPlayer';
 
 const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 'Australia', ENG: 'England', NZ: 'New Zealand', RSA: 'South Africa', SL: 'Sri Lanka' };
 
@@ -91,7 +92,7 @@ export function PlayerProfile() {
         <div className="relative flex flex-col items-center gap-5 p-6 sm:flex-row sm:items-end sm:p-8">
           <Avatar p={p} size={148} className="ring-4 ring-gold/60 shadow-glow" />
           <div className="min-w-0 flex-1 text-center sm:text-left">
-            <div className="eyebrow">{data.card?.role || 'Player'}{data.card ? ` · ${data.card.level}` : ''}</div>
+            <div className="eyebrow">{prof?.role || data.card?.role || 'Player'}{prof?.jersey ? ` · #${prof.jersey}` : ''}{data.card ? ` · ${data.card.level}` : ''}</div>
             <h1 className="font-disp text-[42px] sm:text-[56px] font-extrabold uppercase leading-none tracking-wide">{p.name}</h1>
             {prof?.full && prof.full.toLowerCase() !== p.name.toLowerCase() && <div className="mt-1 text-white/70">{prof.full}</div>}
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
@@ -127,6 +128,7 @@ export function PlayerProfile() {
           </Link>)}</div></Section>}
         </div>
         <div className="space-y-4">
+          <PlayerAbout p={p} />
           <div className="card card-pad"><div className="mb-3 text-[13px] font-bold uppercase tracking-wider">Fielding</div><div className="grid grid-cols-3 gap-2"><Stat label="Catches" value={data.field.c} /><Stat label="Stumpings" value={data.field.st} /><Stat label="Run outs" value={data.field.ro} /></div><p className="mt-2 text-[11.5px] text-mute">Counted from dismissals in uploaded scorecards.</p></div>
           {data.win[0] && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Win record</div>{data.win.slice(0, 6).map((w: any) => <div key={w.k} className="flex items-center justify-between py-1.5 text-[13px]"><span className="text-sub">{w.label}</span><span className="tabular-nums"><b>{w.w}</b>–{w.l} <span className="text-mute">({Math.round(w.pct * 100)}%)</span></span></div>)}</div>}
           {teamRows.length > 0 && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Teams</div>{teamRows.map((s: any) => { const t = [...M.teams.values()].find((x: any) => x.name === s.label); return <div key={s.id} className="flex items-center gap-2 py-1.5 text-[13px]">{t && <TeamBadge t={t} size={24} />}{t ? <TeamLink t={t} className="flex-1" /> : <span className="flex-1">{s.label}</span>}<span className="text-mute">{s.s.m} m · {n0(s.s.r)} r · {s.s.w} w</span></div>; })}</div>}

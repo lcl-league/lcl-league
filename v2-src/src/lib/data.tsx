@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { R } from './root';
+import { api } from './supabase';
 import { LCL } from '../engine/lcl.js';
 import { BRAND_PRESETS } from '../engine/presets.js';
 
@@ -57,6 +58,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
     })();
     return () => { dead = true; };
   }, []);
+  // fan-sent photos and details that an admin has published (Supabase) — laid over the player list
+  useEffect(() => {
+    if (!state.M) return;
+    const M = state.M; let dead = false;
+    const run = async () => {
+      try {
+        const rows = await api.publicPlayers(); if (dead || !rows.length) return;
+        const urls = await api.playerPhotoUrls(rows.map(r => r.photo_path).filter(Boolean) as string[]);
+        rows.forEach(r => {
+          const c = M.cfg.players[r.player_key] || (M.cfg.players[r.player_key] = {});
+          const pr = c.profile || (c.profile = {});
+          Object.entries(r.info || {}).forEach(([k, v]) => { if (v === '' || v == null) delete pr[k]; else pr[k] = v; });
+          if (r.photo_path && urls[r.photo_path]) { c.photo = urls[r.photo_path]; pr.photo = urls[r.photo_path]; }
+        });
+        if (!dead) setState(s => ({ ...s }));
+      } catch { /* published profiles are optional */ }
+    };
+    run(); window.addEventListener('lcl:pub', run);
+    return () => { dead = true; window.removeEventListener('lcl:pub', run); };
+  }, [state.M]);
   // re-check fixture status (upcoming → in progress) every minute
   useEffect(() => { const i = setInterval(() => setTick(t => t + 1), 60e3); return () => clearInterval(i); }, []);
   const value = useMemo(() => state.M ? { ...state, fixtures: buildFixtures(state.M, state.M.data.fixtures) } : state, [state, tick]);

@@ -3,9 +3,10 @@ import { R } from '../lib/root';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity } from 'lucide-react';
 import { LOGO, Avatar } from '../components/ui';
+import { useMyPlayer } from '../components/MyPlayer';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/supabase';
-import { useData } from '../lib/data';
+import { photoOf, useData } from '../lib/data';
 
 export const NAV: [string, string, any][] = [
   ['/', 'Home', Home], ['/live', 'Live Scores', Radio], ['/matches', 'Matches', CalendarDays], ['/tournaments', 'Tournaments', Trophy],
@@ -42,8 +43,10 @@ function SideLink({ to, label, Icon, onClick }: { to: string; label: string; Ico
 }
 
 export default function Shell() {
-  const { profile, photo, isAdmin, signOut } = useAuth();
-  const { fixtures } = useData();
+  const { profile, photo: own, isAdmin, signOut } = useAuth();
+  const { M, fixtures } = useData();
+  const { p: me } = useMyPlayer();
+  const photo = own || (me && M ? photoOf(M, me) : null);   // linked players show their player photo
   const [dark, toggle] = useTheme();
   const [menu, setMenu] = useState(false);
   const unread = useUnread();
@@ -104,7 +107,7 @@ export default function Shell() {
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMenu(false)} />
           <div className="absolute inset-y-0 left-0 w-[84%] max-w-[320px] overflow-y-auto bg-bg p-3 shadow-glass page-enter">
             <div className="mb-2 flex items-center justify-between px-1">
-              <div className="flex items-center gap-2.5"><Avatar src={photo} name={profile?.full_name || 'You'} size={40} /><div className="leading-tight"><div className="font-semibold">{profile?.full_name || 'LCL fan'}</div><div className="text-[12px] text-mute">{isAdmin ? 'Administrator' : 'Member'}</div></div></div>
+              <div className="flex items-center gap-2.5"><Avatar src={photo} name={profile?.full_name || 'You'} size={40} /><div className="leading-tight"><div className="font-semibold">{profile?.full_name || 'LCL fan'}</div><div className="text-[12px] text-mute">{isAdmin ? 'Administrator' : 'Member'}{me ? ` · ${me.name}` : ''}</div></div></div>
               <button className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" onClick={() => setMenu(false)} aria-label="Close menu"><X size={20} /></button>
             </div>
             <nav className="space-y-0.5">{navList(() => setMenu(false))}</nav>
