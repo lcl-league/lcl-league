@@ -1,0 +1,173 @@
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Search, MapPin, Shield, Trophy, Medal, Star, Calendar } from 'lucide-react';
+import { LCL, fieldingOf, profileOf, resultText, useData } from '../lib/data';
+import { dfmt, fx, n0 } from '../lib/format';
+import { Avatar, DataTable, Empty, Loading, PageHead, Pill, Section, Seg, Stat, TeamBadge, TeamLink } from '../components/ui';
+import { MiniBars } from '../components/charts';
+
+const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 'Australia', ENG: 'England', NZ: 'New Zealand', RSA: 'South Africa', SL: 'Sri Lanka' };
+
+export default function Players() {
+  const { M } = useData();
+  const [q, setQ] = useState(''), [role, setRole] = useState('all'), [sort, setSort] = useState<'ovr' | 'm' | 'name'>('ovr'), [n, setN] = useState(36);
+  const cards = useMemo(() => M ? LCL.playerCards(M) : null, [M]);
+  const list = useMemo(() => {
+    if (!M) return [];
+    const cm = new Map(cards ? cards.rows.map((r: any) => [r.p, r]) : []);
+    const ql = q.toLowerCase().trim();
+    return [...M.players.values()].filter((p: any) => p.matches.length || p.career).map((p: any) => ({ p, c: cm.get(p) as any, prof: profileOf(M, p) }))
+      .filter(x => (!ql || [x.p.name, x.prof?.full, x.prof?.short].some(s => s && String(s).toLowerCase().includes(ql))) && (role === 'all' || x.c?.role === role))
+      .sort((a, b) => sort === 'name' ? a.p.name.localeCompare(b.p.name) : sort === 'm' ? b.p.matches.length - a.p.matches.length : (b.c?.ovr || 0) - (a.c?.ovr || 0) || b.p.matches.length - a.p.matches.length);
+  }, [M, cards, q, role, sort]);
+  if (!M) return <Loading />;
+  return (
+    <div className="space-y-5">
+      <PageHead eyebrow="Squad list" title="Players" sub={`${list.length} players. Each keeps one career record across every team they have played for.`} />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative flex-1 min-w-[220px]"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" /><input className="input h-10 pl-9" placeholder="Search by name" value={q} onChange={e => { setQ(e.target.value); setN(36); }} /></label>
+        <Seg label="Role" value={role} onChange={setRole} options={[['all', 'All'], ['Batter', 'Batters'], ['Bowler', 'Bowlers'], ['All-rounder', 'All-rounders']]} />
+        <select aria-label="Sort" className="select" value={sort} onChange={e => setSort(e.target.value as any)}><option value="ovr">Top rated</option><option value="m">Most matches</option><option value="name">A–Z</option></select>
+      </div>
+      {list.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        {list.slice(0, n).map(({ p, c, prof }) => <Link key={p.key} to={`/players/${p.slug}`} className="card group overflow-hidden transition hover:-translate-y-1 hover:border-gold/50">
+          <div className="relative grid h-32 place-items-center hero-navy">
+            <Avatar p={p} size={84} className="ring-4 ring-gold/30 transition group-hover:ring-gold/70" />
+            {c && <span className="absolute left-2 top-2 rounded-lg bg-gold px-1.5 font-disp text-[16px] font-extrabold text-[#1a1203]">{c.ovr}</span>}
+            {(p.dom || p.intl) && <span className="absolute right-2 top-2"><TeamBadge t={p.dom || p.intl} size={26} /></span>}
+          </div>
+          <div className="p-3"><div className="truncate font-semibold group-hover:text-gold">{p.name}</div>
+            <div className="truncate text-[12px] text-mute">{c?.role || 'Player'} · {p.matches.length} matches</div>
+            {prof?.district && <div className="mt-0.5 truncate text-[11px] text-mute">{prof.district}</div>}
+          </div>
+        </Link>)}
+      </div> : <Empty title="No players match that search" />}
+      {list.length > n && <div className="text-center"><button className="btn-ghost" onClick={() => setN(n + 36)}>Show more</button></div>}
+    </div>
+  );
+}
+
+const sc = (s: any) => ({
+  m: s.m, inn: s.inn, r: s.r, hs: s.hs >= 0 ? `${s.hs}${s.hsNo ? '*' : ''}` : '–', avg: s.inn - s.no > 0 ? s.r / (s.inn - s.no) : null, sr: s.b ? s.r / s.b * 100 : null,
+  f50: s.f50, f100: s.f100, f4: s.f4, s6: s.s6, w: s.w, winn: s.winn, bb: s.bw >= 0 ? `${s.bw}/${s.br}` : '–', bavg: s.w ? s.rc / s.w : null, econ: s.balls ? s.rc / (s.balls / 6) : null, bsr: s.w ? s.balls / s.w : null, w5: s.w5, potm: s.potm
+});
+
+export function PlayerProfile() {
+  const { slug = '' } = useParams();
+  const { M } = useData();
+  const [tab, setTab] = useState<'overview' | 'batting' | 'bowling' | 'history' | 'tournaments' | 'achievements'>('overview');
+  const p = M ? M.playerBySlug.get(slug) : null;
+  const data = useMemo(() => {
+    if (!M || !p) return null;
+    const scopes = LCL.playerScopes(M, p);
+    const card = LCL.playerCards(M).rows.find((r: any) => r.p === p) || null;
+    const field = fieldingOf(M, p);
+    const cab = LCL.playerCabinet(M, p);
+    const win = LCL.playerWinRecord(M, p);
+    const miles = LCL.careerMilestones(M, p);
+    const ranks: any[] = [];
+    const W = LCL.rankWeek();
+    LCL.formTables(M).forEach((T: any) => { const rk = LCL.formRank(M, T.key, W.asOf); const b = rk.bat.find((r: any) => r.p === p), w = rk.bowl.find((r: any) => r.p === p); if (b || w) ranks.push({ T, b, w }); });
+    const feats = M.milestones.filter((x: any) => x.p === p).slice().reverse();
+    const awards: any[] = [];
+    new Set(p.matches.map((x: any) => x.m._tour)).forEach((t: any) => LCL.awards(M, t).list.forEach((a: any) => { if (a.p === p) awards.push({ t, a }); }));
+    return { scopes, card, field, cab, win, miles, ranks, feats, awards };
+  }, [M, p]);
+  if (!M) return <Loading />;
+  if (!p || !data) return <Empty title="Player not found" />;
+  const prof = profileOf(M, p);
+  const career = data.scopes.find((s: any) => s.kind === 'career');
+  const C = career ? sc(career.s) : null;
+  const last20 = p.matches.slice(-20);
+  const fmtRows = data.scopes.filter((s: any) => s.kind === 'fmt' || s.kind === 'comp');
+  const tourRows = data.scopes.filter((s: any) => s.kind === 'tour');
+  const teamRows = data.scopes.filter((s: any) => s.kind === 'team');
+
+  return (
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-3xl hero-navy shadow-glass">
+        <div className="absolute inset-0 opacity-30" style={{ background: 'radial-gradient(600px 260px at 15% 30%, rgb(245 185 66 / .35), transparent 60%)' }} />
+        <div className="relative flex flex-col items-center gap-5 p-6 sm:flex-row sm:items-end sm:p-8">
+          <Avatar p={p} size={148} className="ring-4 ring-gold/60 shadow-glow" />
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            <div className="eyebrow">{data.card?.role || 'Player'}{data.card ? ` · ${data.card.level}` : ''}</div>
+            <h1 className="font-disp text-[42px] sm:text-[56px] font-extrabold uppercase leading-none tracking-wide">{p.name}</h1>
+            {prof?.full && prof.full.toLowerCase() !== p.name.toLowerCase() && <div className="mt-1 text-white/70">{prof.full}</div>}
+            <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+              {p.intl && <span className="chip !bg-white/10 !border-white/15 !text-white"><TeamBadge t={p.intl} size={18} className="!rounded-md" />{p.intl.name}</span>}
+              {p.dom && <span className="chip !bg-white/10 !border-white/15 !text-white"><TeamBadge t={p.dom} size={18} className="!rounded-md" />{p.dom.name}</span>}
+              {prof?.district && <span className="chip !bg-white/10 !border-white/15 !text-white"><MapPin size={12} />{prof.district}</span>}
+              {prof?.natTeam && NAT[prof.natTeam] && !p.intl && <span className="chip !bg-white/10 !border-white/15 !text-white">{NAT[prof.natTeam]}</span>}
+            </div>
+          </div>
+          {data.card && <div className="text-center"><div className="score text-[64px] leading-none text-gold">{data.card.ovr}</div><div className="text-[11px] font-bold uppercase tracking-widest text-white/60">Player rating</div></div>}
+        </div>
+      </section>
+
+      {C && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8 stagger">
+        <Stat label="Matches" value={n0(C.m)} /><Stat label="Runs" value={n0(C.r)} accent /><Stat label="Bat avg" value={fx(C.avg, 1)} /><Stat label="Strike rate" value={fx(C.sr, 0)} />
+        <Stat label="Wickets" value={n0(C.w)} accent /><Stat label="Bowl avg" value={fx(C.bavg, 1)} /><Stat label="Economy" value={fx(C.econ, 2)} /><Stat label="POTM" value={n0(C.potm)} />
+      </div>}
+
+      <div className="seg w-full">{([['overview', 'Overview'], ['batting', 'Batting'], ['bowling', 'Bowling'], ['history', 'Match history'], ['tournaments', 'Tournaments'], ['achievements', 'Records & achievements']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
+
+      {tab === 'overview' && <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-4">
+          <Section title="Last 20 matches" eyebrow="Performance">
+            <div className="card card-pad space-y-5">
+              <MiniBars label="Runs" color="rgb(var(--gold))" items={last20.map((x: any) => ({ v: x.bat.reduce((s: number, b: any) => s + b.e.r, 0), t: `${dfmt(x.m.date)} v ${x.m._teams.find((t: any) => t !== x.team)?.code || ''}` }))} />
+              <MiniBars label="Wickets" color="rgb(var(--blue))" items={last20.map((x: any) => ({ v: x.bowl.reduce((s: number, b: any) => s + b.e.w, 0), t: `${dfmt(x.m.date)} v ${x.m._teams.find((t: any) => t !== x.team)?.code || ''}` }))} />
+            </div>
+          </Section>
+          {data.ranks.length > 0 && <Section title="Current rankings" eyebrow="Ratings 0–1,000"><div className="grid gap-3 sm:grid-cols-2">{data.ranks.map((r: any) => <Link to="/rankings" key={r.T.key} className="card card-pad hover:border-gold/50">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-mute">{r.T.label}{r.T.cat === 'League' ? ' league' : ''}</div>
+            <div className="mt-2 flex gap-6">{r.b && <div><div className="score text-[28px]">#{r.b.rank}</div><div className="text-[11.5px] text-mute">Batting · {r.b.rating}</div></div>}{r.w && <div><div className="score text-[28px]">#{r.w.rank}</div><div className="text-[11.5px] text-mute">Bowling · {r.w.rating}</div></div>}</div>
+          </Link>)}</div></Section>}
+        </div>
+        <div className="space-y-4">
+          <div className="card card-pad"><div className="mb-3 text-[13px] font-bold uppercase tracking-wider">Fielding</div><div className="grid grid-cols-3 gap-2"><Stat label="Catches" value={data.field.c} /><Stat label="Stumpings" value={data.field.st} /><Stat label="Run outs" value={data.field.ro} /></div><p className="mt-2 text-[11.5px] text-mute">Counted from dismissals in uploaded scorecards.</p></div>
+          {data.win[0] && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Win record</div>{data.win.slice(0, 6).map((w: any) => <div key={w.k} className="flex items-center justify-between py-1.5 text-[13px]"><span className="text-sub">{w.label}</span><span className="tabular-nums"><b>{w.w}</b>–{w.l} <span className="text-mute">({Math.round(w.pct * 100)}%)</span></span></div>)}</div>}
+          {teamRows.length > 0 && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Teams</div>{teamRows.map((s: any) => { const t = [...M.teams.values()].find((x: any) => x.name === s.label); return <div key={s.id} className="flex items-center gap-2 py-1.5 text-[13px]">{t && <TeamBadge t={t} size={24} />}{t ? <TeamLink t={t} className="flex-1" /> : <span className="flex-1">{s.label}</span>}<span className="text-mute">{s.s.m} m · {n0(s.s.r)} r · {s.s.w} w</span></div>; })}</div>}
+        </div>
+      </div>}
+
+      {tab === 'batting' && <DataTable rowKey={(s: any) => s.id} rows={[career, ...data.scopes.filter((s: any) => s.kind === 'intl' || s.kind === 'dom'), ...fmtRows].filter(Boolean)} cols={[
+        { k: 'l', h: 'Level', l: true, f: (s: any) => <b>{s.label}</b> }, { k: 'm', h: 'M', f: (s: any) => s.s.m }, { k: 'i', h: 'Inns', f: (s: any) => s.s.inn },
+        { k: 'r', h: 'Runs', f: (s: any) => <b className="text-ink">{n0(s.s.r)}</b>, v: (s: any) => s.s.r }, { k: 'hs', h: 'HS', f: (s: any) => sc(s.s).hs },
+        { k: 'a', h: 'Avg', f: (s: any) => fx(sc(s.s).avg, 1) }, { k: 'sr', h: 'SR', f: (s: any) => fx(sc(s.s).sr, 1) }, { k: '50', h: '50s', f: (s: any) => s.s.f50 }, { k: '100', h: '100s', f: (s: any) => s.s.f100 },
+        { k: '4', h: '4s', f: (s: any) => s.s.f4, hideSm: true }, { k: '6', h: '6s', f: (s: any) => s.s.s6, hideSm: true }
+      ]} />}
+      {tab === 'bowling' && <DataTable rowKey={(s: any) => s.id} rows={[career, ...data.scopes.filter((s: any) => s.kind === 'intl' || s.kind === 'dom'), ...fmtRows].filter(Boolean)} cols={[
+        { k: 'l', h: 'Level', l: true, f: (s: any) => <b>{s.label}</b> }, { k: 'm', h: 'M', f: (s: any) => s.s.m }, { k: 'i', h: 'Inns', f: (s: any) => s.s.winn },
+        { k: 'w', h: 'Wkts', f: (s: any) => <b className="text-ink">{n0(s.s.w)}</b>, v: (s: any) => s.s.w }, { k: 'bb', h: 'Best', f: (s: any) => sc(s.s).bb },
+        { k: 'a', h: 'Avg', f: (s: any) => fx(sc(s.s).bavg, 1) }, { k: 'e', h: 'Econ', f: (s: any) => fx(sc(s.s).econ, 2) }, { k: 'sr', h: 'SR', f: (s: any) => fx(sc(s.s).bsr, 1) }, { k: '5', h: '5w', f: (s: any) => s.s.w5 }
+      ]} />}
+      {tab === 'history' && <div className="card divide-y divide-line/70">{p.matches.slice().reverse().slice(0, 60).map((x: any) => {
+        const r = x.bat.reduce((s: number, b: any) => s + b.e.r, 0), out = x.bat.some((b: any) => b.e.out), w = x.bowl.reduce((s: number, b: any) => s + b.e.w, 0), rc = x.bowl.reduce((s: number, b: any) => s + b.e.r, 0);
+        const opp = x.m._teams.find((t: any) => t !== x.team);
+        return <Link key={x.m.id} to={`/matches/${encodeURIComponent(x.m.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-card2">
+          <TeamBadge t={opp} size={34} />
+          <div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">v {opp?.name} {x.potm && <Pill tone="gold">POTM</Pill>}</div><div className="truncate text-[12px] text-mute">{x.m._tour.name} · {dfmt(x.m.date)} · {resultText(x.m)}</div></div>
+          <div className="text-right text-[13px] tabular-nums">{x.bat.length ? <div><b>{r}{out ? '' : '*'}</b> <span className="text-mute">({x.bat.reduce((s: number, b: any) => s + b.e.b, 0)})</span></div> : <div className="text-mute">DNB</div>}{x.bowl.length > 0 && <div className="text-mute">{w}/{rc}</div>}</div>
+        </Link>;
+      })}{p.matches.length > 60 && <div className="p-3 text-center text-[12.5px] text-mute">Showing the latest 60 of {p.matches.length} matches.</div>}{!p.matches.length && <div className="p-6 text-center text-mute">No scorecards yet.</div>}</div>}
+      {tab === 'tournaments' && <DataTable rowKey={(s: any) => s.id} rows={tourRows} initial="r" cols={[
+        { k: 'l', h: 'Tournament', l: true, f: (s: any) => <b>{s.label}</b> }, { k: 'm', h: 'M', f: (s: any) => s.s.m, v: (s: any) => s.s.m },
+        { k: 'r', h: 'Runs', f: (s: any) => n0(s.s.r), v: (s: any) => s.s.r }, { k: 'a', h: 'Avg', f: (s: any) => fx(sc(s.s).avg, 1) }, { k: 'sr', h: 'SR', f: (s: any) => fx(sc(s.s).sr, 0) },
+        { k: 'w', h: 'Wkts', f: (s: any) => s.s.w, v: (s: any) => s.s.w }, { k: 'e', h: 'Econ', f: (s: any) => fx(sc(s.s).econ, 2) }, { k: 'bb', h: 'Best', f: (s: any) => sc(s.s).bb }
+      ]} empty="No tournament scorecards yet." />}
+      {tab === 'achievements' && <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Honours"><div className="card card-pad space-y-3">
+          <div className="grid grid-cols-3 gap-2"><Stat label="Titles" value={data.cab.titles.length} accent /><Stat label="Finals" value={data.cab.finals} /><Stat label="POTM" value={data.cab.potm} /></div>
+          {data.cab.titles.map((x: any, i: number) => <div key={i} className="flex items-center gap-2 text-[13.5px]"><Trophy size={15} className="text-gold" />{x.o?.t?.name || 'Title'}{x.o?.champ && <span className="text-mute">· {x.o.champ.name}</span>}</div>)}
+          {data.awards.map((x: any, i: number) => <div key={'a' + i} className="flex items-center gap-2 text-[13.5px]"><Medal size={15} className="text-blue" />{x.a.name} <span className="text-mute">· {x.t.name}{x.a.value ? ` · ${x.a.value}` : ''}</span></div>)}
+          {!data.cab.titles.length && !data.awards.length && <p className="text-[13px] text-mute">No titles or tournament awards yet.</p>}
+        </div></Section>
+        <Section title="Milestones"><div className="card divide-y divide-line/70">
+          {data.miles.filter((x: any) => x.scope.kind === 'career').map((x: any, i: number) => <div key={i} className="px-4 py-3"><div className="flex justify-between text-[13.5px]"><b>{x.title}</b><span className="tabular-nums">{n0(x.value)} <span className="text-mute">/ {n0(x.next)}</span></span></div><div className="mt-1.5 h-1.5 rounded-full bg-card2"><div className="h-1.5 rounded-full bg-gold" style={{ width: `${Math.min(100, (x.value - x.reached) / (x.next - x.reached) * 100)}%` }} /></div><div className="mt-1 text-[11.5px] text-mute">{n0(x.need)} more to reach {n0(x.next)}</div></div>)}
+        </div></Section>
+        <Section title="Career feats" className="lg:col-span-2"><div className="grid gap-2 sm:grid-cols-2">{data.feats.slice(0, 30).map((x: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(x.m.id)}`} className="card flex items-center gap-3 px-4 py-2.5 hover:border-gold/50"><Star size={15} className="text-gold" /><span className="flex-1 text-[13.5px]"><b>{x.label}</b> {x.detail}</span><span className="text-[11.5px] text-mute"><Calendar size={11} className="inline" /> {dfmt(x.m.date)}</span></Link>)}{!data.feats.length && <p className="text-[13px] text-mute">No fifties, hundreds or five-wicket hauls in scorecards yet.</p>}</div></Section>
+      </div>}
+    </div>
+  );
+}

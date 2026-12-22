@@ -1,0 +1,129 @@
+import { createClient, type Session } from '@supabase/supabase-js';
+
+// Same Supabase project and accounts as the current LCL website (config.js). The publishable key is meant to be public.
+export const SB_URL = 'https://irowyqudtcthbgjciguy.supabase.co';
+const SB_KEY = 'sb_publishable_hy_BLGeyceUp1kid2i-sJA_kuqEPirp';
+export const NOMAIL = '@members.lcl-league.netlify.app';
+
+// "Remember me": ticked = stay signed in on this device; unticked = session ends when the browser closes.
+// Same storage rule and keys as the current account page, so one sign-in works on both sites.
+export const REM = {
+  on: () => { try { return localStorage.getItem('lcl.remember') !== '0'; } catch { return true; } },
+  set(v: boolean) { try { localStorage.setItem('lcl.remember', v ? '1' : '0'); } catch { /* ignore */ } }
+};
+const RStore = {
+  getItem(k: string) { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch { return null; } },
+  setItem(k: string, v: string) { try { const keep = REM.on(); (keep ? localStorage : sessionStorage).setItem(k, v); (keep ? sessionStorage : localStorage).removeItem(k); } catch { /* ignore */ } },
+  removeItem(k: string) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* ignore */ } }
+};
+
+export const sb = createClient(SB_URL, SB_KEY, { auth: { storage: RStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+
+export function friendly(m = ''): string {
+  if (/Database error saving new user/i.test(m)) return 'This mobile number is already registered. Try signing in instead.';
+  if (/profiles_mobile_key|duplicate key.*mobile/i.test(m)) return 'This mobile number is already used by another account.';
+  if (/Invalid login|invalid.*credentials|wrong/i.test(m)) return 'Wrong mobile number, email or password.';
+  if (/rate limit|too many/i.test(m)) return 'Too many attempts. Please wait a few minutes and try again.';
+  if (/same.*password|should be different/i.test(m)) return 'Your new password must be different from the old one.';
+  if (/weak|Password should/i.test(m)) return 'That password is too weak. Use 8+ characters with upper/lower case, a number and a symbol.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No connection. Check your internet and try again.';
+  if (/Email not confirmed/i.test(m)) return 'Please open the confirmation link we emailed you first.';
+  return m || 'Something went wrong. Please try again.';
+}
+const ok = (r: any): any => { const { data, error } = r; if (error) throw new Error(friendly(error.message)); return data; };
+
+export const COUNTRIES: [string, string, RegExp][] = [
+  ['+971', 'UAE', /^5\d{8}$/], ['+91', 'India', /^[6-9]\d{9}$/], ['+966', 'Saudi Arabia', /^5\d{8}$/],
+  ['+974', 'Qatar', /^[3-7]\d{7}$/], ['+968', 'Oman', /^[79]\d{7}$/], ['+973', 'Bahrain', /^[3-9]\d{7}$/],
+  ['+965', 'Kuwait', /^[4569]\d{7}$/], ['+92', 'Pakistan', /^3\d{9}$/], ['+94', 'Sri Lanka', /^7\d{8}$/],
+  ['+880', 'Bangladesh', /^1\d{9}$/], ['+977', 'Nepal', /^9\d{9}$/], ['+44', 'UK', /^7\d{9}$/],
+  ['+1', 'USA / Canada', /^\d{10}$/], ['+61', 'Australia', /^4\d{8}$/]
+];
+const E164 = /^\+[1-9]\d{7,14}$/;
+export function normMobile(cc: string, raw: string): string | null {
+  let d = String(raw || '').replace(/[\s\-().]/g, '');
+  if (d.startsWith('00')) d = '+' + d.slice(2);
+  if (d.startsWith('+')) return E164.test(d) ? d : null;
+  if (!/^\d+$/.test(d) || !cc) return null;
+  d = d.replace(/^0+/, '');
+  const c = COUNTRIES.find(x => x[0] === cc);
+  if (c && !c[2].test(d)) return null;
+  return E164.test(cc + d) ? cc + d : null;
+}
+export const okEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
+export const realEmail = (e?: string | null) => (e && !String(e).toLowerCase().endsWith(NOMAIL)) ? e : '';
+const noMailFor = (m: string) => 'm' + String(m).replace(/\D/g, '') + NOMAIL;
+
+export function pwCheck(p: string, mobile = '') {
+  const r = { len: p.length >= 8, up: /[A-Z]/.test(p), low: /[a-z]/.test(p), num: /\d/.test(p), sym: /[^A-Za-z0-9]/.test(p) };
+  let bad = '';
+  const digits = mobile.replace(/\D/g, '');
+  if (/^(.)\1+$/.test(p)) bad = 'Avoid repeating one character';
+  if (['password', '123456', 'qwerty', 'cricket', 'lcl'].some(c => p.toLowerCase().includes(c))) bad = 'Too easy to guess — avoid common words';
+  if (digits.length > 6 && p.includes(digits.slice(-6))) bad = 'Don’t use your mobile number in the password';
+  if (p.length > 72) bad = 'Maximum 72 characters';
+  const score = Object.values(r).filter(Boolean).length + (p.length >= 12 ? 1 : 0) - (bad ? 2 : 0);
+  return { r, bad, ok: Object.values(r).every(Boolean) && !bad, score: Math.max(0, score) };
+}
+
+const here = () => location.origin + location.pathname;
+
+export type Profile = { id: string; full_name: string | null; mobile: string | null; role: string | null; team: string | null; photo_path: string | null; [k: string]: unknown };
+export type Notif = { id: number; category: string; title: string; body: string; url: string | null; priority: string; created_at: string; read: boolean };
+
+export const api = {
+  async session(): Promise<Session | null> { return (await sb.auth.getSession()).data.session; },
+  async profile(): Promise<Profile | null> {
+    const s = await this.session(); if (!s) return null;
+    return ok(await sb.from('profiles').select('*').eq('id', s.user.id).maybeSingle()) as Profile | null;
+  },
+  // sign in with an email address, or with a mobile number (the same "mobile-login" function the current site uses)
+  async login(id: string, password: string, cc: string) {
+    if (id.includes('@')) { ok(await sb.auth.signInWithPassword({ email: id.trim().toLowerCase(), password })); return; }
+    const mobile = normMobile(cc, id);
+    if (!mobile) throw new Error('Enter a valid mobile number (pick the right country) or your email address.');
+    const { data, error } = await sb.functions.invoke('mobile-login', { body: { mobile, password } });
+    if (error) { let m = error.message; try { const j = await (error as any).context.json(); m = j.error || m; } catch { /* ignore */ } throw new Error(friendly(m)); }
+    if (data && data.error) throw new Error(friendly(data.error));
+    ok(await sb.auth.setSession(data));
+  },
+  async register(o: { full_name: string; mobile: string; email: string; password: string }) {
+    const noMail = !o.email; const email = o.email || noMailFor(o.mobile);
+    const { data, error } = await sb.auth.signUp({ email, password: o.password, options: { data: { full_name: o.full_name, mobile: o.mobile }, emailRedirectTo: here() } });
+    if (error) throw new Error(friendly(error.message));
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error(noMail ? 'This mobile number is already registered. Try signing in instead.' : 'This email is already registered. Sign in, or use “Forgot password”.');
+    return { confirm: !data.session, noMail };
+  },
+  async forgot(email: string) { try { localStorage.setItem('lcl.recoverAt', String(Date.now())); } catch { /* */ } ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: here() })); },
+  async setPassword(password: string) { ok(await sb.auth.updateUser({ password })); },
+  async changePassword(cur: string, next: string) {
+    const s = await this.session(); if (!s) throw new Error('Please sign in again.');
+    const { error } = await sb.auth.signInWithPassword({ email: s.user.email || '', password: cur });
+    if (error) throw new Error('Your current password is not correct.');
+    ok(await sb.auth.updateUser({ password: next }));
+  },
+  async updateProfile(p: Partial<Profile>) { const s = await this.session(); return ok(await sb.from('profiles').update(p).eq('id', s!.user.id).select().single()) as Profile; },
+  async uploadPhoto(blob: Blob) {
+    const s = await this.session(); if (!s) throw new Error('Please sign in again.');
+    const path = `${s.user.id}/avatar-${Date.now()}.jpg`;
+    ok(await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+    const old = (await this.profile())?.photo_path;
+    await this.updateProfile({ photo_path: path });
+    if (old && old !== path) sb.storage.from('avatars').remove([old]);
+    return path;
+  },
+  async photoUrl(path?: string | null) { if (!path) return null; const { data } = await sb.storage.from('avatars').createSignedUrl(path, 3600); return data?.signedUrl || null; },
+  async logout() { await sb.auth.signOut({ scope: 'local' }); },
+  async notifs(n = 80): Promise<Notif[]> { return (ok(await sb.rpc('my_notifications', { p_limit: n })) as Notif[]) || []; },
+  async notifUnread(): Promise<number> { const { data, error } = await sb.rpc('notif_unread'); return error ? 0 : +data || 0; },
+  async notifMark(ids: number[] | null, a: 'read' | 'unread' | 'delete') { ok(await sb.rpc('notif_mark', { p_ids: ids, p_action: a })); },
+  async notifPrefs(): Promise<Record<string, boolean> | null> { return ok(await sb.rpc('my_notif_prefs')) as any; },
+  async setNotifPrefs(p: Record<string, boolean>) { return ok(await sb.rpc('set_notif_prefs', { p })); },
+  async wallet(): Promise<any> { const { data } = await sb.rpc('my_wallet'); return (data || [])[0] || null; },
+  async scQueue(): Promise<any[]> { return (ok(await sb.rpc('scorecard_queue')) as any[]) || []; },
+  async notifyOverview(): Promise<any> { return ok(await sb.rpc('admin_notify_overview')) || {}; },
+  async notifySend(x: { title: string; body: string; category: string; url: string }) {
+    return ok(await sb.rpc('admin_notify_send', { p_title: x.title, p_body: x.body, p_category: x.category, p_audience: 'all', p_users: null, p_url: x.url || null, p_priority: 'normal', p_send_at: null, p_popup: false }));
+  },
+  async activity(): Promise<any> { const { data } = await sb.rpc('activity_stats'); return (data || [])[0] || null; }
+};

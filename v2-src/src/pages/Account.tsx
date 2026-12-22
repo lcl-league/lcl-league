@@ -1,0 +1,231 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Search as SearchIcon, Bell, Check, Trash2, Camera, Loader2, LogOut, Moon, Sun, Shield, Trophy, Users, CalendarDays, BarChart3, ExternalLink } from 'lucide-react';
+import { LCL, useData } from '../lib/data';
+import { useAuth } from '../lib/auth';
+import { api, realEmail, pwCheck, type Notif } from '../lib/supabase';
+import { ago, dfmt } from '../lib/format';
+import { Avatar, Empty, Loading, PageHead, Section, Seg, TeamBadge } from '../components/ui';
+import { useTheme } from '../layout/Shell';
+
+// ---------------- global search ----------------
+export function SearchPage() {
+  const { M } = useData();
+  const [q, setQ] = useState('');
+  const inp = useRef<HTMLInputElement>(null);
+  useEffect(() => { inp.current?.focus(); }, []);
+  const R = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!M || s.length < 2) return null;
+    const has = (x?: string) => !!x && x.toLowerCase().includes(s);
+    const players = [...M.players.values()].filter((p: any) => has(p.name) || Object.keys(p.variants).some(has) || has(M.cfg.players[p.key]?.profile?.full)).sort((a: any, b: any) => b.matches.length - a.matches.length).slice(0, 12);
+    const teams = [...M.teams.values()].filter((t: any) => has(t.name) || has(t.code)).slice(0, 8);
+    const tours = [...M.tours.values()].filter((t: any) => has(t.name) || has(t.competition)).slice(0, 8);
+    const matches = M.matches.filter((m: any) => m._teams.some((t: any) => has(t.name) || t.code.toLowerCase() === s) || has(m._tour.name) || has(m.potm)).slice(-10).reverse();
+    const pages: [string, string][] = ([['Most runs', '/stats'], ['Most wickets', '/stats'], ['Highest scores', '/stats'], ['Best bowling figures', '/stats'], ['Most sixes', '/stats'], ['Records', '/records'], ['Hat-tricks', '/records'], ['Rankings', '/rankings'], ['Team rankings', '/rankings'], ['Points table', '/tournaments'], ['Rule book', '/rules'], ['News', '/news']] as [string, string][]).filter(([l]) => has(l));
+    return { players, teams, tours, matches, pages };
+  }, [M, q]);
+  if (!M) return <Loading />;
+  const none = R && !R.players.length && !R.teams.length && !R.tours.length && !R.matches.length && !R.pages.length;
+  return (
+    <div className="space-y-5">
+      <div className="relative"><SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-mute" size={20} /><input ref={inp} className="input h-14 pl-12 text-[17px] rounded-2xl" placeholder="Search players, teams, matches, tournaments, stats…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" /></div>
+      {!R && <div className="card card-pad"><div className="text-[13px] text-mute">Try a player name, a team like <b>CSK</b>, a tournament like <b>SENA Cup</b>, or a stat like <b>most sixes</b>.</div>
+        <div className="mt-3 flex flex-wrap gap-2">{['Fasal', 'Gujarat Titans', 'World Cup', 'most runs', 'hat-tricks'].map(x => <button key={x} className="chip !h-8" onClick={() => setQ(x)}>{x}</button>)}</div></div>}
+      {none && <Empty title={`Nothing found for “${q}”`} icon="🔎">Check the spelling, or try a shorter part of the name.</Empty>}
+      {R && R.pages.length > 0 && <Section title="Statistics & records"><div className="flex flex-wrap gap-2">{R.pages.map(([l, to]) => <Link key={l} to={to} className="chip !h-9 !px-3.5"><BarChart3 size={14} />{l}</Link>)}</div></Section>}
+      {R && R.players.length > 0 && <Section title="Players"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{R.players.map((p: any) => <Link key={p.key} to={`/players/${p.slug}`} className="card flex items-center gap-3 p-3 hover:border-gold/50"><Avatar p={p} size={42} /><div className="min-w-0"><div className="truncate font-semibold">{p.name}</div><div className="truncate text-[12px] text-mute">{(p.dom || p.intl)?.name || 'Player'} · {p.matches.length} matches</div></div></Link>)}</div></Section>}
+      {R && R.teams.length > 0 && <Section title="Teams"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{R.teams.map((t: any) => <Link key={t.code} to={`/teams/${t.id}`} className="card flex items-center gap-3 p-3 hover:border-gold/50"><TeamBadge t={t} size={38} /><div className="min-w-0"><div className="truncate font-semibold">{t.name}</div><div className="text-[12px] text-mute">{t.matches.length} matches</div></div></Link>)}</div></Section>}
+      {R && R.tours.length > 0 && <Section title="Tournaments"><div className="grid gap-2 sm:grid-cols-2">{R.tours.map((t: any) => <Link key={t.key} to={`/tournaments/${t.key}`} className="card flex items-center gap-3 p-3 hover:border-gold/50"><Trophy size={20} className="text-gold" /><div className="min-w-0"><div className="truncate font-semibold">{t.name}</div><div className="text-[12px] text-mute">{t.matches.length} matches{t._champ ? ` · won by ${t._champ.name}` : ''}</div></div></Link>)}</div></Section>}
+      {R && R.matches.length > 0 && <Section title="Matches"><div className="card divide-y divide-line/70">{R.matches.map((m: any) => <Link key={m.id} to={`/matches/${encodeURIComponent(m.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-card2"><CalendarDays size={18} className="text-mute" /><div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">{m._teams.map((t: any) => t.name).join(' v ')}</div><div className="truncate text-[12px] text-mute">{m._tour.name} · {dfmt(m.date)}</div></div></Link>)}</div></Section>}
+    </div>
+  );
+}
+
+// ---------------- notifications ----------------
+const CAT: Record<string, string> = { match: '🏏', fantasy: '⭐', prediction: '🎯', gold: '🪙', birthday: '🎂', festival: '🎉', leaderboard: '🏆', tournament: '🏟️', website: '📣' };
+export function Notifications() {
+  const [list, setList] = useState<Notif[] | null>(null);
+  const [f, setF] = useState<'all' | 'unread' | 'match' | 'tournament' | 'other'>('all');
+  const nav = useNavigate();
+  const load = () => api.notifs(150).then(setList).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  const mark = async (ids: number[] | null, a: 'read' | 'delete') => { await api.notifMark(ids, a); await load(); window.dispatchEvent(new Event('lcl:notifs')); };
+  const shown = (list || []).filter(n => f === 'all' || (f === 'unread' ? !n.read : f === 'other' ? !['match', 'tournament'].includes(n.category) : n.category === f));
+  const unread = (list || []).filter(n => !n.read).length;
+  return (
+    <div className="space-y-5">
+      <PageHead eyebrow="Notification centre" title="Notifications" sub={unread ? `${unread} unread` : 'You’re all caught up.'}>
+        <div className="flex flex-wrap gap-2"><Seg label="Filter" value={f} onChange={setF} options={[['all', 'All'], ['unread', `Unread${unread ? ` (${unread})` : ''}`], ['match', 'Matches'], ['tournament', 'Tournaments'], ['other', 'General']]} />{unread > 0 && <button className="btn btn-sm border border-white/20 bg-white/10 text-white" onClick={() => mark(null, 'read')}><Check size={15} />Mark all read</button>}</div>
+      </PageHead>
+      {!list ? <Loading /> : shown.length ? <div className="card divide-y divide-line/70">{shown.map(n => (
+        <div key={n.id} className={`flex gap-3 px-4 py-3.5 ${n.read ? '' : 'bg-gold/[.06]'}`}>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card2 text-[20px]" aria-hidden="true">{CAT[n.category] || '🔔'}</span>
+          <button className="min-w-0 flex-1 text-left" onClick={async () => { if (!n.read) await mark([n.id], 'read'); if (n.url) { if (/^https?:/.test(n.url) && !n.url.includes('lcl-league.github.io')) window.open(n.url, '_blank'); else if (n.url.includes('account.html')) location.href = '../account.html' + (n.url.split('account.html')[1] || ''); else nav('/'); } }}>
+            <div className="flex items-center gap-2"><span className={`truncate text-[14px] ${n.read ? 'font-medium' : 'font-bold'}`}>{n.title}</span>{!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-gold" />}</div>
+            <p className="mt-0.5 line-clamp-2 text-[13px] text-sub">{n.body}</p><div className="mt-1 text-[11.5px] text-mute">{ago(n.created_at)}</div>
+          </button>
+          <button className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-mute hover:bg-card2 hover:text-red" aria-label="Delete notification" onClick={() => mark([n.id], 'delete')}><Trash2 size={16} /></button>
+        </div>))}</div> : <Empty title="No notifications here" icon="🔔">Match results, tournament news and league announcements arrive here.</Empty>}
+    </div>
+  );
+}
+
+// ---------------- profile ----------------
+async function shrink(file: File, size = 400): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That file is not an image.')); i.src = url; });
+    const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!;
+    const s = Math.max(size / img.width, size / img.height); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.drawImage(img, (size - img.width * s) / 2, (size - img.height * s) / 2, img.width * s, img.height * s);
+    return await new Promise<Blob>(r => c.toBlob(b => r(b!), 'image/jpeg', .85));
+  } finally { URL.revokeObjectURL(url); }
+}
+export function Profile() {
+  const { profile, session, photo, refresh, signOut, isAdmin } = useAuth();
+  const [name, setName] = useState(profile?.full_name || '');
+  const [busy, setBusy] = useState(''), [msg, setMsg] = useState(''), [wallet, setWallet] = useState<any>(null);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => { setName(profile?.full_name || ''); }, [profile]);
+  useEffect(() => { api.wallet().then(setWallet).catch(() => { }); }, []);
+  const email = realEmail(session?.user.email);
+  const save = async () => { setBusy('name'); setMsg(''); try { await api.updateProfile({ full_name: name.trim() }); await refresh(); setMsg('Saved.'); } catch (e: any) { setMsg(e.message); } finally { setBusy(''); } };
+  const upload = async (f?: File) => { if (!f) return; setBusy('photo'); setMsg(''); try { await api.uploadPhoto(await shrink(f)); await refresh(); setMsg('Photo updated.'); } catch (e: any) { setMsg(e.message); } finally { setBusy(''); } };
+  return (
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-3xl hero-navy p-6 sm:p-8 shadow-glass">
+        <div className="relative flex flex-col items-center gap-5 sm:flex-row">
+          <div className="relative"><Avatar src={photo} name={profile?.full_name || 'You'} size={112} className="ring-4 ring-gold/50" />
+            <button className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-full bg-gold text-[#1a1203] shadow-glow" onClick={() => file.current?.click()} aria-label="Change photo">{busy === 'photo' ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}</button>
+            <input ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></div>
+          <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? 'Administrator' : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className="font-disp text-[40px] font-extrabold uppercase leading-none">{profile?.full_name || 'LCL fan'}</h1><div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
+          {wallet && <a href="../account.html?tab=rewards" className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
+        </div>
+      </section>
+      {msg && <div className="card card-pad text-[13.5px]">{msg}</div>}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Edit profile"><div className="card card-pad space-y-4">
+          <label className="block"><span className="label">Full name</span><input className="input" value={name} onChange={e => setName(e.target.value)} maxLength={80} /></label>
+          <label className="block"><span className="label">Username / mobile</span><input className="input opacity-70" value={profile?.mobile || ''} disabled /></label>
+          <label className="block"><span className="label">Email</span><input className="input opacity-70" value={email || 'Not added'} disabled /></label>
+          <button className="btn-gold" disabled={busy === 'name' || name.trim().length < 2} onClick={save}>{busy === 'name' && <Loader2 size={16} className="animate-spin" />}Save changes</button>
+        </div></Section>
+        <Section title="Your LCL games"><div className="card divide-y divide-line/70">
+          {[['Predictions', 'predict', '🎯'], ['Fantasy', 'fantasy', '⭐'], ['Rewards & gold', 'rewards', '🪙'], ['Leaderboard', 'board', '🏆']].map(([l, t, i]) => <a key={t} href={`../account.html?tab=${t}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">{i}</span><span className="flex-1 font-medium">{l}</span><ExternalLink size={15} className="text-mute" /></a>)}
+        </div><p className="text-[12px] text-mute">These open on the LCL games page with the same sign-in.</p></Section>
+      </div>
+      <div className="flex flex-wrap gap-2"><Link to="/settings" className="btn-ghost">Account settings</Link><button className="btn-ghost text-red" onClick={signOut}><LogOut size={16} />Sign out</button></div>
+    </div>
+  );
+}
+
+// ---------------- settings ----------------
+const PREFS: [string, string][] = [['match', 'Match updates & results'], ['tournament', 'Tournament announcements'], ['leaderboard', 'Leaderboards & player milestones'], ['prediction', 'Predictions'], ['fantasy', 'Fantasy'], ['gold', 'Gold coin reminders'], ['birthday', 'Birthdays & anniversaries'], ['festival', 'Festival greetings'], ['website', 'General website news'], ['push', 'Phone push notifications']];
+export function Settings() {
+  const [dark, toggle] = useTheme();
+  const { signOut } = useAuth();
+  const [prefs, setPrefs] = useState<Record<string, boolean> | null>(null);
+  const [cur, setCur] = useState(''), [nw, setNw] = useState(''), [pmsg, setPmsg] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { api.notifPrefs().then(p => setPrefs(p || {})).catch(() => setPrefs({})); }, []);
+  const flip = async (k: string) => { const v = !(prefs?.[k] ?? true); setPrefs(p => ({ ...p, [k]: v })); try { const r: any = await api.setNotifPrefs({ [k]: v }); if (r) setPrefs(r); } catch { setPrefs(p => ({ ...p, [k]: !v })); } };
+  const changePw = async () => { setPmsg(''); const c = pwCheck(nw); if (!c.ok) { setPmsg(c.bad || 'New password needs 8+ characters with uppercase, lowercase, a number and a symbol.'); return; } setBusy(true); try { await api.changePassword(cur, nw); setPmsg('Password changed.'); setCur(''); setNw(''); } catch (e: any) { setPmsg(e.message); } finally { setBusy(false); } };
+  return (
+    <div className="space-y-5">
+      <PageHead eyebrow="Account" title="Settings" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Appearance"><div className="card card-pad flex items-center justify-between"><div className="flex items-center gap-3">{dark ? <Moon size={20} className="text-gold" /> : <Sun size={20} className="text-gold" />}<div><div className="font-semibold">{dark ? 'Dark mode' : 'Light mode'}</div><div className="text-[12.5px] text-mute">Saved on this device</div></div></div><button onClick={toggle} role="switch" aria-checked={dark} aria-label="Dark mode" className={`relative h-7 w-12 rounded-full transition ${dark ? 'bg-gold' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${dark ? 'left-6' : 'left-1'}`} /></button></div></Section>
+        <Section title="Password"><div className="card card-pad space-y-3">
+          <input className="input" type="password" placeholder="Current password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} />
+          <input className="input" type="password" placeholder="New password" autoComplete="new-password" value={nw} onChange={e => setNw(e.target.value)} />
+          {pmsg && <p className="text-[13px] text-sub">{pmsg}</p>}
+          <button className="btn-gold" disabled={busy || !cur || !nw} onClick={changePw}>{busy && <Loader2 size={16} className="animate-spin" />}Change password</button>
+        </div></Section>
+        <Section title="Notification preferences" className="lg:col-span-2"><div className="card divide-y divide-line/70">{!prefs ? <div className="p-4"><Loader2 className="animate-spin" /></div> : PREFS.map(([k, l]) => { const on = prefs[k] ?? true; return <label key={k} className="flex cursor-pointer items-center justify-between px-4 py-3.5"><span className="flex items-center gap-3"><Bell size={17} className="text-mute" />{l}</span><button type="button" onClick={() => flip(k)} role="switch" aria-checked={on} aria-label={l} className={`relative h-7 w-12 rounded-full transition ${on ? 'bg-pitch' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${on ? 'left-6' : 'left-1'}`} /></button></label>; })}</div>
+          <p className="text-[12px] text-mute">Phone push needs the browser’s permission; turn it on from the LCL games page on your phone.</p></Section>
+      </div>
+      <button className="btn-ghost text-red" onClick={signOut}><LogOut size={16} />Sign out</button>
+    </div>
+  );
+}
+
+// ---------------- news ----------------
+export function News() {
+  const { M } = useData();
+  if (!M) return <Loading />;
+  const news = [...(M.data.news || [])].reverse();
+  const recent = M.matches.slice(-8).reverse();
+  return (
+    <div className="space-y-5">
+      <PageHead eyebrow="LCL Daily" title="News" sub="Match-day bulletins written from the league’s own numbers, plus the latest results." />
+      {news.length ? news.map((n: any) => <article key={n.id} id={n.id} className="card card-pad scroll-mt-24">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-gold">{dfmt(n.d)}</div>
+        <h2 className="mt-1 font-disp text-[26px] font-bold leading-tight">{n.title}</h2>
+        <p className="mt-2 text-[14.5px] text-sub">{n.lead}</p>
+        {n.items?.length > 0 && <ul className="mt-3 grid gap-2 sm:grid-cols-2">{n.items.map((x: any, i: number) => <li key={i} className="rounded-xl bg-card2 p-3 text-[13.5px]"><b>{x.h}</b><div className="text-sub">{x.t}</div></li>)}</ul>}
+      </article>) : <Empty title="No bulletins yet" icon="📰" />}
+      <Section title="Latest results"><div className="card divide-y divide-line/70">{recent.map((m: any) => <Link key={m.id} to={`/matches/${encodeURIComponent(m.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-card2"><TeamBadge t={m._winner || m._teams[0]} size={34} /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{m.resultText || m._teams.map((t: any) => t.name).join(' v ')}</div><div className="truncate text-[12px] text-mute">{m._tour.name} · {dfmt(m.date)}{m.potm ? ` · POTM ${m.potm}` : ''}</div></div></Link>)}</div></Section>
+    </div>
+  );
+}
+
+// ---------------- rule book ----------------
+export function Rules() {
+  const [R, setR] = useState<any>(null), [ml, setMl] = useState(false), [q, setQ] = useState(''), [open, setOpen] = useState(0);
+  useEffect(() => { fetch('../data/rules.json', { cache: 'no-cache' }).then(r => r.json()).then(setR).catch(() => setR({ parts: [] })); }, []);
+  if (!R) return <Loading />;
+  const s = q.trim().toLowerCase();
+  const parts = (R.parts || []).map((p: any, i: number) => ({ ...p, i, hit: !s || p.html.toLowerCase().includes(s) || p.title.toLowerCase().includes(s) })).filter((p: any) => p.hit);
+  return (
+    <div className="space-y-5">
+      <PageHead eyebrow="Official" title="LCL Rule Book" sub={`Rules and regulations for all LCL competitions · version ${R.version} · effective ${R.effective}.`}>
+        <div className="flex flex-wrap gap-2"><input className="input h-10 max-w-xs !bg-white/10 !border-white/20 !text-white placeholder:!text-white/50" placeholder="Search the rules (e.g. free hit)" value={q} onChange={e => setQ(e.target.value)} /><Seg label="Language" value={ml ? 'ml' : 'en'} onChange={v => setMl(v === 'ml')} options={[['en', 'English'], ['ml', 'English + മലയാളം']]} /></div>
+      </PageHead>
+      <div className="space-y-3">{parts.map((p: any) => <details key={p.i} open={!!s || open === p.i} onToggle={e => { if ((e.target as HTMLDetailsElement).open) setOpen(p.i); }} className="card group overflow-hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-disp text-[20px] font-bold uppercase tracking-wide hover:text-gold">{p.title}<span className="text-mute transition group-open:rotate-90">›</span></summary>
+        <div className={`rules border-t border-line px-5 pb-5 pt-3 ${ml ? 'show-ml' : ''}`} dangerouslySetInnerHTML={{ __html: p.html }} />
+      </details>)}{!parts.length && <Empty title="No rule matches that search" />}</div>
+    </div>
+  );
+}
+
+// ---------------- admin ----------------
+export function Admin() {
+  const { isAdmin } = useAuth();
+  const { M, fixtures, updated } = useData();
+  const [act, setAct] = useState<any>(null), [queue, setQueue] = useState<any[] | null>(null), [ov, setOv] = useState<any>(null);
+  const [nt, setNt] = useState({ title: '', body: '', category: 'website', url: '' }), [nmsg, setNmsg] = useState(''), [sending, setSending] = useState(false);
+  useEffect(() => { if (!isAdmin) return; api.activity().then(setAct).catch(() => { }); api.scQueue().then(setQueue).catch(() => setQueue([])); api.notifyOverview().then(setOv).catch(() => { }); }, [isAdmin]);
+  if (!isAdmin) return <Empty title="Administrators only" icon="🔒">This section is for LCL administrators.</Empty>;
+  if (!M) return <Loading />;
+  const awaiting = fixtures.filter(f => f.status === 'awaiting');
+  const send = async () => { setSending(true); setNmsg(''); try { await api.notifySend(nt); setNmsg('Sent to everyone.'); setNt({ title: '', body: '', category: 'website', url: '' }); } catch (e: any) { setNmsg(e.message); } finally { setSending(false); } };
+  const tools: [string, string, string, any][] = [
+    ['Match management', 'Prediction matches, results and settling', 'matches', CalendarDays], ['Scorecard management', 'Upload STUMPS match report PDFs', 'scorecards', BarChart3],
+    ['User management', 'Accounts, roles and approvals', 'users', Users], ['Team & player management', 'Team lists and player approvals', 'approvals', Shield],
+    ['Notification management', 'Send, schedule and track alerts', 'notify', Bell], ['Activity log', 'Sign-ins and actions', 'activity', Trophy]
+  ];
+  return (
+    <div className="space-y-5">
+      <PageHead eyebrow="Administrators only" title="Admin dashboard" sub={`Data last updated ${updated ? ago(updated) : '–'}. Cricket data is read-only here; changes go through the existing admin tools and the scorecard import.`} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[['Matches', M.matches.length], ['Players', M.players.size], ['Teams', M.teams.size], ['Tournaments', M.tours.size]].map(([l, v]) => <div key={l as string} className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">{l}</div><div className="score text-[34px]">{Number(v).toLocaleString()}</div></div>)}
+        {act && <><div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Online now</div><div className="score text-[34px] text-pitch">{act.online_now}</div></div><div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Sign-ins today</div><div className="score text-[34px]">{act.logins_today}</div></div></>}
+        <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Scorecards awaited</div><div className={`score text-[34px] ${awaiting.length ? 'text-gold' : ''}`}>{awaiting.length}</div></div>
+        {ov?.totals && <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Alerts pushed</div><div className="score text-[34px]">{ov.totals.pushed}</div></div>}
+      </div>
+      {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
+      <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`../account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Send a notification"><div className="card card-pad space-y-3">
+          <input className="input" placeholder="Title" maxLength={80} value={nt.title} onChange={e => setNt({ ...nt, title: e.target.value })} />
+          <textarea className="input h-24 py-3" placeholder="Message" maxLength={300} value={nt.body} onChange={e => setNt({ ...nt, body: e.target.value })} />
+          <div className="flex gap-2"><select className="select flex-1" value={nt.category} onChange={e => setNt({ ...nt, category: e.target.value })}>{['website', 'match', 'tournament', 'leaderboard', 'festival'].map(c => <option key={c} value={c}>{c}</option>)}</select><input className="input h-10 flex-[2]" placeholder="Link (optional)" value={nt.url} onChange={e => setNt({ ...nt, url: e.target.value })} /></div>
+          {nmsg && <p className="text-[13px] text-sub">{nmsg}</p>}
+          <button className="btn-gold" disabled={sending || nt.title.trim().length < 2 || nt.body.trim().length < 2} onClick={() => { if (confirm(`Send “${nt.title}” to every member now?`)) send(); }}>{sending && <Loader2 size={16} className="animate-spin" />}Send to everyone</button>
+        </div></Section>
+        <Section title="Scorecard queue"><div className="card divide-y divide-line/70">{queue == null ? <div className="p-4"><Loader2 className="animate-spin" /></div> : queue.length ? queue.slice(0, 8).map((s: any, i: number) => <div key={i} className="flex items-center justify-between px-4 py-3 text-[13px]"><span className="truncate">{s.file_name || s.path}</span><span className="text-mute">{s.status}</span></div>) : <div className="p-4 text-[13px] text-mute">No uploads waiting. Upload PDFs from the Scorecards tool.</div>}</div></Section>
+      </div>
+    </div>
+  );
+}
+export { LCL };

@@ -1,0 +1,130 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity } from 'lucide-react';
+import { LOGO, Avatar } from '../components/ui';
+import { useAuth } from '../lib/auth';
+import { api } from '../lib/supabase';
+import { useData } from '../lib/data';
+
+export const NAV: [string, string, any][] = [
+  ['/', 'Home', Home], ['/live', 'Live Scores', Radio], ['/matches', 'Matches', CalendarDays], ['/tournaments', 'Tournaments', Trophy],
+  ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
+  ['/records', 'Records', Activity], ['/news', 'News', Newspaper], ['/rules', 'Rule Book', ScrollText]
+];
+const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/notifications', 'Notifications', Bell], ['/profile', 'Profile', UserRound], ['/settings', 'Settings', Settings]];
+const BOTTOM: [string, string, any][] = [['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/live', 'Live', Radio], ['/stats', 'Stats', BarChart3], ['/profile', 'Profile', UserRound]];
+
+export function useTheme(): [boolean, () => void] {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  const toggle = () => { const d = !dark; setDark(d); document.documentElement.classList.toggle('dark', d); try { localStorage.setItem('lcl2.theme', d ? 'dark' : 'light'); } catch { /* */ } document.querySelector('meta[name=theme-color]')?.setAttribute('content', d ? '#071426' : '#f1f4fa'); };
+  return [dark, toggle];
+}
+
+export function useUnread() {
+  const { session } = useAuth();
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!session) return;
+    let dead = false; const run = () => api.notifUnread().then(x => { if (!dead) setN(x); });
+    run(); const i = setInterval(run, 60e3); const f = () => run(); window.addEventListener('lcl:notifs', f);
+    return () => { dead = true; clearInterval(i); window.removeEventListener('lcl:notifs', f); };
+  }, [session]);
+  return n;
+}
+
+function SideLink({ to, label, Icon, onClick }: { to: string; label: string; Icon: any; onClick?: () => void }) {
+  return (
+    <NavLink to={to} end={to === '/'} onClick={onClick} className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium transition ${isActive ? 'bg-gold/15 text-gold' : 'text-sub hover:bg-card2 hover:text-ink'}`}>
+      <Icon size={18} className="shrink-0" />{label}
+    </NavLink>
+  );
+}
+
+export default function Shell() {
+  const { profile, photo, isAdmin, signOut } = useAuth();
+  const { fixtures } = useData();
+  const [dark, toggle] = useTheme();
+  const [menu, setMenu] = useState(false);
+  const unread = useUnread();
+  const loc = useLocation(), nav = useNavigate();
+  const live = fixtures.filter(f => f.status === 'live').length;
+  useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); }, [loc.pathname]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !/input|textarea|select/i.test((e.target as HTMLElement).tagName))) { e.preventDefault(); nav('/search'); } };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [nav]);
+
+  const navList = (close?: () => void): ReactNode => (
+    <>
+      <div className="px-3 pb-1 pt-2 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">Cricket</div>
+      {NAV.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
+      <div className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">You</div>
+      {ACCOUNT.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
+      <a href="../account.html" className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-sub hover:bg-card2 hover:text-ink"><BookOpen size={18} />Gold, Predictions & Fantasy</a>
+      {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
+    </>
+  );
+
+  return (
+    <div className="min-h-[100dvh]">
+      {/* top bar */}
+      <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-3 sm:px-5">
+          <button className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={21} /></button>
+          <Link to="/" className="flex items-center gap-2.5 mr-auto">
+            <img src={LOGO} alt="" className="h-9 w-9 rounded-xl ring-1 ring-gold/40" />
+            <span className="leading-none"><span className="block font-disp text-[22px] font-extrabold tracking-wide">LCL</span><span className="hidden text-[10px] font-semibold uppercase tracking-[.2em] text-mute sm:block">Legendary Cricket League</span></span>
+          </Link>
+          <Link to="/search" className="hidden md:flex h-10 w-72 items-center gap-2 rounded-xl border border-line bg-card2 px-3 text-[13px] text-mute hover:border-gold/50"><Search size={16} />Search players, teams, matches…<kbd className="ml-auto rounded border border-line px-1.5 text-[10px]">/</kbd></Link>
+          <Link to="/search" className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 md:hidden" aria-label="Search"><Search size={20} /></Link>
+          {live > 0 && <Link to="/live" className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-red/15 px-3 h-8 text-[12px] font-bold text-red"><span className="h-2 w-2 rounded-full bg-red animate-pulseDot" />LIVE {live}</Link>}
+          <button onClick={toggle} className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button>
+          <Link to="/notifications" className="relative grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
+            <Bell size={20} />{unread > 0 && <span className="absolute right-1 top-1 grid min-w-[18px] h-[18px] place-items-center rounded-full bg-red px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+          </Link>
+          <Link to="/profile" className="ml-1 hidden sm:block" aria-label="Your profile"><Avatar src={photo} name={profile?.full_name || 'You'} size={36} /></Link>
+        </div>
+      </header>
+
+      <div className="mx-auto flex max-w-[1440px]">
+        {/* desktop sidebar */}
+        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-line/70 px-3 py-4 lg:block no-scrollbar">
+          <nav className="space-y-0.5" aria-label="Main">{navList()}</nav>
+          <button onClick={signOut} className="mt-4 flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-mute hover:bg-card2 hover:text-red"><LogOut size={18} />Sign out</button>
+        </aside>
+        <main className="min-w-0 flex-1 px-3 pb-28 pt-4 sm:px-5 lg:pb-10">
+          <div key={loc.pathname} className="page-enter mx-auto max-w-[1160px]"><Outlet /></div>
+        </main>
+      </div>
+
+      {/* mobile drawer */}
+      {menu && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMenu(false)} />
+          <div className="absolute inset-y-0 left-0 w-[84%] max-w-[320px] overflow-y-auto bg-bg p-3 shadow-glass page-enter">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <div className="flex items-center gap-2.5"><Avatar src={photo} name={profile?.full_name || 'You'} size={40} /><div className="leading-tight"><div className="font-semibold">{profile?.full_name || 'LCL fan'}</div><div className="text-[12px] text-mute">{isAdmin ? 'Administrator' : 'Member'}</div></div></div>
+              <button className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" onClick={() => setMenu(false)} aria-label="Close menu"><X size={20} /></button>
+            </div>
+            <nav className="space-y-0.5">{navList(() => setMenu(false))}</nav>
+            <button onClick={signOut} className="mt-3 flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-red hover:bg-card2"><LogOut size={18} />Sign out</button>
+          </div>
+        </div>
+      )}
+
+      {/* mobile bottom navigation */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-bg/90 backdrop-blur-xl lg:hidden pb-safe" aria-label="Quick">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {BOTTOM.map(([to, l, I]) => (
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${isActive ? 'text-gold' : 'text-mute'}`}>
+              {({ isActive }) => <>
+                {isActive && <span className="absolute top-0 h-[3px] w-10 rounded-b-full bg-gold" />}
+                <span className="relative"><I size={21} />{to === '/live' && live > 0 && <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-red ring-2 ring-bg animate-pulseDot" />}</span>{l}
+              </>}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
