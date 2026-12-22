@@ -41,7 +41,7 @@ export default function Home() {
         <div className="relative grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-center">
           <div>
             <div className="eyebrow">Welcome back, {hello}</div>
-            <h1 className="mt-1 font-disp text-[38px] sm:text-[54px] font-extrabold uppercase leading-[.95] tracking-wide">{tour ? tour.name : 'Legendary Cricket League'}</h1>
+            <h1 className="mt-1 font-disp text-[30px] sm:text-[54px] font-extrabold uppercase leading-[.95] tracking-wide">{tour ? tour.name : 'Legendary Cricket League'}</h1>
             <p className="mt-2 text-white/70 text-[14.5px]">{tour ? `${tour.matches.length} matches played${fixtures.filter((f: any) => f.T === tour && f.status !== 'done').length ? ` · ${fixtures.filter((f: any) => f.T === tour && f.status !== 'done').length} to come` : ''}` : ''}</p>
             <div className="mt-5 flex flex-wrap gap-2">
               {tour && <Link to={`/tournaments/${tour.key}`} className="btn-gold btn-sm">Points table & fixtures</Link>}

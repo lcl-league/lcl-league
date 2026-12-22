@@ -28,7 +28,7 @@ export function PageHead({ eyebrow, title, sub, children }: { eyebrow?: string; 
       <Pitchlines />
       <div className="relative">
         {eyebrow && <div className="eyebrow mb-1">{eyebrow}</div>}
-        <h1 className="font-disp text-[34px] sm:text-[46px] leading-[1] font-extrabold uppercase tracking-wide">{title}</h1>
+        <h1 className="font-disp text-[30px] sm:text-[46px] leading-[1] font-extrabold uppercase tracking-wide">{title}</h1>
         {sub && <p className="mt-2 max-w-2xl text-[14px] sm:text-[15px] text-white/75">{sub}</p>}
         {children && <div className="mt-4">{children}</div>}
       </div>

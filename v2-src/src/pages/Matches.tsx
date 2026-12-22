@@ -105,7 +105,15 @@ export function MatchDetail() {
             <Link to={`/tournaments/${m._tour.key}`} className="font-semibold uppercase tracking-wider hover:text-gold">{m._tour.name}{m.title ? ` · ${m.title}` : ''}</Link>
             <span className="flex items-center gap-2"><Pill tone="gold">{m.format === 'Club' ? (m._tour.league || 'League') : fmtName(m.format)}</Pill>{dfmt(m.date)}</span>
           </div>
-          <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          {/* phones: one team per row */}
+          <div className="mt-4 space-y-2.5 sm:hidden">
+            {[a, b].map((t: any) => t && <div key={t.code} className="flex items-center gap-3">
+              <TeamBadge t={t} size={44} />
+              <div className={`min-w-0 flex-1 truncate text-[15px] font-semibold ${m._winner === t ? 'text-white' : 'text-white/70'}`}>{t.name}</div>
+              <div className="text-right"><div className={`score text-[30px] leading-none ${m._winner === t ? 'text-white' : 'text-white/70'}`}>{teamScore(m, t)}</div><div className="text-[11.5px] text-white/55">{oversOf(m, t)}</div></div>
+            </div>)}
+          </div>
+          <div className="mt-5 hidden grid-cols-[1fr_auto_1fr] items-center gap-3 sm:grid">
             {[a, b].map((t: any, k: number) => t && <div key={t.code} className={`flex items-center gap-3 ${k ? 'flex-row-reverse text-right' : ''} ${k ? 'order-3' : ''}`}>
               <TeamBadge t={t} size={56} />
               <div className="min-w-0"><div className={`truncate text-[14px] font-semibold ${m._winner === t ? 'text-white' : 'text-white/70'}`}>{t.name}</div>

@@ -76,3 +76,7 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 .rules table { width: 100%; font-size: 13px; border-collapse: collapse; margin: 10px 0; display: block; overflow-x: auto; }
 .rules th, .rules td { border: 1px solid rgb(var(--line)); padding: 6px 8px; text-align: left; white-space: nowrap; }
 .rules th { background: rgb(var(--card2)); }
+
+/* phones: grid and flex children may shrink below their content, so long names truncate instead of widening the page */
+.grid > *, .card { min-width: 0; }
+html, body { overflow-x: clip; }

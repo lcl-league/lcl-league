@@ -21,7 +21,7 @@ export function MatchCard({ m, compact = false }: { m: Match; compact?: boolean 
   return (
     <Link to={`/matches/${encodeURIComponent(m.id)}`} className="card card-pad block transition hover:-translate-y-0.5 hover:border-gold/50">
       <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-mute">
-        <span className="truncate font-semibold uppercase tracking-wider">{m._tour?.name}</span>
+        <span className="min-w-0 truncate font-semibold uppercase tracking-wider">{m._tour?.name}</span>
         <span className="flex shrink-0 items-center gap-1.5"><Pill>{m.format === 'Club' ? (m._tour?.league || 'League') : m.format}</Pill>{dfmt(m.date)}</span>
       </div>
       <div className="space-y-2">{row(a)}{b && row(b)}</div>
@@ -39,17 +39,17 @@ export function FixtureCard({ f }: { f: Fixture }) {
   const inner = (
     <>
       <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-mute">
-        <span className="truncate font-semibold uppercase tracking-wider">{f.T?.name || f.tournament}{f.title ? ` · ${f.title}` : ''}</span>
+        <span className="min-w-0 truncate font-semibold uppercase tracking-wider">{f.T?.name || f.tournament}{f.title ? ` · ${f.title}` : ''}</span>
         {live ? <Pill tone="live"><LiveDot /> In progress</Pill> : awaiting ? <Pill tone="gold">Result to come</Pill> : f.result ? <Pill tone="win">Result</Pill> : <Pill tone="blue">Upcoming</Pill>}
       </div>
       <div className="flex items-center gap-3">
-        <div className="flex flex-1 flex-col items-center gap-1.5 text-center min-w-0"><TeamBadge t={f.A} size={46} /><span className="w-full truncate text-[13px] font-semibold">{f.A.name}</span></div>
+        <div className="flex flex-1 flex-col items-center gap-1.5 text-center min-w-0"><TeamBadge t={f.A} size={46} /><span className="line-clamp-2 w-full text-[13px] font-semibold leading-tight">{f.A.name}</span></div>
         <div className="text-center">
           {f.result ? <div className="score text-[15px] text-gold">{teamScore(f.result, f.result._teams[0])} – {teamScore(f.result, f.result._teams[1])}</div>
             : <div className="score text-[22px] text-mute">VS</div>}
           {f.start && <div className="mt-0.5 text-[11px] text-mute whitespace-nowrap">{dfmt(f.date, false)}</div>}
         </div>
-        <div className="flex flex-1 flex-col items-center gap-1.5 text-center min-w-0"><TeamBadge t={f.B} size={46} /><span className="w-full truncate text-[13px] font-semibold">{f.B.name}</span></div>
+        <div className="flex flex-1 flex-col items-center gap-1.5 text-center min-w-0"><TeamBadge t={f.B} size={46} /><span className="line-clamp-2 w-full text-[13px] font-semibold leading-tight">{f.B.name}</span></div>
       </div>
       {f.result ? <div className="mt-3 border-t border-line pt-2 text-center text-[12.5px] font-semibold text-gold">{resultText(f.result)}</div>
         : live ? <div className="mt-3 border-t border-line pt-2 text-center text-[12px] text-mute">Playing now. The full scorecard appears here once the match report is uploaded.</div>
