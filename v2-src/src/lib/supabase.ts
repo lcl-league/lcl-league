@@ -69,6 +69,8 @@ export function pwCheck(p: string, mobile = '') {
 const here = () => location.origin + location.pathname;
 
 export type Profile = { id: string; full_name: string | null; mobile: string | null; role: string | null; team: string | null; photo_path: string | null; [k: string]: unknown };
+export type PlayerLink = { user_id: string; player_key: string; player_name: string; team: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; requested_at: string; decided_at: string | null };
+export type AdminLink = PlayerLink & { full_name: string | null; mobile: string | null };
 export type Notif = { id: number; category: string; title: string; body: string; url: string | null; priority: string; created_at: string; read: boolean };
 
 export const api = {
@@ -125,5 +127,13 @@ export const api = {
   async notifySend(x: { title: string; body: string; category: string; url: string }) {
     return ok(await sb.rpc('admin_notify_send', { p_title: x.title, p_body: x.body, p_category: x.category, p_audience: 'all', p_users: null, p_url: x.url || null, p_priority: 'normal', p_send_at: null, p_popup: false }));
   },
+  // player profile links: a fan links his account to his player; an admin approves it
+  async myLink(): Promise<PlayerLink | null | undefined> { const { data, error } = await sb.rpc('my_player_link'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return data as any; },
+  async linkTaken(): Promise<string[]> { const { data } = await sb.rpc('player_links_taken'); return (data as any) || []; },
+  async linkRequest(key: string, name: string, team: string | null) { return ok(await sb.rpc('player_link_request', { p_key: key, p_name: name, p_team: team })); },
+  async linkCancel() { ok(await sb.rpc('player_link_cancel')); },
+  async adminLinks(): Promise<AdminLink[] | undefined> { const { data, error } = await sb.rpc('admin_player_links'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return (data as any) || []; },
+  async adminLinkDecide(u: string, approve: boolean, note?: string) { ok(await sb.rpc('admin_player_link_decide', { p_user: u, p_approve: approve, p_team: null, p_note: note || null })); },
+  async adminLinkRemove(u: string) { ok(await sb.rpc('admin_player_link_remove', { p_user: u })); },
   async activity(): Promise<any> { const { data } = await sb.rpc('activity_stats'); return (data || [])[0] || null; }
 };

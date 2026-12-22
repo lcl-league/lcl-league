@@ -5,6 +5,7 @@ import { LCL, fieldingOf, profileOf, resultText, useData } from '../lib/data';
 import { dfmt, fx, n0 } from '../lib/format';
 import { Avatar, DataTable, Empty, Loading, PageHead, Pill, Section, Seg, Stat, TeamBadge, TeamLink } from '../components/ui';
 import { MiniBars } from '../components/charts';
+import { ThisIsMe } from '../components/PlayerLink';
 
 const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 'Australia', ENG: 'England', NZ: 'New Zealand', RSA: 'South Africa', SL: 'Sri Lanka' };
 
@@ -99,6 +100,7 @@ export function PlayerProfile() {
               {prof?.district && <span className="chip !bg-white/10 !border-white/15 !text-white"><MapPin size={12} />{prof.district}</span>}
               {prof?.natTeam && NAT[prof.natTeam] && !p.intl && <span className="chip !bg-white/10 !border-white/15 !text-white">{NAT[prof.natTeam]}</span>}
             </div>
+            <div className="mt-3 flex justify-center sm:justify-start"><ThisIsMe p={p} /></div>
           </div>
           {data.card && <div className="text-center"><div className="score text-[64px] leading-none text-gold">{data.card.ovr}</div><div className="text-[11px] font-bold uppercase tracking-widest text-white/60">Player rating</div></div>}
         </div>

@@ -7,6 +7,7 @@ import { api, realEmail, pwCheck, type Notif } from '../lib/supabase';
 import { ago, dfmt } from '../lib/format';
 import { Avatar, Empty, Loading, PageHead, Section, Seg, TeamBadge } from '../components/ui';
 import { useTheme } from '../layout/Shell';
+import { AdminLinks, PlayerLinkCard } from '../components/PlayerLink';
 
 // ---------------- global search ----------------
 export function SearchPage() {
@@ -61,7 +62,7 @@ export function Notifications() {
       {!list ? <Loading /> : shown.length ? <div className="card divide-y divide-line/70">{shown.map(n => (
         <div key={n.id} className={`flex gap-3 px-4 py-3.5 ${n.read ? '' : 'bg-gold/[.06]'}`}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card2 text-[20px]" aria-hidden="true">{CAT[n.category] || '🔔'}</span>
-          <button className="min-w-0 flex-1 text-left" onClick={async () => { if (!n.read) await mark([n.id], 'read'); if (n.url) { if (/^https?:/.test(n.url) && !n.url.includes('lcl-league.github.io')) window.open(n.url, '_blank'); else if (n.url.includes('account.html')) location.href = '../account.html' + (n.url.split('account.html')[1] || ''); else nav('/'); } }}>
+          <button className="min-w-0 flex-1 text-left" onClick={async () => { if (!n.read) await mark([n.id], 'read'); if (n.url) { if (/^https?:/.test(n.url) && !n.url.includes('lcl-league.github.io')) window.open(n.url, '_blank'); else if (n.url.includes('account.html')) location.href = '../account.html' + (n.url.split('account.html')[1] || ''); else if (n.url.includes('#/')) nav(n.url.split('#')[1]); else nav('/'); } }}>
             <div className="flex items-center gap-2"><span className={`truncate text-[14px] ${n.read ? 'font-medium' : 'font-bold'}`}>{n.title}</span>{!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-gold" />}</div>
             <p className="mt-0.5 line-clamp-2 text-[13px] text-sub">{n.body}</p><div className="mt-1 text-[11.5px] text-mute">{ago(n.created_at)}</div>
           </button>
@@ -103,6 +104,7 @@ export function Profile() {
         </div>
       </section>
       {msg && <div className="card card-pad text-[13.5px]">{msg}</div>}
+      <PlayerLinkCard />
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Edit profile"><div className="card card-pad space-y-4">
           <label className="block"><span className="label">Full name</span><input className="input" value={name} onChange={e => setName(e.target.value)} maxLength={80} /></label>
@@ -214,6 +216,7 @@ export function Admin() {
         {ov?.totals && <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Alerts pushed</div><div className="score text-[34px]">{ov.totals.pushed}</div></div>}
       </div>
       {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
+      <AdminLinks />
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`../account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">

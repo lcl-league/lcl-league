@@ -305,6 +305,14 @@ async function liveApi() {
     async myInvite() { return ok(await sb.rpc('my_invite')); },
     async inviteInfo(c) { const { data } = await sb.rpc('invite_info', { p_code: c }); return data || null; },
     async claimInvite(c) { return ok(await sb.rpc('claim_invite', { p_code: c })); },
+    // player profile links (admin approves): match-day alerts for the fan's own team
+    async myLink() { const { data, error } = await sb.rpc('my_player_link'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return data; },
+    async linkTaken() { const { data } = await sb.rpc('player_links_taken'); return data || []; },
+    async linkRequest(k, n, t) { return ok(await sb.rpc('player_link_request', { p_key: k, p_name: n, p_team: t })); },
+    async linkCancel() { ok(await sb.rpc('player_link_cancel')); },
+    async adminLinks() { const { data, error } = await sb.rpc('admin_player_links'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return data || []; },
+    async adminLinkDecide(u, a, t, n) { ok(await sb.rpc('admin_player_link_decide', { p_user: u, p_approve: a, p_team: t || null, p_note: n || null })); },
+    async adminLinkRemove(u) { ok(await sb.rpc('admin_player_link_remove', { p_user: u })); },
     onNotif(uid, cb) { const ch = sb.channel('lcl-n-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + uid }, p => cb(p.new)).subscribe(); return () => { try { sb.removeChannel(ch); } catch (_) { } }; },
     async noticeMark(ids, state) { const { error } = await sb.rpc('notice_mark', { p_ids: ids, p_state: state }); if (error) throw new Error(friendly(error.message)); },
     async noticeAdd(kind, title, body, ends) { return ok(await sb.rpc('admin_notice_add', { p_kind: kind, p_title: title, p_body: body, p_ends: ends || null })); },
@@ -1883,7 +1891,7 @@ VIEWS.profile = async () => {
       ${mobileField('mobile', p.mobile)}
       <label class="fld"><span>Email</span><input value="${esc(realEmail(p.email) || 'Not added')}" readonly></label>
       <dl class="kv" style="margin:0 0 18px"><dt>Role</dt><dd><span class="chip ${p.role}">${esc(roleName(p.role))}</span>${p.team ? ` <span class="muted">· ${esc(p.team)}</span>` : ''}</dd><dt>Member since</dt><dd>${new Date(p.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</dd></dl>
-      <button class="btn gold">Save changes</button></form></section>`;
+      <button class="btn gold">Save changes</button></form></section>${await playerLinkSection()}`;
 };
 
 // ---- Security (everyone)
@@ -1971,7 +1979,7 @@ VIEWS.approvals = async () => {
   const rows = await api.players();
   const pend = rows.filter(r => r.status === 'pending');
   const by = {}; pend.forEach(r => (by[r.team] = by[r.team] || []).push(r));
-  return hero('Roster approvals', pend.length ? `${pend.length} player change${pend.length === 1 ? '' : 's'} waiting` : 'All caught up') +
+  return hero('Roster approvals', pend.length ? `${pend.length} player change${pend.length === 1 ? '' : 's'} waiting` : 'All caught up') + await adminLinkSection() +
     (pend.length ? Object.entries(by).map(([t, rs]) => `<section class="sec glass"><h3>${esc(t)}</h3><p>${rs.length} waiting</p><div class="list">${rs.map(r => playerRow(r, true)).join('')}</div></section>`).join('')
       : `<div class="sec glass empty"><b>Nothing to approve</b>When team owners add or change players, they’ll show up here.</div>`);
 };
@@ -2539,3 +2547,50 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
   api.scRemove(+b.dataset.v).then(() => { toast('Removed — the website updates in 5–15 minutes', 'ok'); showTab(); }).catch(err => toast(err.message, 'err')); });
 
 boot();
+
+
+// ================================================================ player profile links
+// A fan links his account to his player (admin approves). Approved fans get a match-day alert in the morning
+// and a reminder 15 minutes before each of their team's matches (supabase/player_links.sql).
+async function playerLinkSection() {
+  if (!api.myLink) return '';
+  let link; try { link = await api.myLink(); } catch (e) { return ''; }
+  if (link === undefined) return '';   // not installed yet
+  const box = inner => `<section class="sec glass" id="plink"><h3>🏏 Your player profile</h3><p>Link your account to your player. Once an LCL admin approves it, you get an alert on the morning of each match day and another 15 minutes before your match starts.</p>${inner}</section>`;
+  if (link && link.status !== 'rejected') {
+    const st = link.status === 'approved' ? '<span class="chip approved">✅ Linked</span>' : '<span class="chip pending">⏳ Waiting for admin approval</span>';
+    return box(`<div class="list"><div class="row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b>${esc(link.player_name)}</b>${link.team ? `<span class="muted">${esc(link.team.replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase()))}</span>` : ''}${st}
+      <span style="margin-left:auto"><button class="btn sm" data-act="plinkcancel">${link.status === 'approved' ? 'Unlink' : 'Cancel request'}</button></span></div></div>`);
+  }
+  let feed = null, taken = []; try { [feed, taken] = await Promise.all([api.feed(), api.linkTaken()]); } catch (_) { }
+  const teams = (feed && feed.teams) || [];
+  if (!teams.length) return box('<p class="faint small">The player list isn’t available right now. Try again later.</p>');
+  const tk = new Set(taken);
+  const opts = teams.map(t => `<optgroup label="${esc(t.name)}">${(t.players || []).slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => { const k = (p.keys && p.keys[0]) || p.id; return `<option value="${esc(k)}|${esc(p.name)}|${esc(t.name)}" ${tk.has(k) ? 'disabled' : ''}>${esc(p.name)}${tk.has(k) ? ' (already linked)' : ''}</option>`; }).join('')}</optgroup>`).join('');
+  return box(`${link && link.status === 'rejected' ? `<div class="okmsg" style="background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.4);color:#fde68a">Your last request (${esc(link.player_name)}) was not approved${link.note ? ': ' + esc(link.note) : ''}. You can send a new one.</div>` : ''}
+    <label class="fld" style="max-width:520px"><span>Which player are you?</span><select id="plinkpick"><option value="">Choose your name…</option>${opts}</select></label>
+    <button class="btn gold" data-act="plinkreq">Send link request</button>`);
+}
+async function adminLinkSection() {
+  if (!api.adminLinks) return '';
+  let rows; try { rows = await api.adminLinks(); } catch (_) { return ''; }
+  if (rows === undefined) return `<section class="sec glass"><h3>🔗 Player profile links</h3><p>Install <b>supabase/player_links.sql</b> in Supabase to turn this on.</p></section>`;
+  const pend = rows.filter(r => r.status === 'pending'), ok = rows.filter(r => r.status === 'approved');
+  const tc = t => t ? t.replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase()) : '–';
+  const row = (r, p) => `<div class="row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div><b>${esc(r.full_name || 'Fan')}</b> <span class="faint small">${esc(r.mobile || '')}</span><br><span class="small">→ ${esc(r.player_name)} · ${esc(tc(r.team))}</span></div>
+    <span style="margin-left:auto;display:flex;gap:6px">${p ? `<button class="btn sm gold" data-act="plinkok" data-v="${esc(r.user_id)}">Approve</button><button class="btn sm" data-act="plinkno" data-v="${esc(r.user_id)}">Reject</button>` : `<button class="btn sm" data-act="plinkdel" data-v="${esc(r.user_id)}">Remove</button>`}</span></div>`;
+  return `<section class="sec glass"><h3>🔗 Player profile links</h3><p>${pend.length ? `${pend.length} request${pend.length === 1 ? '' : 's'} waiting.` : 'No requests waiting.'} Approved fans get match-day alerts for their team.</p>
+    ${pend.length ? `<div class="list">${pend.map(r => row(r, true)).join('')}</div>` : ''}
+    ${ok.length ? `<details style="margin-top:10px"><summary class="small">${ok.length} linked account${ok.length === 1 ? '' : 's'}</summary><div class="list">${ok.map(r => row(r, false)).join('')}</div></details>` : ''}</section>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act^=plink]'); if (!b) return;
+  const a = b.dataset.act, v = b.dataset.v;
+  try {
+    if (a === 'plinkreq') { const s = document.getElementById('plinkpick'); if (!s || !s.value) return toast('Choose your name from the list first.'); const [k, n, t] = s.value.split('|'); busy(b, true); await api.linkRequest(k, n, t); toast('Request sent. An admin will approve it soon.', 'ok'); return showTab(); }
+    if (a === 'plinkcancel') { if (!confirm('Remove the link to your player profile?')) return; busy(b, true); await api.linkCancel(); toast('Link removed', 'ok'); return showTab(); }
+    if (a === 'plinkok') { busy(b, true); await api.adminLinkDecide(v, true); toast('Approved ✓', 'ok'); return showTab(); }
+    if (a === 'plinkno') { const note = prompt('Reason (optional, the fan sees it):') ; if (note === null) return; busy(b, true); await api.adminLinkDecide(v, false, null, note); toast('Rejected', 'ok'); return showTab(); }
+    if (a === 'plinkdel') { if (!confirm('Remove this player link?')) return; busy(b, true); await api.adminLinkRemove(v); toast('Removed', 'ok'); return showTab(); }
+  } catch (err) { toast(err.message || 'Something went wrong', 'err'); busy(b, false); }
+});
