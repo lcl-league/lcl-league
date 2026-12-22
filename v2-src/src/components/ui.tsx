@@ -1,4 +1,4 @@
-import { CHEVRON, SHAPES, STARS, codeSize, crestShape, inkOn } from '../lib/crest';
+import { CHEVRON, SHAPES, STARS, codeSize, crestShape, emblemFor, inkOn } from '../lib/crest';
 import { Link } from 'react-router-dom';
 import { R } from '../lib/root';
 import { useId, useMemo, useState, type ReactNode } from 'react';
@@ -70,6 +70,7 @@ export function TeamBadge({ t, size = 36, className = '' }: { t: Team; size?: nu
   const b = brandOf(M, t);
   const code = t?.tbd ? 'TBD' : (t?.code || '?');
   const shape = crestShape(code, t?.name || '');
+  const em = t?.tbd ? null : emblemFor(code), ink = inkOn(b.c1), col: Record<string, string> = { c1: b.c1, c2: b.c2, ink, none: 'none' };
   const cls = className.split(/\s+/).filter(c => !/^!?(ring|rounded)/.test(c)).join(' ');   // crests have their own outline
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className={`shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,.35)] ${cls}`} aria-hidden="true">
@@ -78,9 +79,16 @@ export function TeamBadge({ t, size = 36, className = '' }: { t: Team; size?: nu
       <path d="M0 0 H100 L0 62 Z" fill="rgba(255,255,255,.10)" clipPath={`url(#c${id})`} />
       <path d={SHAPES[shape]} fill="none" stroke={b.c2} strokeWidth="5" />
       <path d={SHAPES[shape]} fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.6" transform="translate(50 50) scale(.84) translate(-50 -50)" />
-      {size >= 28 && <path d={STARS} fill={b.c2} />}
-      {size >= 28 && <path d={CHEVRON} fill={b.c2} />}
-      <text x="50" y={size >= 28 ? 63 : 61} textAnchor="middle" fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif" fontWeight="800" fontSize={size >= 28 ? codeSize(code) : codeSize(code) + 6} fill={inkOn(b.c1)}>{code}</text>
+      {em ? <>
+        <g clipPath={`url(#c${id})`} transform={size >= 28 ? undefined : 'translate(50 50) scale(1.22) translate(-50 -42)'}>{em.map((x, i) => x.t
+          ? <text key={i} x={x.x} y={x.y} textAnchor="middle" fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif" fontWeight="800" fontSize={x.size} fill={col[x.fill]}>{x.t}</text>
+          : <path key={i} d={x.d} fill={col[x.fill]} stroke={x.stroke ? col[x.stroke] : undefined} strokeWidth={x.sw} strokeLinejoin="round" fillRule={x.evenodd ? 'evenodd' : undefined} />)}</g>
+        {size >= 28 && <text x="50" y="83" textAnchor="middle" fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif" fontWeight="800" fontSize={code.length > 2 ? 19 : 21} letterSpacing=".5" fill={ink}>{code}</text>}
+      </> : <>
+        {size >= 28 && <path d={STARS} fill={b.c2} />}
+        {size >= 28 && <path d={CHEVRON} fill={b.c2} />}
+        <text x="50" y={size >= 28 ? 63 : 61} textAnchor="middle" fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif" fontWeight="800" fontSize={size >= 28 ? codeSize(code) : codeSize(code) + 6} fill={ink}>{code}</text>
+      </>}
     </svg>
   );
 }
