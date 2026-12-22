@@ -47,16 +47,16 @@ export function PlayerLinkCard() {
         <p className="text-[13.5px] text-sub flex gap-2"><BellRing size={18} className="shrink-0 text-gold" />Link your account to your player. Once an LCL admin approves it, you get an alert at 8:00 AM India time on each match day and another 15 minutes before your match starts.</p>
         {err && <p className="rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-[13px]">{err}</p>}
         {link && link.status !== 'rejected' ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card2/60 p-3">
-            <Avatar p={lp} name={link.player_name} size={52} />
+          <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card2/60 p-3 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-1 items-center gap-3"><Avatar p={lp} name={link.player_name} size={52} />
             <div className="min-w-0 flex-1">
               {lp ? <Link to={`/players/${lp.slug}`} className="link font-semibold">{link.player_name}</Link> : <b>{link.player_name}</b>}
               <div className="text-[12.5px] text-mute">{link.team ? titleCase(link.team) : 'No team yet'} · requested {dfmt(link.requested_at)}</div>
               <div className="mt-1">{link.status === 'approved'
                 ? <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-pitch"><CheckCircle2 size={14} />Linked — match alerts are on</span>
                 : <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-gold"><Clock size={14} />Waiting for admin approval</span>}</div>
-            </div>
-            <button className="btn-ghost btn-sm" disabled={!!busy} onClick={() => { if (confirm(link.status === 'approved' ? 'Unlink your player profile? Match alerts will stop.' : 'Cancel your request?')) run('x', async () => { await api.linkCancel(); changed(); }); }}>{busy === 'x' ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}{link.status === 'approved' ? 'Unlink' : 'Cancel request'}</button>
+            </div></div>
+            <button className="btn-ghost btn-sm self-start sm:self-auto" disabled={!!busy} onClick={() => { if (confirm(link.status === 'approved' ? 'Unlink your player profile? Match alerts will stop.' : 'Cancel your request?')) run('x', async () => { await api.linkCancel(); changed(); }); }}>{busy === 'x' ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}{link.status === 'approved' ? 'Unlink' : 'Cancel request'}</button>
           </div>
         ) : (
           <div className="space-y-3">

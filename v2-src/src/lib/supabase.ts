@@ -73,6 +73,9 @@ export type PlayerLink = { user_id: string; player_key: string; player_name: str
 export type AdminLink = PlayerLink & { full_name: string | null; mobile: string | null };
 export type Notif = { id: number; category: string; title: string; body: string; url: string | null; priority: string; created_at: string; read: boolean };
 
+// local screenshot builds only (VITE_TEST_AUTH=1): fake player-link answers so the screens can be filmed
+const TEST = import.meta.env.VITE_TEST_AUTH === '1';
+const tLink = () => { try { return JSON.parse(localStorage.getItem('t.link') || 'null'); } catch { return null; } };
 export const api = {
   async session(): Promise<Session | null> { return (await sb.auth.getSession()).data.session; },
   async profile(): Promise<Profile | null> {
@@ -116,8 +119,8 @@ export const api = {
   },
   async photoUrl(path?: string | null) { if (!path) return null; const { data } = await sb.storage.from('avatars').createSignedUrl(path, 3600); return data?.signedUrl || null; },
   async logout() { await sb.auth.signOut({ scope: 'local' }); },
-  async notifs(n = 80): Promise<Notif[]> { return (ok(await sb.rpc('my_notifications', { p_limit: n })) as Notif[]) || []; },
-  async notifUnread(): Promise<number> { const { data, error } = await sb.rpc('notif_unread'); return error ? 0 : +data || 0; },
+  async notifs(n = 80): Promise<Notif[]> { if (TEST) { const d = (h: number) => new Date(Date.now() - h * 6e4).toISOString(); return [{ id: 3, category: 'match', title: '⏰ Your match starts in 15 minutes', body: 'Mumbai Indians vs Sunrisers Hyderabad starts at 6:00 PM UAE / 7:30 PM IST. Be ready, Fadu!', url: 'index.html', priority: 'high', created_at: d(1), read: false }, { id: 2, category: 'match', title: '🏏 You have a match today!', body: 'Mumbai Indians vs Sunrisers Hyderabad at 6:00 PM UAE / 7:30 PM IST. Good luck, Fadu!', url: 'index.html', priority: 'high', created_at: d(570), read: false }, { id: 1, category: 'website', title: '✅ Player profile linked', body: 'Your account is now linked to Fadu. You’ll get a reminder on match days and 15 minutes before each match.', url: null, priority: 'normal', created_at: d(1440), read: true }]; } return (ok(await sb.rpc('my_notifications', { p_limit: n })) as Notif[]) || []; },
+  async notifUnread(): Promise<number> { if (TEST) return 2; const { data, error } = await sb.rpc('notif_unread'); return error ? 0 : +data || 0; },
   async notifMark(ids: number[] | null, a: 'read' | 'unread' | 'delete') { ok(await sb.rpc('notif_mark', { p_ids: ids, p_action: a })); },
   async notifPrefs(): Promise<Record<string, boolean> | null> { return ok(await sb.rpc('my_notif_prefs')) as any; },
   async setNotifPrefs(p: Record<string, boolean>) { return ok(await sb.rpc('set_notif_prefs', { p })); },
@@ -128,12 +131,12 @@ export const api = {
     return ok(await sb.rpc('admin_notify_send', { p_title: x.title, p_body: x.body, p_category: x.category, p_audience: 'all', p_users: null, p_url: x.url || null, p_priority: 'normal', p_send_at: null, p_popup: false }));
   },
   // player profile links: a fan links his account to his player; an admin approves it
-  async myLink(): Promise<PlayerLink | null | undefined> { const { data, error } = await sb.rpc('my_player_link'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return data as any; },
-  async linkTaken(): Promise<string[]> { const { data } = await sb.rpc('player_links_taken'); return (data as any) || []; },
-  async linkRequest(key: string, name: string, team: string | null) { return ok(await sb.rpc('player_link_request', { p_key: key, p_name: name, p_team: team })); },
+  async myLink(): Promise<PlayerLink | null | undefined> { if (TEST) return tLink(); const { data, error } = await sb.rpc('my_player_link'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return data as any; },
+  async linkTaken(): Promise<string[]> { if (TEST) return []; const { data } = await sb.rpc('player_links_taken'); return (data as any) || []; },
+  async linkRequest(key: string, name: string, team: string | null) { if (TEST) { localStorage.setItem('t.link', JSON.stringify({ user_id: 't', player_key: key, player_name: name, team, status: 'pending', note: null, requested_at: new Date().toISOString(), decided_at: null })); return; } return ok(await sb.rpc('player_link_request', { p_key: key, p_name: name, p_team: team })); },
   async linkCancel() { ok(await sb.rpc('player_link_cancel')); },
-  async adminLinks(): Promise<AdminLink[] | undefined> { const { data, error } = await sb.rpc('admin_player_links'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return (data as any) || []; },
-  async adminLinkDecide(u: string, approve: boolean, note?: string) { ok(await sb.rpc('admin_player_link_decide', { p_user: u, p_approve: approve, p_team: null, p_note: note || null })); },
+  async adminLinks(): Promise<AdminLink[] | undefined> { if (TEST) { const l = tLink(); return l ? [{ ...l, full_name: 'Fahad Hameed', mobile: '+971 50 123 4567' }] : []; } const { data, error } = await sb.rpc('admin_player_links'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return (data as any) || []; },
+  async adminLinkDecide(u: string, approve: boolean, note?: string) { if (TEST) { const l = tLink(); localStorage.setItem('t.link', JSON.stringify({ ...l, status: approve ? 'approved' : 'rejected' })); return; } ok(await sb.rpc('admin_player_link_decide', { p_user: u, p_approve: approve, p_team: null, p_note: note || null })); },
   async adminLinkRemove(u: string) { ok(await sb.rpc('admin_player_link_remove', { p_user: u })); },
   async activity(): Promise<any> { const { data } = await sb.rpc('activity_stats'); return (data || [])[0] || null; }
 };
