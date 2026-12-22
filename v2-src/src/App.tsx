@@ -9,7 +9,8 @@ import Players, { PlayerProfile } from './pages/Players';
 import Teams, { TeamProfile } from './pages/Teams';
 import Tournaments, { TournamentPage } from './pages/Tournaments';
 import Rankings, { Stats, Records } from './pages/Rankings';
-import { Admin, News, Notifications, Profile, Rules, SearchPage, Settings } from './pages/Account';
+import { Admin, Notifications, Profile, Rules, SearchPage, Settings } from './pages/Account';
+import News from './pages/News';
 import { LOGO, Empty } from './components/ui';
 
 function Splash({ text = 'Loading the league…' }: { text?: string }) {

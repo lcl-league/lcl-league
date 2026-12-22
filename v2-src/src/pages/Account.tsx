@@ -151,36 +151,16 @@ export function Settings() {
   );
 }
 
-// ---------------- news ----------------
-export function News() {
-  const { M } = useData();
-  if (!M) return <Loading />;
-  const news = [...(M.data.news || [])].reverse();
-  const recent = M.matches.slice(-8).reverse();
-  return (
-    <div className="space-y-5">
-      <PageHead eyebrow="LCL Daily" title="News" sub="Match-day bulletins written from the league’s own numbers, plus the latest results." />
-      {news.length ? news.map((n: any) => <article key={n.id} id={n.id} className="card card-pad scroll-mt-24">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-gold">{dfmt(n.d)}</div>
-        <h2 className="mt-1 font-disp text-[26px] font-bold leading-tight">{n.title}</h2>
-        <p className="mt-2 text-[14.5px] text-sub">{n.lead}</p>
-        {n.items?.length > 0 && <ul className="mt-3 grid gap-2 sm:grid-cols-2">{n.items.map((x: any, i: number) => <li key={i} className="rounded-xl bg-card2 p-3 text-[13.5px]"><b>{x.h}</b><div className="text-sub">{x.t}</div></li>)}</ul>}
-      </article>) : <Empty title="No bulletins yet" icon="📰" />}
-      <Section title="Latest results"><div className="card divide-y divide-line/70">{recent.map((m: any) => <Link key={m.id} to={`/matches/${encodeURIComponent(m.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-card2"><TeamBadge t={m._winner || m._teams[0]} size={34} /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{m.resultText || m._teams.map((t: any) => t.name).join(' v ')}</div><div className="truncate text-[12px] text-mute">{m._tour.name} · {dfmt(m.date)}{m.potm ? ` · POTM ${m.potm}` : ''}</div></div></Link>)}</div></Section>
-    </div>
-  );
-}
-
 // ---------------- rule book ----------------
 export function Rules() {
-  const [R, setR] = useState<any>(null), [ml, setMl] = useState(false), [q, setQ] = useState(''), [open, setOpen] = useState(0);
-  useEffect(() => { fetch(R + 'data/rules.json', { cache: 'no-cache' }).then(r => r.json()).then(setR).catch(() => setR({ parts: [] })); }, []);
-  if (!R) return <Loading />;
+  const [book, setBook] = useState<any>(null), [ml, setMl] = useState(false), [q, setQ] = useState(''), [open, setOpen] = useState(0);
+  useEffect(() => { fetch(R + 'data/rules.json', { cache: 'no-cache' }).then(r => r.json()).then(setBook).catch(() => setBook({ parts: [] })); }, []);
+  if (!book) return <Loading />;
   const s = q.trim().toLowerCase();
-  const parts = (R.parts || []).map((p: any, i: number) => ({ ...p, i, hit: !s || p.html.toLowerCase().includes(s) || p.title.toLowerCase().includes(s) })).filter((p: any) => p.hit);
+  const parts = (book.parts || []).map((p: any, i: number) => ({ ...p, i, hit: !s || p.html.toLowerCase().includes(s) || p.title.toLowerCase().includes(s) })).filter((p: any) => p.hit);
   return (
     <div className="space-y-5">
-      <PageHead eyebrow="Official" title="LCL Rule Book" sub={`Rules and regulations for all LCL competitions · version ${R.version} · effective ${R.effective}.`}>
+      <PageHead eyebrow="Official" title="LCL Rule Book" sub={`Rules and regulations for all LCL competitions · version ${book.version} · effective ${book.effective}.`}>
         <div className="flex flex-wrap gap-2"><input className="input h-10 max-w-xs !bg-white/10 !border-white/20 !text-white placeholder:!text-white/50" placeholder="Search the rules (e.g. free hit)" value={q} onChange={e => setQ(e.target.value)} /><Seg label="Language" value={ml ? 'ml' : 'en'} onChange={v => setMl(v === 'ml')} options={[['en', 'English'], ['ml', 'English + മലയാളം']]} /></div>
       </PageHead>
       <div className="space-y-3">{parts.map((p: any) => <details key={p.i} open={!!s || open === p.i} onToggle={e => { if ((e.target as HTMLDetailsElement).open) setOpen(p.i); }} className="card group overflow-hidden">
