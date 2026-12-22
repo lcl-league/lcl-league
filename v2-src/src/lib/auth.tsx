@@ -23,7 +23,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async (s: Session | null) => {
     setSession(s);
     if (!s) { setProfile(null); setPhoto(null); return; }
-    try { const p = await api.profile(); setProfile(p); setPhoto(await api.photoUrl(p?.photo_path)); } catch { /* profile is optional for browsing */ }
+    try {
+      const p = await api.profile(); setProfile(p); setPhoto(await api.photoUrl(p?.photo_path));
+      // admins are never blocked by maintenance (same flag the games page sets)
+      if (p?.role === 'admin') { try { localStorage.setItem('lcl-admin', '1'); } catch { /* */ } window.dispatchEvent(new Event('lcl-admin')); }
+    } catch { /* profile is optional for browsing */ }
   }, []);
 
   useEffect(() => {

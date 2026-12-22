@@ -1,6 +1,8 @@
 // Scheduled maintenance: full-screen notice inside the window set in data/maintenance.json, a small banner before it.
 // Admin preview: open any page with ?maint=off once to bypass on that device (?maint=on to undo).
 (function () {
+  // site root, from this script's own address, so the new site in /v2/ reads the same files
+  const ROOT = (() => { try { return new URL('.', document.currentScript.src).href; } catch (_) { return ''; } })();
   try { const q = new URLSearchParams(location.search).get('maint'); if (q === 'off') localStorage.setItem('lcl-maint-off', '1'); if (q === 'on') localStorage.removeItem('lcl-maint-off'); } catch (_) {}
   // admins (signed in on this device) and ?maint=off never see maintenance
   let bypass = false; try { bypass = localStorage.getItem('lcl-maint-off') === '1' || localStorage.getItem('lcl-admin') === '1'; } catch (_) {}
@@ -35,7 +37,7 @@
         ov.querySelector('.m1').textContent = cfg.message || '';
         ov.querySelector('.m2').textContent = cfg.message_ml || '';
         const go = ov.querySelector('.lclm-go');
-        open.forEach(([ic, t, u]) => { const x = document.createElement('a'); x.className = 'lclm-btn'; x.textContent = ic + ' ' + t; x.href = new URL(u, location.href).href; if (appBlocked) x.target = '_blank'; go.appendChild(x); });
+        open.forEach(([ic, t, u]) => { const x = document.createElement('a'); x.className = 'lclm-btn'; x.textContent = ic + ' ' + t; x.href = new URL(u, ROOT || location.href).href; if (appBlocked) x.target = '_blank'; go.appendChild(x); });
         document.body.appendChild(ov); if (bar) { bar.remove(); bar = null; }
       }
       ov.querySelector('.lclm-cd span').textContent = fmt(b - now);
@@ -73,7 +75,7 @@
     // admin-planned maintenance (Notify page) wins over the file in the repo
     const SB = 'https://irowyqudtcthbgjciguy.supabase.co', KEY = 'sb_publishable_hy_BLGeyceUp1kid2i-sJA_kuqEPirp';
     const live = fetch(SB + '/rest/v1/rpc/maintenance_info', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.ok ? r.json() : null).catch(() => null);
-    const file = fetch('data/maintenance.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const file = fetch(ROOT + 'data/maintenance.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
     Promise.all([live, file]).then(([l, f]) => {
       const ok = j => j && !j.cancelled && Date.parse(j.to) > Date.now();
       cfg = ok(l) ? Object.assign({ notice_hours: 12 }, l, { title: l.title || 'Website maintenance', message_ml: l.message_ml || '' }) : f;
