@@ -13,7 +13,8 @@ export default {
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
         disp: ['"Barlow Condensed"', 'Inter', 'sans-serif'],
-        ml: ['"Noto Sans Malayalam"', 'Inter', 'sans-serif']
+        ml: ['"Noto Sans Malayalam"', 'Inter', 'sans-serif'],
+        mlh: ['"Baloo Chettan 2"', '"Noto Sans Malayalam"', 'sans-serif'],
       },
       boxShadow: { glass: '0 20px 60px -20px rgba(0,0,0,.55)', card: '0 10px 30px -12px rgba(0,0,0,.45)', glow: '0 0 0 1px rgb(var(--gold) / .35), 0 10px 40px -10px rgb(var(--gold) / .45)' },
       borderRadius: { xl2: '1.25rem' },

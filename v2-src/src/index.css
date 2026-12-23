@@ -86,3 +86,20 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 /* sideways-scrolling rows keep each item at its own width (cards must not squeeze to fit the screen) */
 .flex.overflow-x-auto > * { flex-shrink: 0; }
 html, body { overflow-x: clip; }
+
+/* community support pop-up (SupportFriend) */
+.sf-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+@media (min-width: 1024px) { .sf-fab { bottom: 24px; } }
+.sf-beat { animation: sf-beat 1.6s ease-in-out infinite; }
+@keyframes sf-beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.16); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
+.sf-overlay { animation: sf-fade .3s ease-out both; }
+.sf-card { animation: sf-pop .55s cubic-bezier(.2, 1.2, .3, 1) both; }
+@keyframes sf-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sf-pop { from { opacity: 0; transform: translateY(28px) scale(.92); } to { opacity: 1; transform: none; } }
+.sf-heart { color: #fb7185; opacity: 0; animation-name: sf-float; animation-timing-function: ease-in; animation-iteration-count: infinite; }
+@keyframes sf-float { 0% { transform: translateY(0) rotate(0); opacity: 0; } 12% { opacity: .55; } 80% { opacity: .35; } 100% { transform: translateY(-780px) rotate(25deg); opacity: 0; } }
+.sf-scroll { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #fda4af transparent; }
+.sf-yt { animation: sf-glow 2.4s ease-in-out infinite; }
+@keyframes sf-glow { 0%, 100% { box-shadow: 0 10px 24px -8px rgba(255, 0, 0, .7); } 50% { box-shadow: 0 10px 34px -4px rgba(255, 0, 0, .9); } }
+.sf-toast { animation: sf-pop .3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .sf-beat, .sf-heart, .sf-yt, .sf-card, .sf-overlay { animation: none !important; } .sf-heart { display: none; } }
