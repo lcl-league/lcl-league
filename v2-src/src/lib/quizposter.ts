@@ -25,7 +25,7 @@ export async function promoPoster(o: { title: string; when: string; rounds: stri
   x.fillStyle = '#f5b942'; fit(x, o.when, W - 160, 64, 700, 'Inter, sans-serif'); center(x, o.when, 660);
   x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '600 40px Inter, sans-serif'; center(x, o.rounds.join('  •  '), 760);
   x.fillStyle = 'rgba(255,255,255,.65)'; x.font = '500 34px Inter, sans-serif'; center(x, `Live for everyone · about ${o.minutes} minutes · 8 seconds a question`, 830);
-  if (o.prizes.some(Boolean)) { x.fillStyle = '#f5b942'; x.font = '800 52px Inter, sans-serif'; center(x, `🥇 ${o.prizes[0] || 0}   🥈 ${o.prizes[1] || 0}   🥉 ${o.prizes[2] || 0}  Gold`, 960); }
+  if (o.prizes.some(Boolean)) { x.fillStyle = '#f5b942'; x.font = '800 52px Inter, sans-serif'; center(x, `🥇 ${o.prizes[0] || 0}   🥈 ${o.prizes[1] || 0}   🥉 ${o.prizes[2] || 0}  Gold`, 950); if (o.prizes[3]) { x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '600 32px Inter, sans-serif'; center(x, `+ ${o.prizes[3]} Gold for everyone who plays`, 1005); } }
   x.fillStyle = 'rgba(245,185,66,.15)'; x.fillRect(120, 1060, W - 240, 130); x.fillStyle = '#fff'; x.font = '700 40px Inter, sans-serif'; center(x, 'Link your player profile to play', 1120); x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '500 30px Inter, sans-serif'; center(x, 'Open the LCL website → Games → Quiz', 1168);
   return blob(c);
 }

@@ -52,7 +52,7 @@ export default function Quiz() {
       <div className="eyebrow">{over ? 'Finished' : live ? 'Starting now' : 'Next quiz'}{ev.audience === 'admins' ? ' · admins-only test' : ''}</div>
       <h2 className="mt-1 font-disp text-[30px] font-extrabold uppercase leading-tight">{ev.title}</h2>
       <p className="mt-1 text-[14px] text-sub">{when(ev.starts)} · about {Math.round((ev.ends - ev.starts) / 60e3)} minutes</p>
-      {ev.audience === 'all' && ev.prizes?.some(Boolean) && <div className="mt-3 inline-flex flex-wrap justify-center gap-2 text-[13.5px] font-bold">{['🥇', '🥈', '🥉'].map((m, i) => ev.prizes[i] ? <span key={m} className="rounded-full bg-gold/15 px-3 py-1 text-gold">{m} {ev.prizes[i]} Gold</span> : null)}</div>}
+      {ev.prizes?.some(Boolean) && <div className="mt-3 inline-flex flex-wrap justify-center gap-2 text-[13.5px] font-bold">{['🥇', '🥈', '🥉', '🙌 Everyone else'].map((m, i) => ev.prizes[i] ? <span key={m} className="rounded-full bg-gold/15 px-3 py-1 text-gold">{m} {ev.prizes[i]} Gold</span> : null)}</div>}
       {!over && <div className="score mt-4 text-[44px] text-gold">{now < ev.starts ? left(ev.starts - now) : 'LIVE'}</div>}
       {lv && !over && <div className="mt-1 text-[14px] font-semibold text-pitch">👥 {lv.online} online {now < ev.starts ? 'in the lobby' : 'playing now'}</div>}
       <div className="mt-4">{over ? <button className="btn-gold" onClick={() => setPlay(true)}>See the results & answers</button>

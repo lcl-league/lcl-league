@@ -34,7 +34,7 @@ create table if not exists public.lcl_quiz_players (
 );
 alter table public.lcl_quiz_players enable row level security;
 alter table public.lcl_quiz_players add column if not exists device text;                       -- one phone per player
-alter table public.lcl_quiz_events add column if not exists prizes jsonb not null default '[50, 30, 20]'::jsonb;   -- Gold for 1st, 2nd, 3rd
+alter table public.lcl_quiz_events add column if not exists prizes jsonb not null default '[6, 4, 2, 0.1234]'::jsonb;   -- Gold for 1st, 2nd, 3rd
 alter table public.lcl_quiz_events add column if not exists paid_at timestamptz;
 create table if not exists public.lcl_quiz_bank (
   id bigint generated always as identity primary key,
@@ -210,16 +210,19 @@ language sql stable security definer set search_path = public as $$
 -- prizes: Gold for the top 3, paid automatically a minute after each quiz night ends (cron)
 create or replace function public.lcl_quiz_payout() returns text
 language plpgsql security definer set search_path = public as $$
+-- prizes = [1st, 2nd, 3rd, everyone else who played]; top-3 prizes need points > 0; admin test quizzes pay too when prizes are set
 declare e public.lcl_quiz_events; r record; amt numeric; n int := 0;
 begin
-  for e in select * from public.lcl_quiz_events where audience = 'all' and paid_at is null and ends_at < now() - interval '1 minute' loop
-    for r in select * from public.quiz_rank(e.id) where rnk <= 3 and points > 0 order by rnk loop
-      amt := coalesce((e.prizes ->> (r.rnk - 1))::numeric, 0);
+  for e in select * from public.lcl_quiz_events where paid_at is null and ends_at < now() - interval '1 minute' and jsonb_array_length(coalesce(prizes, '[]'::jsonb)) > 0 loop
+    for r in select * from public.quiz_rank(e.id) order by rnk loop
+      if r.points <= 0 and r.rnk <= 3 then r.rnk := 4; end if;
+      amt := coalesce((e.prizes ->> (least(r.rnk, 4) - 1)::int)::numeric, 0);
       if amt > 0 then
         perform public.coin_move(r.user_id, amt, 'quiz', e.id);
-        perform public.lcl_notify(r.user_id, 'website', '🧠 You won ' || amt || ' Gold in the Quiz Night!',
-          'You finished ' || case r.rnk when 1 then '1st 🥇' when 2 then '2nd 🥈' else '3rd 🥉' end || ' in ' || e.title || ' with ' || r.points || ' points. Well played!',
-          '#/quiz', 'quizprize:' || e.id || ':' || r.user_id, 'high', true, 'auto');
+        perform public.lcl_notify(r.user_id, 'website',
+          case when r.rnk <= 3 then '🧠 You won ' || amt || ' Gold in the Quiz Night!' else '🧠 ' || amt || ' Gold for playing the Quiz Night' end,
+          'You finished ' || case r.rnk when 1 then '1st 🥇' when 2 then '2nd 🥈' when 3 then '3rd 🥉' else '#' || r.rnk end || ' in ' || e.title || ' with ' || r.points || ' points. ' || case when r.rnk <= 3 then 'Well played!' else 'Thanks for playing!' end,
+          '#/quiz', 'quizprize:' || e.id || ':' || r.user_id, case when r.rnk <= 3 then 'high' else 'normal' end, r.rnk <= 3, 'auto');
         n := n + 1;
       end if;
     end loop;
@@ -246,7 +249,7 @@ begin
   if jsonb_array_length(coalesce(p -> 'questions', '[]'::jsonb)) < 2 then raise exception 'Add some questions first.'; end if;
   insert into public.lcl_quiz_events (title, starts_at, ends_at, audience, sessions, created_by, prizes)
   values (coalesce(nullif(trim(p ->> 'title'), ''), 'LCL Quiz Night'), t, t, coalesce(p ->> 'audience', 'all'), coalesce(p -> 'sessions', '[]'::jsonb), auth.uid(),
-    coalesce(p -> 'prizes', '[50, 30, 20]'::jsonb)) returning id into v;
+    coalesce(p -> 'prizes', '[6, 4, 2, 0.1234]'::jsonb)) returning id into v;
   for q in select * from jsonb_array_elements(p -> 'questions') loop
     if jsonb_array_length(q -> 'options') not between 3 and 5 then raise exception 'Question % needs 3 to 5 options.', i + 1; end if;
     if not exists (select 1 from jsonb_array_elements(q -> 'options') o where o ->> 'id' = q ->> 'answer') then raise exception 'Question % has no correct option.', i + 1; end if;
