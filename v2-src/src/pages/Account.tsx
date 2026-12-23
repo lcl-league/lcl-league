@@ -125,7 +125,7 @@ export function Profile() {
           <Link to="/play?tab=board" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🏆</span><span className="flex-1 font-medium">Leaderboard</span><span className="text-gold">›</span></Link>
           <Link to="/fantasy" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">⭐</span><span className="flex-1 font-medium">Fantasy</span><span className="text-gold">›</span></Link>
           <Link to="/fantasy?tab=gold" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🪙</span><span className="flex-1 font-medium">Gold coins</span><span className="text-gold">›</span></Link>
-          <a href={`${R}account.html?tab=rewards`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🎁</span><span className="flex-1 font-medium">Rewards & prize pools</span><ExternalLink size={15} className="text-mute" /></a>
+          <Link to="/fantasy?tab=gold" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🎁</span><span className="flex-1 font-medium">Rewards & prize pools</span><span className="text-gold">›</span></Link>
         </div><p className="text-[12px] text-mute">These open on the LCL games page with the same sign-in.</p></Section>
       </div>
       <div className="flex flex-wrap gap-2"><Link to="/settings" className="btn-ghost">Account settings</Link><button className="btn-ghost text-red" onClick={signOut}><LogOut size={16} />Sign out</button></div>

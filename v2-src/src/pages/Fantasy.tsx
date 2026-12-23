@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronDown, ExternalLink, Lock, Plus, Share2, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Lock, Plus, Share2, Trash2, X } from 'lucide-react';
 import { useData, type Model } from '../lib/data';
+import Battles, { BattleResults } from '../components/Battles';
 import { R as ROOT } from '../lib/root';
 import { dfmt } from '../lib/format';
 import { Empty, Loading, PageHead, Section, TeamBadge } from '../components/ui';
-import { c4, draftState, fantasyDetail, fx, isOpen, loadGames, lockAt, mineNow, pname, REASON, roleOf, seasonTotals, tapPlayer, tcase, tcode, type Draft, type Games, type MyTeam, type PMatch, type Wallet } from '../lib/games';
+import { c4, ct, draftState, rewards, type CMine, type Pool, fantasyDetail, fx, isOpen, loadGames, lockAt, mineNow, pname, REASON, roleOf, seasonTotals, tapPlayer, tcase, tcode, type Draft, type Games, type MyTeam, type PMatch, type Wallet } from '../lib/games';
 
 // Match fantasy: build up to 4 teams per match, see past teams with points, and the gold wallet.
 const hms = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map(v => String(v).padStart(2, '0')).join(':'); };
@@ -26,9 +27,11 @@ export default function Fantasy() {
   if (!M || !s09) return <Loading />;
   if (err) return <div className="card card-pad"><p className="text-red">{err}</p><button className="btn-ghost btn-sm mt-2" onClick={reload}>Try again</button></div>;
   if (!G || !mine) return <Loading />;
+  const join = sp.get('join');
+  if (join && !sp.get('m')) { ct.info(join).then(i => setSp(i ? { m: i.match_id, code: join } : {}, { replace: true })).catch(() => setSp({}, { replace: true })); return <Loading />; }
   const mid = sp.get('m'), tab = (['fin', 'gold'] as const).find(x => x === sp.get('tab')) || 'up';
   const m = mid ? G.ms.find(x => x.match_id === mid) : null;
-  if (m && isOpen(m)) return <Builder M={M} G={G} m={m} mine={mine.filter(t => t.match_id === m.match_id)} feed={s09} onSaved={reload} back={() => setSp({}, { replace: true })} />;
+  if (m && isOpen(m)) return <Builder M={M} G={G} m={m} mine={mine.filter(t => t.match_id === m.match_id)} feed={s09} onSaved={reload} back={() => setSp({}, { replace: true })} code={sp.get('code') || ''} />;
   return <div className="space-y-5">
     <PageHead eyebrow={`Games · ${G.season}`} title="Match Fantasy" sub="Pick your team for each match, choose a captain (2×) and vice-captain (1.5×), and score points from the real scorecard." />
     <Head G={G} mine={mine} />
@@ -36,7 +39,6 @@ export default function Fantasy() {
     {tab === 'up' && <Upcoming M={M} G={G} mine={mine} open={id => setSp({ m: id })} />}
     {tab === 'fin' && <Finished M={M} G={G} mine={mine} feed={s09} />}
     {tab === 'gold' && <Gold />}
-    <a href={ROOT + 'account.html?tab=fantasy'} className="card flex items-center gap-3 p-3.5 hover:bg-card2"><span className="text-[24px]">⚔️</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Gold battles & private challenges</b><span className="block text-[12px] text-sub">Enter your saved teams in contests on the games page</span></span><ExternalLink size={16} className="text-mute" /></a>
   </div>;
 }
 
@@ -72,7 +74,7 @@ function Avatar2({ p, size = 40 }: { p: any; size?: number }) {
     : <span className="grid shrink-0 place-items-center rounded-full bg-card2 font-bold text-sub" style={{ width: size, height: size, fontSize: size * .4 }}>{(p?.name || '?')[0]}</span>;
 }
 
-function Builder({ M, G, m, mine, feed, onSaved, back }: { M: Model; G: Games; m: PMatch; mine: MyTeam[]; feed: any; onSaved: () => void; back: () => void }) {
+function Builder({ M, G, m, mine, feed, onSaved, back, code }: { M: Model; G: Games; m: PMatch; mine: MyTeam[]; feed: any; onSaved: () => void; back: () => void; code: string }) {
   useTick();
   const ix = G.ix, nos = mine.map(t => t.team_no).sort();
   const [no, setNo] = useState(nos[0] || 1);
@@ -136,6 +138,8 @@ function Builder({ M, G, m, mine, feed, onSaved, back }: { M: Model; G: Games; m
         {saved && !dirty && <p className="text-center text-[11.5px] text-mute">Your players stay secret until the match starts.</p>}
       </div>
     </div>
+    {code && <div className="card card-pad border-gold/50 bg-gold/10 text-[13px]">🤝 You were challenged! Code <b className="tracking-widest text-gold">{code}</b> — {mine.length ? 'type it in “Have a code?” below to join.' : 'save your team above, then type the code in “Have a code?” below.'}</div>}
+    <Battles G={G} m={m} teams={mine} initCode={code} />
   </div>;
 }
 
@@ -160,17 +164,19 @@ function Pitch({ ix, feed, m, row, label, pts }: { ix: any; feed: any; m: PMatch
 }
 
 function Finished({ M, G, mine, feed }: { M: Model; G: Games; mine: MyTeam[]; feed: any }) {
+  const [cts, setCts] = useState<CMine[]>([]); useEffect(() => { ct.mine().then(setCts).catch(() => { }); }, []);
   const ms = G.ms.filter(m => !isOpen(m) && mine.some(t => t.match_id === m.match_id)).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   if (!ms.length) return <Empty title="No past teams yet">Your teams show here with their points once the match is played.</Empty>;
-  return <div className="grid gap-4 md:grid-cols-2">{ms.map(m => mine.filter(t => t.match_id === m.match_id).sort((a, b) => a.team_no - b.team_no).map(t => <PastTeam key={m.match_id + t.team_no} M={M} G={G} m={m} t={t} feed={feed} many={mine.filter(x => x.match_id === m.match_id).length > 1} />))}</div>;
+  return <div className="grid gap-4 md:grid-cols-2">{ms.map(m => mine.filter(t => t.match_id === m.match_id).sort((a, b) => a.team_no - b.team_no).map(t => <PastTeam key={m.match_id + t.team_no} M={M} G={G} m={m} t={t} feed={feed} many={mine.filter(x => x.match_id === m.match_id).length > 1} cts={t.team_no === Math.min(...mine.filter(x => x.match_id === m.match_id).map(x => x.team_no)) ? cts : []} />))}</div>;
 }
-function PastTeam({ G, m, t, feed, many }: { M: Model; G: Games; m: PMatch; t: MyTeam; feed: any; many: boolean }) {
+function PastTeam({ G, m, t, feed, many, cts }: { M: Model; G: Games; m: PMatch; t: MyTeam; feed: any; many: boolean; cts: CMine[] }) {
   const ix = G.ix, r = ix.result[m.match_id], pts = r ? fantasyDetail(ix, t, r) : null, [open, setOpen] = useState(false);
   const row = { players: t.players, subs: t.subs, captain: t.captain, vice: t.vice };
   const share = `⭐ My LCL fantasy team · ${tcode(ix, m.team_a)} v ${tcode(ix, m.team_b)}${pts ? ` · ${pts.total} points` : ''}\n` + t.players.map(id => { const e = pts?.each.find(x => x.id === id); return `• ${pname(ix, id)}${id === t.captain ? ' (C)' : id === t.vice ? ' (VC)' : ''}${e ? ` – ${e.pts}` : ''}`; }).join('\n') + '\n\n👉 https://lcl-league.github.io/lcl-league/';
   return <article className="card card-pad space-y-3">
     <div className="flex items-center justify-between text-[12.5px]"><b>{tcode(ix, m.team_a)} v {tcode(ix, m.team_b)} <span className="font-normal text-mute">· {dfmt(m.starts_at.slice(0, 10), false)}</span></b><span>{pts ? <b className="text-gold">{pts.total} pts</b> : <span className="text-mute">Points after the scorecard</span>}</span></div>
     <Pitch ix={ix} feed={feed} m={m} row={row} pts={pts} label={`Your team${many ? ' ' + t.team_no : ''}`} />
+    <BattleResults G={G} m={m} mine={cts} />
     <div className="flex items-center gap-2"><a className="btn-ghost btn-sm" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(share)}`}><Share2 size={14} /> Share</a>
       {r && <button className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-sub" onClick={() => setOpen(!open)}>Score details <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></button>}</div>
     {open && r && <div className="divide-y divide-line/50 text-[12.5px]">{[...t.players, ...t.subs].map((id, k) => { const e = pts!.each.find(x => x.id === id), ln = (r as any).lines?.[id], isSub = k >= t.players.length, rep = pts!.each.find(x => x.for === id);
@@ -182,7 +188,9 @@ function PastTeam({ G, m, t, feed, many }: { M: Model; G: Games; m: PMatch; t: M
 function Gold() {
   useTick();
   const [w, setW] = useState<Wallet | null | undefined>(undefined), [log, setLog] = useState<any[]>([]), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
-  useEffect(() => { fx.wallet().then(setW); fx.coinLog().then(setLog).catch(() => { }); }, []);
+  const [pools, setPools] = useState<Pool[] | null>(null), [wins, setWins] = useState<any[]>([]), [fans, setFans] = useState<{ id: string; rows: any[] } | null>(null);
+  useEffect(() => { (async () => { const got = await rewards.claim().catch(() => 0); if (got) setMsg(`🎁 +${c4(got)} gold from a reward pool!`); fx.wallet().then(setW); fx.coinLog().then(setLog).catch(() => { }); })();
+    rewards.pools().then(setPools).catch(() => setPools(null)); rewards.feed().then(setWins).catch(() => { }); }, []);
   if (w === undefined) return <Loading />;
   if (!w) return <Empty title="Gold coins are not open yet" />;
   const mn = mineNow(w);
@@ -202,7 +210,31 @@ function Gold() {
       </div>}
     </div>
     <p className="text-center text-[11.5px] text-mute">Gold coins are free and just for fun — they have no cash value. Use them to enter gold battles with your fantasy teams.</p>
+    {pools && <Pools pools={pools} fans={fans} showFans={async (id) => setFans(fans?.id === id ? null : { id, rows: await rewards.fans(id).catch(() => []) })} />}
+    {wins.length > 0 && <Section title="🏅 Recent winners · last 12 hours"><div className="card divide-y divide-line/60">{wins.map((f, i) => <div key={i} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]"><span className="min-w-0 truncate">✅ <b>{f.name}</b> · {REASON[f.reason] || f.reason}</span><b className="text-pitch">+🪙{c4(f.amount)}</b></div>)}</div></Section>}
     {log.length > 0 && <Section title="History"><div className="card divide-y divide-line/60">{log.slice(0, 20).map((r, i) => <div key={i} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]"><span className="min-w-0 truncate">{REASON[r.reason] || r.reason}{r.code && <span className="text-mute"> · {r.code}</span>}</span><b className={r.delta > 0 ? 'text-pitch' : 'text-red'}>{r.delta > 0 ? '+' : ''}{c4(r.delta)}</b></div>)}</div></Section>}
     <p className="text-center text-[12px]"><Link to="/play?tab=board" className="link">See the gold coins leaderboard</Link></p>
   </div>;
+}
+
+const POOL_ST: Record<string, [string, string]> = { open: ['🟢', 'Collecting fans now'], waiting: ['⏳', 'Closed · paying soon'], paying: ['✅', 'Paying now'], upcoming: ['📅', 'Upcoming'], season: ['🏆', 'After the season final'] };
+const day = (d?: string) => d ? new Date(d + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
+function Pools({ pools, fans, showFans }: { pools: Pool[]; fans: { id: string; rows: any[] } | null; showFans: (id: string) => void }) {
+  const list = pools.filter(p => p.kind !== 'template' && p.enabled && p.kind !== 'leaderboard');
+  const live = list.filter(p => ['open', 'waiting', 'paying'].includes(p.status)), up = list.filter(p => p.status === 'upcoming' || p.status === 'season');
+  const card = (p: Pool) => { const [ic, stt] = POOL_ST[p.status] || ['', p.status], amt = +p.amount, ent = +p.entries || 0, me = +p.my_entries || 0;
+    return <div key={p.id} className="card p-3">
+      <div className="flex items-baseline justify-between gap-2"><b className="text-[14px]">{p.title}</b><b className="text-gold">🪙{c4(amt)}</b></div>
+      <div className="mt-0.5 text-[12px] text-sub">{ic} {stt}{p.start_day ? ` · ${p.start_day === p.end_day ? `log in on ${day(p.start_day)}` : `log in ${day(p.start_day)} – ${day(p.end_day)}`}` : ''}{p.pay_day ? ` · paid from ${day(p.pay_day)}` : ''}</div>
+      {p.note && <p className="mt-1 text-[11.5px] text-mute">{p.note}</p>}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12px]"><span className="text-mute">👥 {p.fans} fan{p.fans === 1 ? '' : 's'} · {ent} entr{ent === 1 ? 'y' : 'ies'}{p.weighted ? ' (1 per login day)' : ''}</span>
+        <span className="font-semibold text-gold">{p.my_paid != null ? `✅ You got 🪙${c4(p.my_paid)}` : me ? `${p.status === 'paying' ? 'Your share' : 'Projected'}: 🪙${c4(p.my_projected)}` : p.status === 'open' || p.status === 'upcoming' ? <span className="font-normal text-mute">Log in during the dates to be eligible</span> : ''}</span></div>
+      {ent > 0 && <button className="mt-1.5 text-[11.5px] font-semibold text-sub underline" onClick={() => showFans(p.id)}>{fans?.id === p.id ? 'Hide fans' : 'See eligible fans'}</button>}
+      {fans?.id === p.id && <div className="mt-1.5 divide-y divide-line/40 text-[12px]">{fans.rows.map((r, i) => <div key={i} className="flex justify-between py-1"><span>{r.name}</span><span className="text-mute">{r.entries} entr{r.entries === 1 ? 'y' : 'ies'}{r.paid != null ? ` · paid 🪙${c4(r.paid)}` : ''}</span></div>)}</div>}
+    </div>; };
+  return <>
+    <Section title="🎁 Reward pools"><p className="mb-2 text-[12px] text-sub">Each pool is shared by the fans who log in during its dates. Your share = pool × your entries ÷ all entries, added automatically the next time you open the site.</p>
+      <div className="space-y-2">{live.length ? live.map(card) : <p className="text-[12.5px] text-mute">No pool is collecting right now.</p>}</div></Section>
+    {up.length > 0 && <Section title="📅 Upcoming rewards"><div className="space-y-2">{up.map(card)}</div><p className="mt-2 text-[11.5px] text-mute">🎂💍 Every member birthday and wedding anniversary also gets its own pool: log in that day and your share arrives the next day.</p></Section>}
+  </>;
 }

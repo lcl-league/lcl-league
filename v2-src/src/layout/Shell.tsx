@@ -65,7 +65,7 @@ export default function Shell() {
       {NAV.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
       <div className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">You</div>
       {ACCOUNT.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
-      <a href={R + 'account.html'} className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-sub hover:bg-card2 hover:text-ink"><BookOpen size={18} />Battles & rewards (games page)</a>
+      <a href={R + 'account.html'} className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-sub hover:bg-card2 hover:text-ink"><BookOpen size={18} />Old games page</a>
       <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
       {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
     </>

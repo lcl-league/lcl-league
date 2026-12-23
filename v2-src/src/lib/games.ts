@@ -176,3 +176,44 @@ export const fx = {
 export const REASON: Record<string, string> = { birthday: '🎂 Birthday reward', anniversary: '💍 Anniversary reward', gift: '🎁 Gift from LCL', contest: '⚔️ Contest entry', welcome: '🎁 Welcome coins', bonus: '⏰ Login bonus', mining: '⛏ Gold mining', compensation: '⚠️ Compensation reward', christmas: '🎄 Christmas reward', newyear: '🎆 New Year reward', leaderboard: '🏆 Season prize', event: '🎉 Event reward', challenge: '🤝 Challenge entry', refund: '↩️ Refund', win: '🏆 Battle won', referral: '🎁 Invite reward' };
 export const mineNow = (w: Wallet | null) => { if (!w || w.mine_rate == null) return null; const rate = +w.mine_rate, cap = +(w.mine_cap || 10), from = Date.parse(w.mine_from || String(Date.now())), hrs = Math.floor(Math.max(0, Date.now() - from) / 36e5), got = Math.min(cap, Math.round(hrs * rate * 1e4) / 1e4), full = got >= cap; return { rate, cap, got, full, next: full ? 0 : from + (hrs + 1) * 36e5 - Date.now() }; };
 export const c4 = (n: number) => (Math.round((+n || 0) * 1e4) / 1e4).toFixed(4);
+
+// ---------------- gold battles & private challenges (all payouts happen in the database) ----------------
+export type CStatus = { size: number; fee: number | null; open_id: number | null; open_no: number | null; open_filled: number; open_fans?: number | null; contests: number; mine: number; in_open: boolean };
+export type CMine = { contest_id: number; match_id: string; size: number; fee: number | null; no: number | null; members: number; is_private: boolean; code: string | null; name: string; who: string; is_me: boolean; team_no: number | null; settled?: boolean };
+export const payout = (n: number, fee: number) => { const k = Math.max(1, Math.floor(n / 2)), t = k * (k + 1) / 2; return Array.from({ length: k }, (_, i) => Math.floor(0.75 * n * fee * (k - i) / t * 1e4) / 1e4); };
+export const TIERS = (size: number) => +size === 2 ? [2, 4, 6, 10, 50] : [1, 3, 5, 10, 50];
+export const teamCap = (size: number) => Math.min(+size - 1, 4);
+export const C_NAMES: Record<number, string> = { 2: '🤜 2-player battle', 3: '⚔️ 3-player battle', 5: '🔥 5-player battle', 10: '🏟️ 10-player league', 100: '👑 LCL Battle' };
+export const feeFor = (m: PMatch) => Date.parse(m.starts_at) >= GOLD_FROM ? 1 : 0;
+async function rpcT(fn: string, args: any, t: number, fee: number | null = null) {
+  const r = await sb.rpc(fn, { ...args, p_team: t, ...(fee != null ? { p_fee: fee } : {}) });
+  if (r.error && t === 1 && (fee == null || fee <= 1) && /PGRST202|Could not find the function|p_team/i.test((r.error.code || '') + ' ' + (r.error.message || ''))) return sb.rpc(fn, args);
+  return r;
+}
+const tct = () => tstore('t.ct') || [];
+export const ct = {
+  async status(mid: string): Promise<CStatus[]> {
+    if (TEST) { const mine = tct(); return [2, 3, 5, 10].flatMap(size => TIERS(size).map(fee => { const m = mine.filter((x: any) => x.size === size && x.fee === fee); return { size, fee, open_id: m.length ? 1 : fee === 1 ? 9 : null, open_no: 1, open_filled: m.length ? 2 : fee === 1 ? 1 : 0, open_fans: m.length ? 2 : 1, contests: m.length ? 1 : 0, mine: m.length, in_open: !!m.length }; })); }
+    return ok(await sb.rpc('contest_status', { p_match: mid })) || [];
+  },
+  async mine(): Promise<CMine[]> { if (TEST) return tct().flatMap((x: any) => [{ ...x, name: 'Vipin', who: 't', is_me: true }, { ...x, name: 'Fasal', who: 'u2', is_me: false, team_no: 1 }]); return ok(await sb.rpc('my_contests')) || []; },
+  async join(mid: string, size: number, t: number, fee: number | null) { if (TEST) { tstore('t.ct', [...tct(), { contest_id: Date.now(), match_id: mid, size, fee, no: 1, members: 2, is_private: false, code: null, team_no: t }]); return; } ok(await rpcT('join_contest', { p_match: mid, p_size: size }, t, fee)); },
+  async create(mid: string, size: number, t: number, fee: number | null): Promise<string> { if (TEST) { const code = 'K7D3QX'; tstore('t.ct', [...tct(), { contest_id: Date.now(), match_id: mid, size, fee, no: null, members: 1, is_private: true, code, team_no: t }]); return code; } return ok(await rpcT('create_challenge', { p_match: mid, p_size: size }, t, fee)); },
+  async joinCode(code: string, t: number): Promise<string> { if (TEST) return ''; return ok(await rpcT('join_challenge', { p_code: code }, t)); },
+  async info(code: string): Promise<{ match_id: string; creator: string; fee: number; size: number } | null> { if (TEST) return null; const r = await sb.rpc('challenge_info', { p_code: code }); return ((r.data as any) || [])[0] || null; },
+  async leave(id: number, t: number | null): Promise<number> {
+    if (TEST) { tstore('t.ct', tct().filter((x: any) => x.contest_id !== id)); return 1; }
+    if (t) { const { data, error } = await sb.rpc('leave_contest', { p_contest: id, p_team: t }); if (!error) return +(data as any) || 0; if (!/function|schema cache|does not exist/i.test(error.message)) throw new Error(friendly(error.message)); }
+    return +(ok(await sb.rpc('leave_contest', { p_contest: id }))) || 0;
+  },
+  async switchTeam(id: number, t: number) { if (TEST) return; ok(await sb.rpc('switch_contest_team', { p_contest: id, p_team: t })); }
+};
+
+// ---------------- reward pools ----------------
+export type Pool = { id: string; title: string; kind: string; status: string; amount: number; enabled: boolean; start_day?: string; end_day?: string; pay_day?: string; note?: string; fans: number; entries: number; my_entries: number; my_paid: number | null; my_projected: number; weighted?: boolean; paid_fans?: number; paid_total?: number };
+export const rewards = {
+  async pools(): Promise<Pool[] | null> { if (TEST) return [{ id: 'xmas', title: '🎄 Christmas reward', kind: 'event', status: 'upcoming', amount: 100, enabled: true, start_day: '2026-12-25', end_day: '2026-12-25', pay_day: '2026-12-26', fans: 0, entries: 0, my_entries: 0, my_paid: null, my_projected: 0 }, { id: 'nl', title: '🗓️ Daily login pool', kind: 'event', status: 'open', amount: 20, enabled: true, start_day: '2026-12-20', end_day: '2026-12-24', pay_day: '2026-12-25', fans: 14, entries: 40, my_entries: 3, my_paid: null, my_projected: 1.5, weighted: true }]; const { data, error } = await sb.rpc('rewards_overview'); if (error) return null; return (data as any) || []; },
+  async feed(): Promise<{ name: string; reason: string; amount: number }[]> { if (TEST) return [{ name: 'Rafi', reason: 'win', amount: 2.25 }]; const { data } = await sb.rpc('reward_feed'); return (data as any) || []; },
+  async claim(): Promise<number> { if (TEST) return 0; const { data, error } = await sb.rpc('claim_pools'); return error ? 0 : +(data as any) || 0; },
+  async fans(id: string): Promise<{ name: string; entries: number; paid: number | null }[]> { if (TEST) return [{ name: 'Vipin', entries: 3, paid: null }]; return ok(await sb.rpc('pool_fans', { p_id: id })) || []; }
+};
