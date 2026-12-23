@@ -34,7 +34,6 @@ export default function LinkNudge() {
         <li>🔔 Match-day alerts for <b>your</b> matches</li>
         <li>🧠 Take part in the LCL <b>Quiz</b> (coming soon)</li>
         <li>📸 Update your own photo and details</li>
-        <li>🛡️ Needed to become an LCL admin</li>
       </ul>
       <div className="space-y-2 px-5 pb-5">
         <button className="btn-gold w-full" onClick={() => { close(); nav('/profile'); setTimeout(() => document.querySelector('input[placeholder="Type your player name"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 900); }}>Link my profile now</button>
