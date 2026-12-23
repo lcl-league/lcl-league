@@ -40,7 +40,7 @@ export function FixtureCard({ f }: { f: Fixture }) {
     <>
       <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-mute">
         <span className="min-w-0 truncate font-semibold uppercase tracking-wider">{f.T?.name || f.tournament}{f.title ? ` · ${f.title}` : ''}</span>
-        {live ? <Pill tone="live"><LiveDot /> In progress</Pill> : awaiting ? <Pill tone="gold">Result to come</Pill> : f.result ? <Pill tone="win">Result</Pill> : <Pill tone="blue">Upcoming</Pill>}
+        {live ? <Pill tone="live"><LiveDot /> In progress</Pill> : awaiting ? <Pill tone="gold">Scorecard coming</Pill> : f.result ? <Pill tone="win">Result</Pill> : <Pill tone="blue">Upcoming</Pill>}
       </div>
       <div className="flex items-center gap-3">
         <div className="flex flex-1 flex-col items-center gap-1.5 text-center min-w-0"><TeamBadge t={f.A} size={46} /><span className="line-clamp-2 w-full text-[13px] font-semibold leading-tight">{f.A.name}</span></div>

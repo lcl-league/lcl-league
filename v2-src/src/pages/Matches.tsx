@@ -35,20 +35,20 @@ export const ALL: F = { cat: 'all', fmt: 'all', tour: 'all', team: 'all' };
 export default function Matches() {
   const { M, fixtures } = useData();
   const [sp, setSp] = useSearchParams();
-  const view = (sp.get('view') || 'results') as 'live' | 'upcoming' | 'results';
+  const view = (sp.get('view') || 'results') as 'pending' | 'upcoming' | 'results';
   const [f, setF] = useState<F>(ALL);
   const [n, setN] = useState(24);
   const ms = useMemo(() => M ? M.matches.filter((m: any) => (f.cat === 'all' || m._cat === f.cat) && (f.fmt === 'all' || m.format === f.fmt) && (f.tour === 'all' || m._tour.key === f.tour) && (f.team === 'all' || m._teams.some((t: any) => t.code === f.team))).slice().reverse() : [], [M, f]);
   if (!M) return <Loading />;
-  const live = fixtures.filter(x => x.status === 'live' || x.status === 'awaiting');
+  const live = fixtures.filter(x => x.status === 'awaiting');
   const up = fixtures.filter(x => x.status === 'upcoming' && (f.team === 'all' || x.A.code === f.team || x.B.code === f.team));
   return (
     <div className="space-y-5">
       <PageHead eyebrow="Fixtures & results" title="Matches" sub={`${M.matches.length.toLocaleString()} matches since 2020, every one with its result — most with a full scorecard.`}>
-        <Seg label="Match list" value={view} onChange={v => setSp({ view: v })} options={[['live', <span className="flex items-center gap-1.5">{live.length > 0 && <LiveDot />}Live</span>], ['upcoming', `Upcoming (${fixtures.filter(x => x.status === 'upcoming').length})`], ['results', 'Completed']]} />
+        <Seg label="Match list" value={view} onChange={v => setSp({ view: v })} options={[['upcoming', `Upcoming (${fixtures.filter(x => x.status === 'upcoming').length})`], ['results', 'Completed'], ...(live.length ? [['pending', `Scorecard coming (${live.length})`] as [string, string]] : [])]} />
       </PageHead>
-      {view === 'live' && (live.length ? <div className="grid gap-3 md:grid-cols-2">{live.map(x => <FixtureCard key={x.id} f={x} />)}</div>
-        : <Empty title="No match in progress right now" icon="📡">LCL matches are scored live and the scorecard is added after each game. Matches show here while they are being played.</Empty>)}
+      {view === 'pending' && (live.length ? <div className="grid gap-3 md:grid-cols-2">{live.map(x => <FixtureCard key={x.id} f={x} />)}</div>
+        : <Empty title="All scorecards are up" icon="📄">Scorecards are added within a week of each match.</Empty>)}
       {view === 'upcoming' && <>
         <Filters f={f} set={setF} show={['team']} />
         {up.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 stagger">{up.map(x => <FixtureCard key={x.id} f={x} />)}</div> : <Empty title="No upcoming fixtures" icon="📅" />}
@@ -59,23 +59,6 @@ export default function Matches() {
         {ms.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{ms.slice(0, n).map((m: any) => <MatchCard key={m.id} m={m} />)}</div> : <Empty title="No matches for these filters" />}
         {ms.length > n && <div className="text-center"><button className="btn-ghost" onClick={() => setN(n + 24)}>Load more</button></div>}
       </>}
-    </div>
-  );
-}
-
-export function Live() {
-  const { M, fixtures } = useData();
-  if (!M) return <Loading />;
-  const live = fixtures.filter(x => x.status === 'live'), wait = fixtures.filter(x => x.status === 'awaiting');
-  const next = fixtures.filter(x => x.status === 'upcoming').slice(0, 4);
-  return (
-    <div className="space-y-6">
-      <PageHead eyebrow="Match centre" title={<span className="flex items-center gap-3">Live scores {live.length > 0 && <span className="inline-flex items-center gap-2 rounded-full bg-red px-3 py-1 text-[14px] tracking-wider"><span className="h-2 w-2 rounded-full bg-white animate-pulseDot" />{live.length} LIVE</span>}</span>}
-        sub="LCL matches are scored live. A match shows as in progress from its start time, and its full scorecard appears here once the match report is uploaded — usually the same night." />
-      <Section title="In progress">{live.length ? <div className="grid gap-3 md:grid-cols-2">{live.map(x => <FixtureCard key={x.id} f={x} />)}</div> : <Empty title="No match being played right now" icon="📡">{next[0]?.start ? `Next: ${next[0].A.name} v ${next[0].B.name}, ${dfmt(next[0].date)}.` : ''}</Empty>}</Section>
-      {wait.length > 0 && <Section title="Finished — scorecard to come"><div className="grid gap-3 md:grid-cols-2">{wait.map(x => <FixtureCard key={x.id} f={x} />)}</div></Section>}
-      <Section title="Coming up"><div className="grid gap-3 md:grid-cols-2">{next.map(x => <FixtureCard key={x.id} f={x} />)}</div></Section>
-      <Section title="Just finished"><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{M.matches.slice(-3).reverse().map((m: any) => <MatchCard key={m.id} m={m} />)}</div></Section>
     </div>
   );
 }

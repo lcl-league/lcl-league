@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth';
 import { Link, useParams } from 'react-router-dom';
 import { Search, MapPin, Shield, Trophy, Medal, Star, Calendar, Swords } from 'lucide-react';
 import { LCL, fieldingOf, profileOf, resultText, useData } from '../lib/data';
-import { dfmt, fx, n0 } from '../lib/format';
+import { cleanRole, dfmt, fx, n0 } from '../lib/format';
 import { Avatar, DataTable, Empty, Loading, PageHead, Pill, Section, Seg, Stat, TeamBadge, TeamLink } from '../components/ui';
 import { MiniBars } from '../components/charts';
 import { ThisIsMe } from '../components/PlayerLink';
@@ -120,7 +120,7 @@ export function PlayerProfile() {
         <div className="relative flex flex-col items-center gap-5 p-6 sm:flex-row sm:items-end sm:p-8">
           <Avatar p={p} size={148} className="ring-4 ring-gold/60 shadow-glow" />
           <div className="min-w-0 flex-1 text-center sm:text-left">
-            <div className="eyebrow">{prof?.role || data.card?.role || 'Player'}{prof?.jersey ? ` · #${prof.jersey}` : ''}{data.card ? ` · ${data.card.level}` : ''}</div>
+            <div className="eyebrow">{cleanRole(prof?.role) || data.card?.role || 'Player'}{prof?.jersey ? ` · #${prof.jersey}` : ''}{data.card ? ` · ${data.card.level}` : ''}</div>
             <h1 className="font-disp text-[42px] sm:text-[56px] font-extrabold uppercase leading-none tracking-wide">{p.name}</h1>
             {prof?.full && prof.full.toLowerCase() !== p.name.toLowerCase() && <div className="mt-1 text-white/70">{prof.full}</div>}
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">

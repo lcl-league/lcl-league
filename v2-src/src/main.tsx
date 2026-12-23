@@ -12,7 +12,7 @@ import { BOOT_RECOVERY, BOOT_TOKENS } from './lib/auth';
   let r = '/';
   if (/^p-/.test(h)) r = '/players/' + h.slice(2); else if (/^team-/.test(h)) r = '/teams/' + h.slice(5);
   else if (/^t-/.test(h)) r = '/tournaments/' + h.slice(2); else if (/^m-/.test(h)) r = '/matches/' + encodeURIComponent(h.slice(2));
-  else { const m: Record<string, string> = { matches: 'matches', live: 'live', tournaments: 'tournaments', teams: 'teams', players: 'players', rankings: 'rankings', stats: 'stats', records: 'records', news: 'news', rules: 'rules', milestones: 'records' }; if (m[h]) r = '/' + m[h]; }
+  else { const m: Record<string, string> = { matches: 'matches', live: 'matches', tournaments: 'tournaments', teams: 'teams', players: 'players', rankings: 'rankings', stats: 'stats', records: 'records', news: 'news', rules: 'rules', milestones: 'records' }; if (m[h]) r = '/' + m[h]; }
   history.replaceState(null, '', location.pathname + location.search + '#' + r);
 })();
 // A sign-in or reset link puts tokens in the address; let Supabase read them before the router uses the address

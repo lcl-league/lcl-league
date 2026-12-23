@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Check, Copy, KeyRound, Lock, RefreshCw, Trash2, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useData } from '../lib/data';
-import { ago } from '../lib/format';
+import { ago, cleanRole } from '../lib/format';
 import { COUNTRIES, realEmail } from '../lib/supabase';
 import { Empty, Loading, PageHead, Section } from '../components/ui';
 import { mg, NAUD, NCAT, NPAGES, type Member, type PMatchRow, type SquadRow } from '../lib/manage';
@@ -123,12 +123,12 @@ function Squads({ admin, myTeam }: { admin: boolean; myTeam: string }) {
   const run = async (f: () => Promise<string>) => { setMsg(null); try { setMsg({ t: await f() }); setN(x => x + 1); } catch (e: any) { setMsg({ t: e.message, bad: true }); } };
   const Row = ({ r, showTeam }: { r: SquadRow; showTeam?: boolean }) => ed === r.id ? <div className="space-y-2 px-3 py-2.5">
     <input className="input h-9 text-[13px]" value={ev.player_name ?? r.player_name} onChange={e => setEv({ ...ev, player_name: e.target.value })} />
-    <div className="flex flex-wrap gap-2"><select className="select h-9 text-[13px]" value={ev.role ?? r.role ?? 'Batter'} onChange={e => setEv({ ...ev, role: e.target.value })}>{['Batter', 'Bowler', 'All-rounder', 'Wicketkeeper'].map(x => <option key={x}>{x}</option>)}</select>
+    <div className="flex flex-wrap gap-2"><select className="select h-9 text-[13px]" value={cleanRole(ev.role ?? r.role) ?? 'Batter'} onChange={e => setEv({ ...ev, role: e.target.value })}>{['Batter', 'Bowler', 'All-rounder'].map(x => <option key={x}>{x}</option>)}</select>
       <input className="input h-9 w-24 px-2 text-[13px]" type="number" min={0} max={999} placeholder="Jersey" value={ev.jersey ?? r.jersey ?? ''} onChange={e => setEv({ ...ev, jersey: e.target.value === '' ? null : +e.target.value })} />
       <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={ev.is_captain ?? r.is_captain} onChange={e => setEv({ ...ev, is_captain: e.target.checked })} /> Captain</label></div>
     <div className="flex gap-2"><button className="btn-gold btn-sm" onClick={() => run(async () => { await mg.updatePlayer(r.id, { ...ev, ...(admin ? {} : { status: 'pending' }) }); setEd(null); return admin ? 'Player saved ✓' : 'Change sent for approval ✓'; })}>Save</button><button className="btn-ghost btn-sm" onClick={() => setEd(null)}>Cancel</button></div>
   </div> : <div className="flex items-center gap-2 px-3 py-2.5">
-    <span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.player_name}{r.is_captain && <span className="ml-1 text-[10.5px] text-gold">(C)</span>}</b><span className="text-[11.5px] text-mute">{r.role || '—'}{r.jersey != null ? ` · #${r.jersey}` : ''}{showTeam ? ` · ${r.team}` : ''}</span></span>
+    <span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.player_name}{r.is_captain && <span className="ml-1 text-[10.5px] text-gold">(C)</span>}</b><span className="text-[11.5px] text-mute">{cleanRole(r.role) || '—'}{r.jersey != null ? ` · #${r.jersey}` : ''}{showTeam ? ` · ${r.team}` : ''}</span></span>
     <span className={`rounded px-1.5 text-[10.5px] font-bold ${r.status === 'approved' ? 'bg-pitch/15 text-pitch' : r.status === 'pending' ? 'bg-gold/15 text-gold' : 'bg-red/15 text-red'}`}>{r.status}</span>
     {admin && r.status !== 'approved' && <button aria-label="Approve" className="grid h-8 w-8 place-items-center rounded-lg text-pitch hover:bg-card2" onClick={() => run(async () => { await mg.updatePlayer(r.id, { status: 'approved' }); return 'Approved ✓'; })}><Check size={16} /></button>}
     {admin && r.status === 'pending' && <button aria-label="Reject" className="grid h-8 w-8 place-items-center rounded-lg text-red hover:bg-card2" onClick={() => run(async () => { await mg.updatePlayer(r.id, { status: 'rejected' }); return 'Rejected'; })}><X size={16} /></button>}
@@ -144,7 +144,7 @@ function Squads({ admin, myTeam }: { admin: boolean; myTeam: string }) {
       <Section title="Add a player"><div className="card card-pad space-y-2">
         <p className="text-[12px] text-mute">{admin ? 'Players you add are approved straight away.' : 'New players and changes go to the LCL admin for approval before they count.'}</p>
         <input className="input h-10" placeholder="Player name" maxLength={60} value={nw.name} onChange={e => setNw({ ...nw, name: e.target.value })} />
-        <div className="flex flex-wrap gap-2"><select className="select h-10" value={nw.role} onChange={e => setNw({ ...nw, role: e.target.value })}>{['Batter', 'Bowler', 'All-rounder', 'Wicketkeeper'].map(x => <option key={x}>{x}</option>)}</select>
+        <div className="flex flex-wrap gap-2"><select className="select h-10" value={nw.role} onChange={e => setNw({ ...nw, role: e.target.value })}>{['Batter', 'Bowler', 'All-rounder'].map(x => <option key={x}>{x}</option>)}</select>
           <input className="input h-10 w-28" type="number" min={0} max={999} placeholder="Jersey no." value={nw.jersey} onChange={e => setNw({ ...nw, jersey: e.target.value })} />
           <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={nw.cap} onChange={e => setNw({ ...nw, cap: e.target.checked })} /> Captain</label></div>
         <button className="btn-gold w-full" disabled={nw.name.trim().length < 2} onClick={() => run(async () => { await mg.addPlayer({ team, player_name: nw.name.trim(), role: nw.role, jersey: nw.jersey === '' ? null : +nw.jersey, is_captain: nw.cap, ...(admin ? { status: 'approved' } : {}) }); setNw({ name: '', role: 'Batter', jersey: '', cap: false }); return admin ? 'Player added ✓' : 'Player sent for approval ✓'; })}>Add player</button>

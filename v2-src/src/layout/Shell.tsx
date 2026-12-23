@@ -15,7 +15,7 @@ import { api } from '../lib/supabase';
 import { photoOf, useData } from '../lib/data';
 
 export const NAV: [string, string, any][] = [
-  ['/', 'Home', Home], ['/live', 'Live Scores', Radio], ['/matches', 'Matches', CalendarDays], ['/tournaments', 'Tournaments', Trophy],
+  ['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/tournaments', 'Tournaments', Trophy],
   ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
   ['/records', 'Records', Activity], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/finale', 'Season Finale', Trophy], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel], ['/rules', 'Rule Book', ScrollText], ['/family', 'Family Corner', HeartHandshake], ['/studio', 'Creative Studio', Wand2]
 ];
@@ -58,7 +58,6 @@ export default function Shell() {
   const [menu, setMenu] = useState(false);
   const unread = useUnread();
   const loc = useLocation(), nav = useNavigate();
-  const live = fixtures.filter(f => f.status === 'live').length;
   useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); }, [loc.pathname]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !/input|textarea|select/i.test((e.target as HTMLElement).tagName))) { e.preventDefault(); nav('/search'); } };
@@ -99,7 +98,7 @@ export default function Shell() {
           </Link>
           <Link to="/search" className="hidden md:flex h-10 w-72 items-center gap-2 rounded-xl border border-line bg-card2 px-3 text-[13px] text-mute hover:border-gold/50"><Search size={16} />Search players, teams, matches…<kbd className="ml-auto rounded border border-line px-1.5 text-[10px]">/</kbd></Link>
           <Link to="/search" className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 md:hidden" aria-label="Search"><Search size={20} /></Link>
-          {live > 0 && <Link to="/live" className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-red/15 px-3 h-8 text-[12px] font-bold text-red"><span className="h-2 w-2 rounded-full bg-red animate-pulseDot" />LIVE {live}</Link>}
+          
           <GoldChip />
           <button onClick={toggle} className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button>
           <Link to="/notifications" className="relative grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
@@ -142,7 +141,7 @@ export default function Shell() {
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${isActive ? 'text-gold' : 'text-mute'}`}>
               {({ isActive }) => <>
                 {isActive && <span className="absolute top-0 h-[3px] w-10 rounded-b-full bg-gold" />}
-                <span className="relative"><I size={21} />{to === '/live' && live > 0 && <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-red ring-2 ring-bg animate-pulseDot" />}</span>{l}
+                <span className="relative"><I size={21} /></span>{l}
               </>}
             </NavLink>
           ))}

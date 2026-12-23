@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import { Camera, CheckCircle2, Clock, ImagePlus, Loader2, Pencil, Send, X, XCircle, ChevronRight, CalendarDays, Lock, MapPin } from 'lucide-react';
 import { api, type AdminEdit, type PlayerEdit, type PlayerInfo, type PrivateDates } from '../lib/supabase';
 import { LCL, profileOf, useData, type Model, type Player } from '../lib/data';
-import { dfmt, fx, n0, tfmt } from '../lib/format';
+import { cleanRole, dfmt, fx, n0, tfmt } from '../lib/format';
 import { Avatar, Pill, Section, Stat, TeamBadge } from './ui';
 import { useMyLink } from './PlayerLink';
 
 export const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 'Australia', ENG: 'England', NZ: 'New Zealand', RSA: 'South Africa', SL: 'Sri Lanka' };
-export const ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper batter'];
+export const ROLES = ['Batter', 'Bowler', 'All-rounder'];
 export const BATS = ['Right-hand bat', 'Left-hand bat'];
 export const BOWLS = ['Does not bowl', 'Right-arm fast', 'Right-arm medium', 'Right-arm off-spin', 'Right-arm leg-spin', 'Left-arm fast', 'Left-arm medium', 'Left-arm orthodox spin', 'Left-arm wrist spin'];
 export const INFO_LABEL: Record<keyof PlayerInfo, string> = { full: 'Full name', district: 'Home town', location: 'Current location', natTeam: 'Country', role: 'Playing role', bat: 'Batting style', bowl: 'Bowling style', jersey: 'Jersey number', fav: 'Favourite cricketer', about: 'About me' };
@@ -65,7 +65,7 @@ export function MyPlayerCard() {
         <div className="hero-navy relative flex flex-col items-center gap-4 p-5 text-center sm:flex-row sm:text-left">
           <Avatar p={p} size={96} className="ring-4 ring-gold/60" />
           <div className="min-w-0 flex-1">
-            <div className="eyebrow">{prof.role || q.card?.role || 'Player'}{prof.jersey ? ` · #${prof.jersey}` : ''}</div>
+            <div className="eyebrow">{cleanRole(prof.role) || q.card?.role || 'Player'}{prof.jersey ? ` · #${prof.jersey}` : ''}</div>
             <div className="font-disp text-[34px] font-extrabold uppercase leading-none">{p.name}</div>
             {prof.full && <div className="mt-1 text-[13.5px] text-white/70">{prof.full}</div>}
             <div className="mt-2 flex flex-wrap justify-center gap-1.5 sm:justify-start">

@@ -39,7 +39,7 @@ function buildFixtures(M: Model, raw: any[]): Fixture[] {
     const result = (!A.tbd && !B.tbd && /^\d{4}/.test(f.date)) ? M.matches.find((m: Match) => Math.abs(+new Date(m.date.slice(0, 10)) - +new Date(f.date)) <= 864e5 && m._teams.some((t: Team) => t.name === A.name) && m._teams.some((t: Team) => t.name === B.name)) || null : null;
     const now = Date.now();
     // finished more than 4 days ago with no scorecard: treated as past (not "awaiting")
-    const status: Fixture['status'] = result ? 'done' : !start || now < +start ? 'upcoming' : now - +start < 2.5 * 36e5 ? 'live' : now - +start < 4 * 864e5 ? 'awaiting' : 'done';
+    const status: Fixture['status'] = result ? 'done' : !start || now < +start ? 'upcoming' : now - +start < 10 * 864e5 ? 'awaiting' : 'done';
     return { ...f, A, B, T, start, status, result };
   }).sort((x, y) => (x.date + (x.time || '')).localeCompare(y.date + (y.time || '')));
 }

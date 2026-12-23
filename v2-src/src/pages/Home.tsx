@@ -106,7 +106,6 @@ export default function Home() {
         <div className="flex flex-wrap gap-2">{today.map((c: any, i: number) => <span key={i} className="chip !text-[12.5px] !py-1.5 border-gold/40 bg-gold/10 text-ink">{c.t === 'bday' ? <Cake size={14} className="text-gold" /> : <Heart size={14} className="text-red" />}{c.t === 'bday' ? 'Happy birthday' : 'Happy anniversary'}, <b>{c.n}</b>{c.tm ? ` (${c.tm})` : ''}</span>)}</div>
       )}
 
-      {live.length > 0 && <Section title={<span className="flex items-center gap-2"><LiveDot />Live now</span>} action={<More to="/live" />}><div className="grid gap-3 md:grid-cols-2">{live.map((f: any) => <FixtureCard key={f.id} f={f} />)}</div></Section>}
 
       {awaiting.length > 0 && <Section title="Waiting for scorecards" eyebrow="Finished"><div className="grid gap-3 md:grid-cols-2">{awaiting.map((f: any) => <FixtureCard key={f.id} f={f} />)}</div></Section>}
 

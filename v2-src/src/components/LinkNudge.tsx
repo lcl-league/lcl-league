@@ -32,7 +32,7 @@ export default function LinkNudge() {
         <p className="mt-1 text-[13.5px] text-sub">{link?.status === 'rejected' ? 'Your last request wasn’t approved — please pick your player again.' : 'Are you an LCL player? Connect your account to your player in one minute.'}</p></div>
       <ul className="space-y-2 px-5 py-3 text-left text-[13.5px]">
         <li>🔔 Match-day alerts for <b>your</b> matches</li>
-        <li>🧠 Take part in the LCL <b>Quiz</b> (coming soon)</li>
+        <li>🧠 Take part in the LCL <b>Quiz</b> Night and win Gold</li>
         <li>📸 Update your own photo and details</li>
       </ul>
       <div className="space-y-2 px-5 pb-5">

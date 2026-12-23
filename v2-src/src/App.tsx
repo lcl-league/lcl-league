@@ -7,7 +7,7 @@ import { DataProvider, useData } from './lib/data';
 import Shell from './layout/Shell';
 import Login from './pages/Login';
 import Home from './pages/Home';
-import Matches, { Live, MatchDetail } from './pages/Matches';
+import Matches, { MatchDetail } from './pages/Matches';
 const Players = lazyR(() => import('./pages/Players'));
 const PlayerProfile = lazyR(() => import('./pages/Players').then(m => ({ default: m.PlayerProfile })));
 const Teams = lazyR(() => import('./pages/Teams'));
@@ -58,7 +58,7 @@ function Gate() {
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<Home />} />
-          <Route path="live" element={<Live />} />
+          <Route path="live" element={<Navigate to="/matches?view=pending" replace />} />
           <Route path="matches" element={<Matches />} />
           <Route path="matches/:id" element={<MatchDetail />} />
           <Route path="players" element={<Players />} />

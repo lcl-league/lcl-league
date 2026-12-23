@@ -28,3 +28,6 @@ export function ago(iso: string) {
 export const initials = (s?: string | null) => String(s || '?').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase() || '?';
 export const titleCase = (s: string) => s.toLowerCase().replace(/\bgaints\b/g, 'giants').replace(/\b[a-z]/g, c => c.toUpperCase());
 export const plural = (n: number, w: string, p = w + 's') => `${n.toLocaleString('en-IN')} ${n === 1 ? w : p}`;
+
+// LCL uses only three roles: Batter, Bowler, All-rounder (older 'Wicket-keeper' entries show as Batter)
+export const cleanRole = (r?: string | null) => !r ? r : /keeper/i.test(r) ? 'Batter' : r;

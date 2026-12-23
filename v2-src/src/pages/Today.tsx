@@ -58,7 +58,7 @@ function MatchCard({ M, G, m, st, teams, cts }: { M: Model; G: Games; m: PMatch;
   const battles = [...new Set(cts.filter(c => c.is_me && c.size !== 100).map(c => c.contest_id))].length;
   return <article className="card overflow-hidden">
     <div className="hero-navy relative p-4">
-      <div className="flex items-center justify-between text-[11.5px] text-white/70"><span>{fxr?.title || m.title || 'Match'}</span>{r ? <span className="font-bold text-gold">RESULT</span> : started ? <span className="flex items-center gap-1 font-bold text-red"><span className="h-2 w-2 rounded-full bg-red animate-pulseDot" />LIVE</span> : <span>{time(m.starts_at)}</span>}</div>
+      <div className="flex items-center justify-between text-[11.5px] text-white/70"><span>{fxr?.title || m.title || 'Match'}</span>{r ? <span className="font-bold text-gold">RESULT</span> : started ? <span className="font-bold text-gold">SCORECARD COMING</span> : <span>{time(m.starts_at)}</span>}</div>
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
         <div className="flex flex-col items-center gap-1.5">{A && <TeamBadge t={A} size={50} />}<b className="text-[13.5px] leading-tight text-white">{tcase(m.team_a)}</b></div>
         <span className="score text-[26px] text-gold">VS</span>
@@ -75,7 +75,7 @@ function MatchCard({ M, G, m, st, teams, cts }: { M: Model; G: Games; m: PMatch;
         <div className="rounded-xl bg-card2 p-2.5"><div className="score text-[22px] text-gold">{pp ? pp.total : '–'}</div><div className="text-[10.5px] uppercase text-mute">Prediction pts</div></div>
         <div className="rounded-xl bg-card2 p-2.5"><div className="score text-[22px] text-gold">{best ?? '–'}</div><div className="text-[10.5px] uppercase text-mute">Fantasy pts</div></div>
         <Link to="/fantasy?tab=fin" className="rounded-xl bg-card2 p-2.5"><div className="score text-[22px] text-gold">{battles}</div><div className="text-[10.5px] uppercase text-mute">Battles ›</div></Link>
-      </div> : <div className="rounded-xl bg-card2 p-3 text-center text-[13px] text-sub">🔒 Picks and teams are locked{st.pick || st.teams ? ` — you have ${[st.pick && 'a prediction', st.teams && `${st.teams} team${st.teams > 1 ? 's' : ''}`, battles && `${battles} battle${battles > 1 ? 's' : ''}`].filter(Boolean).join(', ')}` : ''}. Points arrive when the scorecard is uploaded.</div>}
+      </div> : <div className="rounded-xl bg-card2 p-3 text-center text-[13px] text-sub">🔒 Picks and teams are locked{st.pick || st.teams ? ` — you have ${[st.pick && 'a prediction', st.teams && `${st.teams} team${st.teams > 1 ? 's' : ''}`, battles && `${battles} battle${battles > 1 ? 's' : ''}`].filter(Boolean).join(', ')}` : ''}. Points arrive when the scorecard is uploaded (within a week).</div>}
     </div>
   </article>;
 }

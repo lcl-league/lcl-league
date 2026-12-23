@@ -15,7 +15,7 @@ const istDay = (d = new Date()) => new Date(+d + 5.5 * 36e5).toISOString().slice
 export default function TodayPosters({ compact = false }: { compact?: boolean }) {
   const { M, s09, fixtures } = useData();
   const today = istDay();
-  const list = useMemo(() => fixtures.filter((f: any) => f.start && istDay(f.start) === today && (f.status === 'upcoming' || f.status === 'live')).sort((a: any, b: any) => +a.start - +b.start), [fixtures, today]);
+  const list = useMemo(() => fixtures.filter((f: any) => f.start && istDay(f.start) === today && (f.status === 'upcoming' || f.status === 'awaiting')).sort((a: any, b: any) => +a.start - +b.start), [fixtures, today]);
   const [items, setItems] = useState<Record<string, { p: Project; url: string } | 'busy' | 'error'>>({});
   const [msg, setMsg] = useState('');
 
