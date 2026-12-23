@@ -22,6 +22,45 @@ def bowler_of(dis, k):
     return None
 def balls_of(o):
     a, _, b = str(o).partition('.'); return int(a) * 6 + (int(b) if b else 0)
+
+# "Over Comparison": every over of both innings side by side — the balls (4, 6, W, 6N…), the bowler and his figures,
+# the batters' score at the end of the over, and the running score. Used for ball-by-ball commentary.
+def parse_overs(t):
+    if 'Over Comparison' not in t: return [[], []]
+    sec = t[t.index('Over Comparison'):]
+    lines = [l for l in sec.splitlines() if not re.search(r"Download 'STUMPS|Match report created from|^\s*STUMPS\s*$|Over Comparison", l)]
+    C = None
+    for l in lines:
+        ms = [m.start() for m in re.finditer(r'Overs\s+[\d.]+\s+Runs', l)]
+        if len(ms) >= 2: C = ms[1] if C is None else min(C, ms[1])
+    if C is None: C = 10 ** 6
+    head = next((l for l in lines if l.strip()), '')
+    cols = [[l[:C] for l in lines if l.strip() != head.strip()], [l[C:] for l in lines if l.strip() != head.strip()]]
+    out = []
+    for col in cols:
+        overs, cur = [], None
+        for l in col:
+            s = l.strip()
+            if not s: continue
+            mo = re.match(r'Overs\s+([\d.]+)\s+Runs\s+(-?\d+)\s+Score\s+(\d+)\s*-\s*(\d+)', s)
+            if mo:
+                if cur is not None:
+                    cur.update({'o': mo.group(1), 'r': int(mo.group(2)), 's': int(mo.group(3)), 'w': int(mo.group(4))}); overs.append(cur)
+                cur = None; continue
+            toks = s.split()
+            if all(re.fullmatch(r'[0-9]{0,2}[A-Za-z]{0,3}', x) and len(x) <= 4 for x in toks) and not re.search(r'[a-z]{4,}', s):
+                cur = {'b': toks, 'bt': [], 'bw': '', 'fig': ''}; continue
+            if cur is None: continue
+            mb = re.match(r'(.+?)\s{2,}(\d+)\((\d+)\)\s*(.*)$', s)
+            if mb:
+                nm, rest = mb.group(1).strip(), mb.group(4).strip()
+                if not nm.lower().startswith('non striker'): cur['bt'].append([nm, int(mb.group(2)), int(mb.group(3))])
+                fg = re.match(r'([\d.]+)\s*-\s*(\d+)\s*-\s*(\d+)\s*-\s*(\d+)', rest)
+                if fg: cur['fig'] = '-'.join(fg.groups())
+                elif rest: cur['bw'] = rest
+        out.append(overs)
+    return out
+
 def parse(path):
     t = subprocess.run(['pdftotext', '-layout', path, '-'], capture_output=True, text=True).stdout
     dt = info(t, 'Date & Time'); m = re.match(r'(\d+) (\w{3}) (\d{4}) (\d+):(\d+) (AM|PM)', dt)
@@ -78,6 +117,11 @@ def parse(path):
         ext = ext_n
         inns.append({'team': team, 'solo': bool(locals().get('solo')), 'batting': bat, 'bowling': bowl, 'fow': fow, 'extras': ext, 'total': total, 'wkts': wk, 'overs': overs, 'balls': balls_of(overs), 'extrasText': extrasText, 'num': n})
     if len(inns) == 2: inns[0]['opp'], inns[1]['opp'] = inns[1]['team'], inns[0]['team']
+    try:
+        ov = parse_overs(t)
+        for k, inn in enumerate(inns):
+            if k < len(ov) and ov[k]: inn['ov'] = ov[k]
+    except Exception: pass
     now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
     return {'source': 'STUMPS', 'id': info(t, 'Match ID'), 'tournament': info(t, 'Tournament'), 'club': info(t, 'Club'), 'title': info(t, 'Match Title'),
             'formatRaw': info(t, 'Match Format'), 'format': 'Club', 'oversLimit': int(info(t, 'Overs') or 8), 'venue': info(t, 'Venue'),
