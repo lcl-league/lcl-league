@@ -69,13 +69,15 @@ export default function Shell() {
       <div className="px-3 pb-1 pt-2 text-[10.5px] font-bold uppercase tracking-[.18em] text-gold">Games</div>
       {GAMES.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
       <div className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">Cricket</div>
-      {NAV.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
+      {NAV.filter(([to]) => to !== '/studio').map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
       <div className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">You</div>
       {ACCOUNT.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
       <SideLink to="/feedback" label="Feedback" Icon={MessageSquareHeart} onClick={close} />
       <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
       {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
       {isAdmin && <SideLink to="/manage" label="Management" Icon={Settings} onClick={close} />}
+      {isAdmin && <SideLink to="/studio" label="Creative Studio" Icon={Wand2} onClick={close} />}
+      {isAdmin && <SideLink to="/milestones" label="Milestones" Icon={Medal} onClick={close} />}
       {!isAdmin && profile?.role === 'team_owner' && <SideLink to="/manage" label="My team" Icon={Shield} onClick={close} />}
     </>
   );

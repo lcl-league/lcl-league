@@ -1,6 +1,6 @@
 import { lazyR } from './lib/lazy';
 import ErrorBoundary from './components/ErrorBoundary';
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import { DataProvider, useData } from './lib/data';
@@ -26,6 +26,7 @@ const Fantasy = lazyR(() => import('./pages/Fantasy'));
 const Top4 = lazyR(() => import('./pages/Top4'));
 const Family = lazyR(() => import('./pages/Family'));
 const Quiz = lazyR(() => import('./pages/Quiz'));
+const Milestones = lazyR(() => import('./pages/Milestones'));
 const Feedback = lazyR(() => import('./pages/Feedback'));
 const Manage = lazyR(() => import('./pages/Manage'));
 import Today from './pages/Today';
@@ -78,6 +79,7 @@ function Gate() {
           <Route path="top4" element={<Top4 />} />
           <Route path="family" element={<Family />} />
           <Route path="quiz" element={<Quiz />} />
+          <Route path="milestones" element={<AdminOnly><Milestones /></AdminOnly>} />
           <Route path="feedback" element={<Feedback />} />
           <Route path="manage" element={<Manage />} />
           <Route path="today" element={<Today />} />
@@ -85,13 +87,20 @@ function Gate() {
           <Route path="values" element={<Values />} />
           <Route path="auction" element={<Values />} />
           <Route path="compare" element={<Compare />} />
-          <Route path="studio" element={<Suspense fallback={<Loading />}><Studio /></Suspense>} />
-          <Route path="studio/:id" element={<Suspense fallback={<Loading />}><Studio /></Suspense>} />
+          <Route path="studio" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />
+          <Route path="studio/:id" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />
           <Route path="*" element={<Empty title="Page not found" icon="🧭">Use the menu to find your way.</Empty>} />
         </Route>
       </Routes>
     </DataProvider>
   );
+}
+
+// Creative Studio and other admin-only pages
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { isAdmin, ready } = useAuth();
+  if (!ready) return <Loading />;
+  return isAdmin ? <>{children}</> : <Empty title="Administrators only" icon="🔒">This page is for LCL administrators.</Empty>;
 }
 
 export default function App() {

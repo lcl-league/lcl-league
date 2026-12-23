@@ -210,6 +210,19 @@ export function oldToNew(url: string) { const t = (/[?&]tab=(\w+)/.exec(url) || 
   return ({ predict: '/play', board: '/play?tab=board', fantasy: '/fantasy', rewards: '/fantasy?tab=gold', top4: '/top4', alerts: '/settings', profile: '/profile', security: '/settings', scorecards: '/admin', notify: '/manage?tab=alerts', users: '/manage?tab=members', matches: '/manage?tab=matches', approvals: '/manage?tab=squads', team: '/manage?tab=squads', votes: '/manage?tab=votes', stats: '/manage?tab=stats', log: '/manage?tab=log' } as Record<string, string>)[t] || '/'; }
 
 // ---------------- admin ----------------
+function MilestonesCard() {
+  const [d, setD] = useState<{ achieved: any[]; upcoming: any[]; last?: string } | null>(null);
+  useEffect(() => { fetch(R + 'data/milestones.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(setD).catch(() => { }); }, []);
+  if (!d) return null;
+  const recent = d.achieved.filter(x => d.last && x.d >= d.last), top = d.upcoming.slice(0, 3);
+  return <Link to="/milestones" className="card card-pad flex flex-wrap items-center gap-3 hover:border-gold/50">
+    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-[22px]">🏅</span>
+    <div className="min-w-0 flex-1"><div className="font-semibold">Milestones <span className="text-[12px] font-normal text-mute">· admins only</span></div>
+      <div className="text-[13px] text-sub">{recent.length ? `${recent.length} reached in the last match day · ` : ''}{d.upcoming.length} players close{top.length ? `: ${top.map(x => `${x.n} (${x.need} ${x.label})`).join(', ')}` : ''}</div></div>
+    <span className="text-[13px] font-semibold text-gold">Open ›</span>
+  </Link>;
+}
+
 export function Admin() {
   const { isAdmin } = useAuth();
   const { M, fixtures, updated } = useData();
@@ -236,6 +249,7 @@ export function Admin() {
       </div>
       {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
       <Suspense fallback={null}><TodayPosters compact /></Suspense>
+      <MilestonesCard />
       <AdminLinks />
       <AdminEdits />
       <MissingPhotos />
