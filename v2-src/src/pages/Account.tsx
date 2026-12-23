@@ -248,6 +248,32 @@ function PasswordHelp() {
   </Section>;
 }
 
+// every ranking table's #1 batter, bowler and all-rounder this week; NEW when it changed since last week (for posters)
+function RankTopsCard() {
+  const { M } = useData();
+  const [d, setD] = useState<any>(null), [open, setOpen] = useState(false);
+  useEffect(() => { fetch(R + 'data/rankings_top.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(setD).catch(() => { }); }, []);
+  if (!d || !M) return null;
+  const W = LCL.rankWeek(), cur = d.weeks?.[W.asOf], prev = d.weeks?.[W.prev] || {};
+  if (!cur) return null;
+  const ids = Object.keys(cur), fresh = ids.filter(k => prev[k] && prev[k].k !== cur[k].k);
+  const tables = [...new Set(ids.map(k => k.split(':').slice(0, 2).join(':')))];
+  return <Section title="🏆 Ranking #1s" eyebrow={`Rankings of ${dfmt(W.published)} · admins only`} action={<button className="btn-ghost btn-sm" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show all'}</button>}>
+    <div className="card card-pad space-y-3">
+      <p className="text-[13px] text-sub">{fresh.length ? <><b className="text-gold">{fresh.length} new #1{fresh.length > 1 ? 's' : ''} this week</b> — update the posters. </> : 'No new #1 this week. '}Admins get a pop-up and a notification whenever a #1 changes (rankings update every Tuesday 10 PM India time).</p>
+      {(open ? tables : tables.filter(t => fresh.some(k => k.startsWith(t + ':')))).map(t => <div key={t}>
+        <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-mute">{cur[ids.find(k => k.startsWith(t + ':'))!].table}</div>
+        <div className="grid gap-2 sm:grid-cols-3">{['bat', 'bowl', 'ar'].map(k => { const x = cur[`${t}:${k}`]; if (!x) return null; const p = M.players.get(x.k), was = prev[`${t}:${k}`], isNew = was && was.k !== x.k;
+          return <Link key={k} to={`/players/${x.s}`} className={`flex items-center gap-2.5 rounded-xl p-2.5 ${isNew ? 'bg-gold/15 ring-1 ring-gold/50' : 'bg-card2'}`}>
+            {p ? <Avatar p={p} size={38} /> : null}
+            <span className="min-w-0 flex-1"><span className="block text-[11px] uppercase text-mute">#1 {x.kind}{isNew && <b className="ml-1 text-gold">NEW</b>}</span><b className="block truncate text-[14px]">{x.n}</b>
+              <span className="block truncate text-[11.5px] text-sub">{x.rating} rating{isNew ? ` · was ${was.n}` : ''}</span></span></Link>; })}</div>
+      </div>)}
+      <div className="flex flex-wrap gap-2"><Link to="/rankings" className="btn-ghost btn-sm">Open Rankings</Link><Link to="/studio" className="btn-ghost btn-sm">Make a poster in Creative Studio</Link></div>
+    </div>
+  </Section>;
+}
+
 function MilestonesCard() {
   const [d, setD] = useState<{ achieved: any[]; upcoming: any[]; last?: string } | null>(null);
   useEffect(() => { fetch(R + 'data/milestones.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(setD).catch(() => { }); }, []);
@@ -289,6 +315,7 @@ export function Admin() {
       <Suspense fallback={null}><TodayPosters compact /></Suspense>
       <PasswordHelp />
       <MilestonesCard />
+      <RankTopsCard />
       <Suspense fallback={null}><AdminQuiz /></Suspense>
       <AdminLinks />
       <AdminEdits />

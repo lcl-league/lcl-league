@@ -15,6 +15,9 @@ const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMi
 const fromLocal = (v: string) => new Date(v).toISOString();
 const Msg = ({ m }: { m: { t: string; bad?: boolean } | null }) => m ? <p className={`text-center text-[13px] ${m.bad ? 'text-red' : 'text-gold'}`}>{m.t}</p> : null;
 
+// the S09 fixture file spells it "Gaints"
+const fixName = (t: string) => String(t || '').replace(/\bGAINTS\b/g, 'GIANTS').replace(/\bGaints\b/g, 'Giants');
+
 export default function Manage() {
   const { profile, isAdmin } = useAuth();
   const owner = profile?.role === 'team_owner';
@@ -93,7 +96,7 @@ function Matches() {
     <Msg m={msg} />
     <Section title="All prediction matches"><div className="space-y-2">{list.map(m => { const e = { ...m, ...(ed[m.match_id] || {}) }, dirty = !!ed[m.match_id];
       return <div key={m.match_id} className="card p-3">
-        <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block text-[14px]">{m.team_a} v {m.team_b}</b><span className="text-[11.5px] text-mute">{m.title || m.match_id} · {IST(m.starts_at)} IST</span></div>
+        <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block text-[14px]">{fixName(m.team_a)} v {fixName(m.team_b)}</b><span className="text-[11.5px] text-mute">{m.title || m.match_id} · {IST(m.starts_at)} IST</span></div>
           <button role="switch" aria-checked={e.open} onClick={() => setEd({ ...ed, [m.match_id]: { ...ed[m.match_id], open: !e.open } })} className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${e.open ? 'bg-pitch/20 text-pitch' : 'bg-card2 text-mute'}`}>{e.open ? '● Open' : 'Closed'}</button></div>
         <div className="mt-2 flex flex-wrap items-center gap-2"><input type="datetime-local" title="Start time in your phone’s time zone" className="input h-9 w-auto px-2 text-[13px]" value={toLocal(e.starts_at)} onChange={x => x.target.value && setEd({ ...ed, [m.match_id]: { ...ed[m.match_id], starts_at: fromLocal(x.target.value) } })} />
           <select className="select h-9 text-[13px]" value={e.result || ''} onChange={x => setEd({ ...ed, [m.match_id]: { ...ed[m.match_id], result: x.target.value || null } })}><option value="">No result</option><option value={m.team_a}>{m.team_a}</option><option value={m.team_b}>{m.team_b}</option></select>
@@ -162,7 +165,7 @@ function Votes({ admin, myTeam }: { admin: boolean; myTeam: string }) {
   return <>
     <p className="text-[13px] text-sub">{myTeam && !admin ? <><b className="text-gold">{backing}</b> of {total} fan votes backed {myTeam}</> : `${total} votes across ${list.length} matches`}</p>
     <div className="space-y-2">{list.map(m => { const t = T[m.match_id] || {}, a = t[m.team_a] || 0, b = t[m.team_b] || 0, k = a + b;
-      return <div key={m.match_id} className="card p-3"><b className="text-[13.5px]"><span className="text-gold">{m.team_a}</span> v <span className="text-blue">{m.team_b}</span></b><div className="text-[11.5px] text-mute">{IST(m.starts_at)} IST{m.result ? ` · ${m.result} won` : ''}</div>
+      return <div key={m.match_id} className="card p-3"><b className="text-[13.5px]"><span className="text-gold">{fixName(m.team_a)}</span> v <span className="text-blue">{fixName(m.team_b)}</span></b><div className="text-[11.5px] text-mute">{IST(m.starts_at)} IST{m.result ? ` · ${m.result} won` : ''}</div>
         <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-card2"><i className="bg-gold" style={{ width: (k ? a / k * 100 : 50) + '%' }} /><i className="bg-blue" style={{ width: (k ? b / k * 100 : 50) + '%' }} /></div>
         <div className="mt-1 flex justify-between gap-3 text-[12px]"><span className="text-gold"><b>{k ? Math.round(a / k * 100) : 0}%</b> {a}</span><span className="text-mute">{k} vote{k === 1 ? '' : 's'}</span><span className="text-right text-blue">{b} <b>{k ? Math.round(b / k * 100) : 0}%</b></span></div></div>; })}
       {!list.length && <Empty title="No votes yet">Votes appear once fans start predicting matches.</Empty>}</div>

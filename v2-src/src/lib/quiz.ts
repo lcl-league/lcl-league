@@ -80,37 +80,37 @@ export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
 
 // admin
 export const quizAdmin = {
-  async events(): Promise<any[] | undefined> { if (TEST) return []; const r = await sb.rpc('admin_quiz_events'); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? undefined : []; return (r.data as any) || []; },
+  async events(): Promise<any[] | undefined> { if (TEST) return T_EVENTS(); const r = await sb.rpc('admin_quiz_events'); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? undefined : []; return (r.data as any) || []; },
   async bankCount(): Promise<number> { if (TEST) return 105; const r = await sb.rpc('admin_quiz_bank_count'); return r.error ? 0 : +(r.data as any) || 0; },
   async bank(n: number, cat = 'cricket'): Promise<any[]> { if (TEST) return []; return ok<any[]>(await sb.rpc('admin_quiz_bank_pick', { p_n: n, p_cat: cat })) || []; },
   async bankCounts(): Promise<Record<string, number>> { if (TEST) return { cricket: 202, football: 59, kerala: 45, india: 51 }; const r = await sb.rpc('admin_quiz_bank_counts'); return r.error ? {} : (r.data as any) || {}; },
   async create(p: any): Promise<number> { return ok<number>(await sb.rpc('admin_quiz_create', { p })); },
   async remove(id: number) { ok(await sb.rpc('admin_quiz_delete', { p_id: id })); },
-  async results(id: number): Promise<BoardRow[]> { return ok<BoardRow[]>(await sb.rpc('quiz_board', { p_event: id })) || []; },
+  async results(id: number): Promise<BoardRow[]> { if (TEST) return T_BOARD; return ok<BoardRow[]>(await sb.rpc('quiz_board', { p_event: id })) || []; },
   // during a quiz
-  async pause(id: number) { ok(await sb.rpc('admin_quiz_pause', { p_event: id })); },
-  async resume(id: number) { ok(await sb.rpc('admin_quiz_resume', { p_event: id })); },
-  async cancel(id: number) { ok(await sb.rpc('admin_quiz_cancel', { p_event: id })); },
+  async pause(id: number) { if (TEST) return; ok(await sb.rpc('admin_quiz_pause', { p_event: id })); },
+  async resume(id: number) { if (TEST) return; ok(await sb.rpc('admin_quiz_resume', { p_event: id })); },
+  async cancel(id: number) { if (TEST) return; ok(await sb.rpc('admin_quiz_cancel', { p_event: id })); },
   // after a quiz: prizes, fair play, reported questions
-  async pay(id: number, action: 'hold' | 'release' | 'now') { ok(await sb.rpc('admin_quiz_pay', { p_event: id, p_action: action })); },
-  async fairplay(id: number): Promise<FairRow[]> { return ok<FairRow[]>(await sb.rpc('admin_quiz_fairplay', { p_event: id })) || []; },
-  async dq(id: number, user: string, on: boolean, reason?: string) { ok(await sb.rpc('admin_quiz_dq', { p_event: id, p_user: user, p_on: on, p_reason: reason || null })); },
-  async reports(): Promise<ReportRow[] | undefined> { if (TEST) return []; const r = await sb.rpc('admin_quiz_reports'); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? undefined : []; return (r.data as any) || []; },
-  async fix(id: number, idx: number, action: 'answer' | 'void' | 'drop' | 'dismiss', answer?: string) { ok(await sb.rpc('admin_quiz_fix', { p_event: id, p_idx: idx, p_action: action, p_answer: answer || null })); },
+  async pay(id: number, action: 'hold' | 'release' | 'now') { if (TEST) return; ok(await sb.rpc('admin_quiz_pay', { p_event: id, p_action: action })); },
+  async fairplay(id: number): Promise<FairRow[]> { if (TEST) return T_FAIR; return ok<FairRow[]>(await sb.rpc('admin_quiz_fairplay', { p_event: id })) || []; },
+  async dq(id: number, user: string, on: boolean, reason?: string) { if (TEST) return; ok(await sb.rpc('admin_quiz_dq', { p_event: id, p_user: user, p_on: on, p_reason: reason || null })); },
+  async reports(): Promise<ReportRow[] | undefined> { if (TEST) return T_REPORTS; const r = await sb.rpc('admin_quiz_reports'); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? undefined : []; return (r.data as any) || []; },
+  async fix(id: number, idx: number, action: 'answer' | 'void' | 'drop' | 'dismiss', answer?: string) { if (TEST) return; ok(await sb.rpc('admin_quiz_fix', { p_event: id, p_idx: idx, p_action: action, p_answer: answer || null })); },
   // before a quiz: check the questions and swap any of them
-  async questions(id: number): Promise<(QQ & { idx: number; started: boolean })[]> { return ok<any[]>(await sb.rpc('admin_quiz_questions', { p_event: id })) || []; },
-  async swap(id: number, idx: number) { ok(await sb.rpc('admin_quiz_swap', { p_event: id, p_idx: idx })); },
+  async questions(id: number): Promise<(QQ & { idx: number; started: boolean })[]> { if (TEST) return DEMO_CRICKET.map((q, i) => ({ ...q, idx: i, started: false })); return ok<any[]>(await sb.rpc('admin_quiz_questions', { p_event: id })) || []; },
+  async swap(id: number, idx: number) { if (TEST) return; ok(await sb.rpc('admin_quiz_swap', { p_event: id, p_idx: idx })); },
   // weekly repeat
   async repeatGet(): Promise<Repeat | undefined> { if (TEST) return { enabled: false, weekday: 5, at_time: '20:00:00', tz: 'Asia/Kolkata', title: 'LCL Quiz Night', counts: { cricket: 40 }, prizes: [6, 4, 2, 0.1234] }; const r = await sb.rpc('admin_quiz_repeat_get'); return r.error ? undefined : (r.data as any); },
-  async repeatSet(x: Repeat) { ok(await sb.rpc('admin_quiz_repeat_set', { p: x })); },
+  async repeatSet(x: Repeat) { if (TEST) return; ok(await sb.rpc('admin_quiz_repeat_set', { p: x })); },
 };
 export type FairRow = { id: string; name: string; player: string | null; points: number; answered: number; correct: number; away: number; avg_ms: number; fastest_ms: number; very_fast: number; phones_changed: number; dq: boolean };
 export type ReportRow = { event_id: number; idx: number; title: string; paid: boolean; kind: string; q: string; options: Opt[]; answer: string; reports: number; notes: { name: string; note: string | null }[]; picks: Record<string, number>; in_bank: boolean };
 export type Repeat = { enabled: boolean; weekday: number; at_time: string; tz: string; title: string; counts: Record<string, number>; prizes: number[] };
 export type QuizResult = { id: number; title: string; at: string; questions: number; players: number; prizes: number[]; top: { name: string; player: string | null; key: string | null; points: number }[] };
 export const quizPublic = {
-  async season(): Promise<{ name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean }[]> { if (TEST) return []; const r = await sb.rpc('quiz_season'); return r.error ? [] : (r.data as any) || []; },
-  async results(): Promise<QuizResult[]> { if (TEST) return []; const r = await sb.rpc('quiz_results_public'); return r.error ? [] : (r.data as any) || []; },
+  async season(): Promise<{ name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean }[]> { if (TEST) return T_BOARD.map((r, i) => ({ name: r.name, player: r.player, points: r.points, quizzes: 1, wins: i ? 0 : 1, podiums: i < 3 ? 1 : 0, me: r.me })); const r = await sb.rpc('quiz_season'); return r.error ? [] : (r.data as any) || []; },
+  async results(): Promise<QuizResult[]> { if (TEST) return T_RESULTS; const r = await sb.rpc('quiz_results_public'); return r.error ? [] : (r.data as any) || []; },
   async honours(): Promise<{ player_key: string; title: string; at: string; rnk: number }[]> { if (TEST) return []; const r = await sb.rpc('quiz_honours'); return r.error ? [] : (r.data as any) || []; },
 };
 
@@ -121,3 +121,19 @@ export const DEMO_CRICKET: QQ[] = [
   { session: 2, kind: 'kerala', q: 'What is the state bird of Kerala?', q_ml: 'കേരളത്തിന്റെ സംസ്ഥാന പക്ഷി ഏതാണ്?', options: [{ id: 'a', t: 'Peacock', ml: 'മയിൽ' }, { id: 'b', t: 'Great hornbill', ml: 'മലമുഴക്കി വേഴാമ്പൽ' }, { id: 'c', t: 'Kingfisher', ml: 'പൊന്മാൻ' }, { id: 'd', t: 'Malabar trogon', ml: 'തീക്കാക്ക' }], answer: 'b', read_secs: 4 },
   { session: 2, kind: 'cricket', q: 'What does LBW stand for?', options: [{ id: 'a', t: 'Leg Behind Wicket' }, { id: 'b', t: 'Leg Before Wicket' }, { id: 'c', t: 'Left Bat Wide' }, { id: 'd', t: 'Leg Beside Wicket' }, { id: 'e', t: 'Last Ball Wicket' }], answer: 'b', read_secs: 3 },
 ];
+
+// sample data for the local test build only (never used on the live site)
+const T_EVENTS = () => { const n = Date.now(), iso = (t: number) => new Date(t).toISOString();
+  return [
+    { id: 3, title: 'LCL Quiz Night', starts_at: iso(n + 26 * 36e5), ends_at: iso(n + 26 * 36e5 + 11 * 6e4), audience: 'all', questions: 40, players: 0, sessions: [{ no: 1, name: 'Real cricket' }], prizes: [6, 4, 2, 0.1234], paid_at: null, paused: false, cancelled: false, pay_hold: false, auto: true, reports: 0 },
+    { id: 2, title: 'Admin test — LCL Quiz Night', starts_at: iso(n - 2 * 6e4), ends_at: iso(n + 6 * 6e4), audience: 'admins', questions: 30, players: 5, sessions: [{ no: 1, name: 'Real cricket' }], prizes: [], paid_at: null, paused: false, cancelled: false, pay_hold: false, auto: false, reports: 0 },
+    { id: 1, title: 'LCL Quiz Night', starts_at: iso(n - 20 * 6e4), ends_at: iso(n - 10 * 6e4), audience: 'all', questions: 40, players: 18, sessions: [{ no: 1, name: 'Real cricket' }], prizes: [6, 4, 2, 0.1234], paid_at: null, paused: false, cancelled: false, pay_hold: false, auto: false, reports: 1 },
+  ]; };
+const T_BOARD: BoardRow[] = [['Sabir', 'Sabir', 3420, 2100], ['Vipin', 'Vipin', 3180, 2650], ['Fasal', null, 2990, 2400], ['Althaf', 'Althaf', 2610, 3100], ['Nihal', null, 2200, 3300]].map(([name, player, points, avg], i) => ({ name: name as string, player: player as string | null, points: points as number, correct: 18 - i * 2, avg_ms: avg as number, away: i === 3 ? 1 : 0, me: false }));
+const T_FAIR: FairRow[] = [
+  { id: 'u1', name: 'Sabir', player: 'Sabir', points: 3420, answered: 20, correct: 18, away: 0, avg_ms: 2100, fastest_ms: 1400, very_fast: 0, phones_changed: 0, dq: false },
+  { id: 'u2', name: 'Vipin', player: 'Vipin', points: 3180, answered: 20, correct: 16, away: 0, avg_ms: 2650, fastest_ms: 1300, very_fast: 0, phones_changed: 0, dq: false },
+  { id: 'u3', name: 'Fasal', player: null, points: 2990, answered: 19, correct: 15, away: 0, avg_ms: 900, fastest_ms: 600, very_fast: 9, phones_changed: 1, dq: false },
+  { id: 'u4', name: 'Althaf', player: 'Althaf', points: 2610, answered: 20, correct: 14, away: 2, avg_ms: 3100, fastest_ms: 1800, very_fast: 0, phones_changed: 0, dq: false }];
+const T_REPORTS: ReportRow[] = [{ event_id: 1, idx: 7, title: 'LCL Quiz Night', paid: false, kind: 'cricket', q: 'Who has scored the most runs in men’s ODI cricket?', options: [{ id: 'a', t: 'Sachin Tendulkar' }, { id: 'b', t: 'Virat Kohli' }, { id: 'c', t: 'Kumar Sangakkara' }, { id: 'd', t: 'Ricky Ponting' }], answer: 'a', reports: 2, notes: [{ name: 'Vipin', note: 'Please check — I think this changed recently' }, { name: 'Nihal', note: null }], picks: { a: 11, b: 5, c: 1, d: 1 }, in_bank: true }];
+const T_RESULTS: QuizResult[] = [{ id: 1, title: 'LCL Quiz Night', at: new Date(Date.now() - 864e5).toISOString(), questions: 40, players: 18, prizes: [6, 4, 2, 0.1234], top: T_BOARD.map(r => ({ name: r.name, player: r.player, key: null, points: r.points })) }];

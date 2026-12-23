@@ -44,14 +44,15 @@ export function FairPlay({ e, onDone }: { e: any; onDone: () => void }) {
   const flag = (r: FairRow) => [r.away && `left the screen ${r.away}×`, r.very_fast >= 2 && `${r.very_fast} right answers under 1.2 s`, r.correct >= 3 && r.avg_ms < 2000 && `average ${sec(r.avg_ms)}`, r.phones_changed && `changed phone ${r.phones_changed}×`].filter(Boolean) as string[];
   const dq = async (r: FairRow) => { const on = !r.dq; const why = on ? prompt(`Disqualify ${r.name}? They drop out of the results and get no prize. Reason (optional):`) : ''; if (on && why === null) return;
     try { await quizAdmin.dq(e.id, r.id, on, why || undefined); await load(); onDone(); } catch (x) { err(x); } };
-  return <div className="mt-2 overflow-x-auto rounded-lg bg-card2 p-2 text-[12.5px]">
+  return <div className="mt-2 rounded-lg bg-card2 p-2 text-[12.5px]">
     <p className="mb-1.5 text-[11.5px] text-mute">Flags are only hints — a very good player can be fast. Disqualified players drop out of the results, the season table and the prizes.</p>
-    <table className="w-full min-w-[520px]"><thead><tr className="text-left text-[11px] uppercase text-mute"><th className="py-1">Player</th><th>Pts</th><th>Right</th><th>Avg</th><th>Fastest</th><th>Hints</th><th /></tr></thead>
-      <tbody>{rows.map(r => { const f = flag(r); return <tr key={r.id} className={`border-t border-line/50 ${r.dq ? 'opacity-50 line-through' : ''}`}>
-        <td className="py-1.5 pr-2"><b>{r.name}</b>{r.player ? <span className="text-mute"> ({r.player})</span> : ''}</td><td className="text-gold">{r.points}</td>
-        <td>{r.correct}/{r.answered}</td><td>{r.avg_ms ? sec(r.avg_ms) : '–'}</td><td>{r.fastest_ms ? sec(r.fastest_ms) : '–'}</td>
-        <td className="no-underline">{f.length ? <span className="inline-flex items-center gap-1 text-gold"><AlertTriangle size={12} />{f.join(' · ')}</span> : <span className="text-pitch">OK</span>}</td>
-        <td className="text-right"><button className={`btn-ghost btn-sm ${r.dq ? '' : 'text-red'}`} disabled={!!e.paid_at} onClick={() => dq(r)}>{r.dq ? 'Undo' : 'Disqualify'}</button></td></tr>; })}</tbody></table>
+    <div className="space-y-1.5">{rows.map(r => { const f = flag(r); return <div key={r.id} className={`rounded-lg bg-card p-2.5 ${r.dq ? 'opacity-60' : ''}`}>
+      <div className="flex items-center gap-2"><span className="min-w-0 flex-1"><b className={r.dq ? 'line-through' : ''}>{r.name}</b>{r.player ? <span className="text-mute"> ({r.player})</span> : ''}{r.dq && <span className="ml-1 text-[11px] font-bold text-red">DISQUALIFIED</span>}</span>
+        <span className="score text-[17px] text-gold">{r.points}</span>
+        <button className={`btn-ghost btn-sm ${r.dq ? '' : 'text-red'}`} disabled={!!e.paid_at} onClick={() => dq(r)}>{r.dq ? 'Undo' : 'Disqualify'}</button></div>
+      <div className="mt-0.5 text-[11.5px] text-sub">{r.correct}/{r.answered} right · average {r.avg_ms ? sec(r.avg_ms) : '–'} · fastest {r.fastest_ms ? sec(r.fastest_ms) : '–'}</div>
+      <div className="mt-0.5 text-[11.5px]">{f.length ? <span className="inline-flex items-start gap-1 text-gold"><AlertTriangle size={12} className="mt-0.5 shrink-0" />{f.join(' · ')}</span> : <span className="text-pitch">✓ Nothing unusual</span>}</div>
+    </div>; })}</div>
   </div>;
 }
 
