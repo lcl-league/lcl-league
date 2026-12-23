@@ -1,3 +1,4 @@
+import { COLOR, FRAME, TITLE_OF, useMyLooks } from '../lib/more';
 import { AdminSponsors } from '../components/Sponsors';
 import { NextSeason, SeasonLocks } from '../components/AdminExtras';
 import { lazyR } from '../lib/lazy';
@@ -19,6 +20,9 @@ import { MissingPhotos } from '../components/MissingPhotos';
 const AdminGames = lazyR(() => import('../components/AdminGames'));
 const AdminQuiz = lazyR(() => import('../components/AdminQuiz'));
 import PushCard from '../components/PushCard';
+import QuickResultAdmin from '../components/QuickResultAdmin';
+const GoldReport = lazyR(() => import('../components/GoldReport'));
+const DataChecks = lazyR(() => import('../components/Legacy').then(m => ({ default: m.DataChecks })));
 const TodayPosters = lazyR(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
 
 // ---------------- global search ----------------
@@ -112,7 +116,7 @@ function EmailField({ current }: { current: string }) {
 
 export function Profile() {
   const { profile, session, photo: own, refresh, signOut, isAdmin } = useAuth();
-  const { p: me } = useMyPlayer(); const { M } = useData();
+  const { p: me } = useMyPlayer(); const { M } = useData(); const looks = useMyLooks();
   const photo = own || (me && M ? photoOf(M, me) : null);
   const [name, setName] = useState(profile?.full_name || '');
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState(''), [wallet, setWallet] = useState<any>(null);
@@ -126,10 +130,10 @@ export function Profile() {
     <div className="space-y-5">
       <section className="relative overflow-hidden rounded-3xl hero-navy p-6 sm:p-8 shadow-glass">
         <div className="relative flex flex-col items-center gap-5 sm:flex-row">
-          <div className="relative"><Avatar src={photo} name={profile?.full_name || 'You'} size={112} className="ring-4 ring-gold/50" />
+          <div className="relative"><Avatar src={photo} name={profile?.full_name || 'You'} size={112} className={looks?.worn?.frame ? FRAME[looks.worn.frame] : 'ring-4 ring-gold/50'} />
             <button className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-full bg-gold text-[#1a1203] shadow-glow" onClick={() => file.current?.click()} aria-label="Change photo">{busy === 'photo' ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}</button>
             <input ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></div>
-          <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className="font-disp text-[40px] font-extrabold uppercase leading-none">{profile?.full_name || 'LCL fan'}</h1><div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
+          <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className={`font-disp text-[40px] font-extrabold uppercase leading-none ${looks?.worn?.color ? COLOR[looks.worn.color] : ''}`}>{profile?.full_name || 'LCL fan'}</h1>{looks?.worn?.title && <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold">{TITLE_OF(looks.worn.title)}</span>}<div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
           {wallet && <a href={'#/fantasy?tab=gold'} className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
         </div>
       </section>
@@ -313,7 +317,7 @@ export function Admin() {
         <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Scorecards awaited</div><div className={`score text-[34px] ${awaiting.length ? 'text-gold' : ''}`}>{awaiting.length}</div></div>
         {ov?.totals && <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Alerts pushed</div><div className="score text-[34px]">{ov.totals.pushed}</div></div>}
       </div>
-      {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
+      <QuickResultAdmin awaiting={awaiting} />
       <Suspense fallback={null}><TodayPosters compact /></Suspense>
       <PasswordHelp />
       <MilestonesCard />
@@ -328,6 +332,8 @@ export function Admin() {
       <AdminSponsors />
       <SeasonLocks head={!!(profile as any)?.head_admin} />
       <NextSeason />
+      <Suspense fallback={null}><DataChecks /></Suspense>
+      <Suspense fallback={null}><GoldReport /></Suspense>
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <Link key={t} to={`/manage?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}</span><span className="block text-[12.5px] text-mute">{d}</span></span></Link>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">

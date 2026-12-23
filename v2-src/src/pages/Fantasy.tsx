@@ -245,6 +245,7 @@ function Pools({ pools, fans, showFans }: { pools: Pool[]; fans: { id: string; r
       {fans?.id === p.id && <div className="mt-1.5 divide-y divide-line/40 text-[12px]">{fans.rows.map((r, i) => <div key={i} className="flex justify-between py-1"><span>{r.name}</span><span className="text-mute">{r.entries} entr{r.entries === 1 ? 'y' : 'ies'}{r.paid != null ? ` · paid 🪙${c4(r.paid)}` : ''}</span></div>)}</div>}
     </div>; };
   return <>
+    <Link to="/spend" className="card flex items-center gap-3 border-gold/50 bg-gold/10 p-3 hover:border-gold"><span className="text-[26px]">🛍️</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Spend your Gold</b><span className="block text-[12px] text-sub">Back your team on the support meter · profile frames, titles and name colours</span></span><span className="text-[12px] font-bold text-gold">Open ›</span></Link>
     <Section title="🎁 Reward pools"><p className="mb-2 text-[12px] text-sub">Each pool is shared by the fans who log in during its dates. Your share = pool × your entries ÷ all entries, added automatically the next time you open the site.</p>
       <div className="space-y-2">{live.length ? live.map(card) : <p className="text-[12.5px] text-mute">No pool is collecting right now.</p>}</div></Section>
     {up.length > 0 && <Section title="📅 Upcoming rewards"><div className="space-y-2">{up.map(card)}</div><p className="mt-2 text-[11.5px] text-mute">🎂💍 Every member birthday and wedding anniversary also gets its own pool: log in that day and your share arrives the next day.</p></Section>}

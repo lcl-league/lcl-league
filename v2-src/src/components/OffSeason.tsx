@@ -21,7 +21,7 @@ export function useOffSeason() {
 export default function OffSeason() {
   const { M } = useData(); const off = useOffSeason(); const [info, setInfo] = useState<SiteInfo | null>(null);
   useEffect(() => { if (off) site.get().then(setInfo).catch(() => { }); }, [off]);
-  const t = useMemo(() => M ? toursByDate(M).find((x: any) => /lcl|legendary/i.test(x.name) && x.tier === 1) || null : null, [M]);
+  const t = useMemo(() => M ? toursByDate(M).find((x: any) => /lcl|legendary/i.test(x.name) && x.tier === 1 && x.category === 'Domestic') || null : null, [M]);
   const L = useSeasonLeaders(t);
   if (!off || !M) return null;
   const days = info?.next_season_on ? Math.ceil((Date.parse(info.next_season_on + 'T00:00:00+05:30') - Date.now()) / 864e5) : null;

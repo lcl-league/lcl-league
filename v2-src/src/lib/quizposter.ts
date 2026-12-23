@@ -53,3 +53,5 @@ export async function sharePng(b: Blob, name: string, text: string) {
   if ((navigator as any).canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text }); return; } catch (e: any) { if (e?.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+
+export { base as posterBase, fit as posterFit, center as posterCenter, img as posterImg, blob as posterBlob, W as POSTER_W, H as POSTER_H };

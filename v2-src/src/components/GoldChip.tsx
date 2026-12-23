@@ -5,7 +5,8 @@ import { c4, fx, mineNow, type Wallet } from '../lib/games';
 // Gold balance in the top bar: one tap to the Gold page. Glows when there is mined gold to claim.
 export default function GoldChip() {
   const [w, setW] = useState<Wallet | null>(null), loc = useLocation(), [, tick] = useState(0);
-  useEffect(() => { let dead = false; fx.wallet().then(x => { if (!dead) setW(x); }).catch(() => { }); return () => { dead = true; }; }, [loc.pathname, loc.search]);
+  const [wt, setWt] = useState(0); useEffect(() => { const f = () => setWt(x => x + 1); addEventListener('lcl-wallet', f); return () => removeEventListener('lcl-wallet', f); }, []);
+  useEffect(() => { let dead = false; fx.wallet().then(x => { if (!dead) setW(x); }).catch(() => { }); return () => { dead = true; }; }, [loc.pathname, loc.search, wt]);
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 60e3); return () => clearInterval(t); }, []);
   if (!w) return null;
   const mn = mineNow(w), ready = !!mn && mn.got >= 1;

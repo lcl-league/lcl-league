@@ -35,6 +35,9 @@ const Finale = lazyR(() => import('./pages/Finale'));
 const Compare = lazyR(() => import('./pages/Compare'));
 const Grounds = lazyR(() => import('./pages/Grounds'));
 const Calendar = lazyR(() => import('./pages/Calendar'));
+const HallOfFame = lazyR(() => import('./components/Legacy'));
+const Spend = lazyR(() => import('./pages/Spend'));
+const MyTeam = lazyR(() => import('./pages/MyTeam'));
 const GroundPage = lazyR(() => import('./pages/Grounds').then(m => ({ default: m.GroundPage })));
 const Values = lazyR(() => import('./pages/Values'));
 const AuctionCenter = lazyR(() => import('./pages/AuctionCenter'));
@@ -102,6 +105,9 @@ function Gate() {
           <Route path="compare" element={<Compare />} />
           <Route path="grounds" element={<Grounds />} />
           <Route path="calendar" element={<Calendar />} />
+          <Route path="hall-of-fame" element={<HallOfFame />} />
+          <Route path="spend" element={<Spend />} />
+          <Route path="my-team" element={<MyTeam />} />
           <Route path="grounds/:slug" element={<GroundPage />} />
           <Route path="studio" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />
           <Route path="studio/:id" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />

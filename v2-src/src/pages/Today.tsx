@@ -1,3 +1,4 @@
+import { useQuickResults } from '../lib/more';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronRight, Lock } from 'lucide-react';
@@ -53,6 +54,7 @@ function Step({ done, to, icon, title, sub, cta }: { done: boolean; to: string; 
 }
 
 function MatchCard({ M, G, m, st, teams, cts }: { M: Model; G: Games; m: PMatch; st: { pick: boolean; teams: number; battles: number }; teams: MyTeam[]; cts: CMine[] }) {
+  const { Q } = useQuickResults(); const q = Q[m.match_id];
   const A = teamOf(M, m.team_a), B = teamOf(M, m.team_b), fxr = G.ix.fxById[m.match_id], open = isOpen(m), started = Date.now() >= Date.parse(m.starts_at), r = G.ix.result[m.match_id];
   const pick = G.mine[m.match_id], pp = r ? predPoints(G.ix, pick, r) : null, best = r && teams.length ? Math.max(...teams.map(t => fantasyDetail(G.ix, t, r).total)) : null;
   const battles = [...new Set(cts.filter(c => c.is_me && c.size !== 100).map(c => c.contest_id))].length;
@@ -65,6 +67,7 @@ function MatchCard({ M, G, m, st, teams, cts }: { M: Model; G: Games; m: PMatch;
         <div className="flex flex-col items-center gap-1.5">{B && <TeamBadge t={B} size={50} />}<b className="text-[13.5px] leading-tight text-white">{tcase(m.team_b)}</b></div>
       </div>
       {r && <p className="mt-3 text-center text-[13px] font-semibold text-gold">{tcase(r.text || '')}</p>}
+      {!r && q && <p className="mt-3 text-center text-[13px] font-semibold text-gold">🏁 {q.text}{q.potm ? ` · POTM ${q.potm}` : ''}</p>}
     </div>
     <div className="space-y-2 p-3">
       {open ? <>

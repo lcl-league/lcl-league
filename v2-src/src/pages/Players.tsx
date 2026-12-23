@@ -1,3 +1,4 @@
+import { CareerStory, HofBadge, SeasonWrapped } from '../components/Legacy';
 import { sb } from '../lib/supabase';
 import { quizPublic } from '../lib/quiz';
 import { useEffect, useMemo, useState } from 'react';
@@ -84,7 +85,7 @@ export function PlayerProfile() {
   const { slug = '' } = useParams();
   const { M, fixtures } = useData();
   const { isAdmin } = useAuth();
-  const [tab, setTab] = useState<'overview' | 'batting' | 'bowling' | 'history' | 'tournaments' | 'achievements'>('overview');
+  const [tab, setTab] = useState<'overview' | 'batting' | 'bowling' | 'history' | 'tournaments' | 'achievements' | 'story'>('overview');
   const p = M ? M.playerBySlug.get(slug) : null;
   const data = useMemo(() => {
     if (!M || !p) return null;
@@ -121,6 +122,7 @@ export function PlayerProfile() {
           <Avatar p={p} size={148} className="ring-4 ring-gold/60 shadow-glow" />
           <div className="min-w-0 flex-1 text-center sm:text-left">
             <div className="eyebrow">{cleanRole(prof?.role) || data.card?.role || 'Player'}{prof?.jersey ? ` · #${prof.jersey}` : ''}{data.card ? ` · ${data.card.level}` : ''}</div>
+            <div className="mt-1.5 flex flex-wrap justify-center gap-2 sm:justify-start"><HofBadge p={p} /><SeasonWrapped p={p} /></div>
             <h1 className="font-disp text-[42px] sm:text-[56px] font-extrabold uppercase leading-none tracking-wide">{p.name}</h1>
             {prof?.full && prof.full.toLowerCase() !== p.name.toLowerCase() && <div className="mt-1 text-white/70">{prof.full}</div>}
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
@@ -142,8 +144,9 @@ export function PlayerProfile() {
         <Stat label="Wickets" value={n0(C.w)} accent /><Stat label="Bowl avg" value={fx(C.bavg, 1)} /><Stat label="Economy" value={fx(C.econ, 2)} /><Stat label="POTM" value={n0(C.potm)} />
       </div>}
 
-      <div className="seg w-full">{([['overview', 'Overview'], ['batting', 'Batting'], ['bowling', 'Bowling'], ['history', 'Match history'], ['tournaments', 'Tournaments'], ['achievements', 'Records & achievements']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="seg w-full">{([['overview', 'Overview'], ['batting', 'Batting'], ['bowling', 'Bowling'], ['history', 'Match history'], ['tournaments', 'Tournaments'], ['achievements', 'Records & achievements'], ['story', 'Story']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
 
+      {tab === 'story' && <CareerStory p={p} />}
       {tab === 'overview' && <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
           <Section title="Last 20 matches" eyebrow="Performance">

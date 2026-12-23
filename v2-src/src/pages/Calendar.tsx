@@ -1,3 +1,4 @@
+import { useQuickResults } from '../lib/more';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Clock, Gavel } from 'lucide-react';
@@ -21,6 +22,24 @@ function umpireTeam(M: Model, u?: string) {
   const s = norm(u); if (!s) return null;
   const T = [...M.teams.values()] as any[];
   return T.find(t => norm(t.code) === s || norm(t.name) === s) || (IPL[s] ? T.find(t => norm(t.name) === IPL[s]) : null) || null;
+}
+
+// .ics file: upcoming matches (and umpire duties for the chosen team) for the phone's own calendar app
+function icsFile(M: Model, fx: Fixture[], team: string, teamName: string) {
+  const z = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const esc = (t: string) => t.replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const now = z(new Date()), ev: string[] = [];
+  fx.filter(f => f.status === 'upcoming' && f.start).forEach(f => {
+    const ut = umpireTeam(M, f.umpire), duty = team !== 'all' && ut?.code === team, plays = team === 'all' || f.A.code === team || f.B.code === team;
+    if (!plays && !duty) return;
+    const end = new Date(+f.start! + 90 * 6e4);
+    const title = (duty && !plays ? '🔨 Umpire duty: ' : '🏏 ') + `${f.A.name} v ${f.B.name}`;
+    const desc = `${f.T?.name || f.tournament}${f.title ? ' · ' + f.title : ''}${f.umpire ? `\nUmpire duty: ${ut ? ut.name : f.umpire}` : ''}\nhttps://lcl-league.github.io/lcl-league/#/calendar`;
+    ev.push(['BEGIN:VEVENT', `UID:${f.id}-${team}@lcl-league`, `DTSTAMP:${now}`, `DTSTART:${z(f.start!)}`, `DTEND:${z(end)}`, `SUMMARY:${esc(title)}`, `DESCRIPTION:${esc(desc)}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT60M', `DESCRIPTION:${esc(title)}`, 'END:VALARM', 'END:VEVENT'].join('\r\n'));
+  });
+  const cal = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LCL//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:LCL${team === 'all' ? '' : ' · ' + teamName}`, ...ev, 'END:VCALENDAR'].join('\r\n');
+  return { n: ev.length, blob: new Blob([cal], { type: 'text/calendar' }) };
 }
 const sameTeam = (t: any, code: string) => code === 'all' || t?.code === code;
 
@@ -56,12 +75,13 @@ export default function Calendar() {
   const nextDuty = team !== 'all' ? fixtures.find(f => !f.result && f.status === 'upcoming' && sameTeam(umpireTeam(M, f.umpire), team)) : null;
 
   return <div className="space-y-5">
-    <PageHead eyebrow="Fixtures & results" title="Calendar" sub="Every match day at a glance — tap a day for its results, times and umpire duty." />
+    <PageHead eyebrow="Fixtures & results" title="Calendar" sub="Every match day at a glance — tap a day for its results, times and umpire duty. Choose your team, then “Add to my calendar” to put its matches and umpire duties in your phone’s calendar, with a reminder an hour before." />
     <div className="flex flex-wrap items-center gap-2">
       <select className="select h-10 min-w-0 flex-1 sm:max-w-xs" value={team} onChange={e => set({ team: e.target.value })} aria-label="Team">
         <option value="all">All teams</option>{teams.map((t: any) => <option key={t.code} value={t.code}>{t.name}</option>)}
       </select>
       <button className="btn-ghost btn-sm" onClick={() => set({ d: today })}>Today</button>
+      <button className="btn-gold btn-sm" onClick={() => { const tn = (teams.find((t: any) => t.code === team) as any)?.name || ''; const r = icsFile(M, fixtures, team, tn); if (!r.n) { alert('No upcoming matches to add.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = `LCL${tn ? ' ' + tn : ''} matches.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }}>📲 Add to my calendar</button>
     </div>
     {nextDuty && <div className="card flex items-center gap-3 border-gold/50 bg-gold/10 p-3"><Gavel size={18} className="text-gold" /><span className="text-[13px]">Next umpire duty: <b>{nextDuty.A.name} v {nextDuty.B.name}</b> · {new Date(nextDuty.date + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}{nextDuty.start ? ` · ${tfmt(nextDuty.start)}` : ''}</span></div>}
 
@@ -104,10 +124,11 @@ function ResultRow({ m }: { m: any }) {
 }
 
 function FixtureRow({ M, f, duty }: { M: Model; f: Fixture; duty: boolean }) {
-  const ut = umpireTeam(M, f.umpire), started = f.status !== 'upcoming';
+  const ut = umpireTeam(M, f.umpire), started = f.status !== 'upcoming'; const { Q } = useQuickResults(); const q = started ? Q[f.id] : null;
   return <div className={`card p-3 ${duty ? 'border-gold/60' : ''}`}>
     <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-mute"><span className="min-w-0 truncate font-semibold uppercase tracking-wider">{f.T?.name || f.tournament}{f.title ? ` · ${f.title}` : ''}</span><span className="rounded-full bg-gold/15 px-2 py-0.5 font-bold text-gold">{started ? 'Scorecard coming' : 'Upcoming'}</span></div>
-    {[f.A, f.B].map((t: any, i) => <div key={i} className="flex items-center gap-2.5 py-0.5"><TeamBadge t={t} size={28} /><span className="min-w-0 flex-1 truncate text-[14px]">{t.name}</span></div>)}
+    {[f.A, f.B].map((t: any, i) => <div key={i} className="flex items-center gap-2.5 py-0.5"><TeamBadge t={t} size={28} /><span className={`min-w-0 flex-1 truncate text-[14px] ${q?.winner && q.winner.toUpperCase().replace('GAINTS', 'GIANTS') === String(t.raw || t.name).toUpperCase().replace('GAINTS', 'GIANTS') ? 'font-bold' : ''}`}>{t.name}</span></div>)}
+    {q && <div className="mt-1.5 text-[12.5px] font-semibold text-gold">🏁 {q.text}{q.potm ? ` · Player of the Match: ${q.potm}` : ''}</div>}
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-2 text-[12.5px]">
       {started ? <span className="text-mute">Scorecard due by <b className="text-sub">{dueBy(f.start)}</b></span>
         : <span className="flex items-center gap-1 text-sub"><Clock size={13} />{f.start ? tfmt(f.start) : 'Time to be confirmed'}</span>}

@@ -1,3 +1,4 @@
+import { useQuickResults } from '../lib/more';
 import { Link } from 'react-router-dom';
 import { Calendar, Clock, Trophy } from 'lucide-react';
 import { oversOf, resultText, teamScore, type Fixture, type Match } from '../lib/data';
@@ -39,6 +40,7 @@ export const dueBy = (start: Date | null) => start ? new Date(+start + 7 * 864e5
 // fixture card: upcoming, or waiting for its scorecard
 export function FixtureCard({ f }: { f: Fixture }) {
   const live = f.status === 'live', awaiting = f.status === 'awaiting';
+  const { Q } = useQuickResults(); const q = awaiting ? Q[f.id] : null;
   const inner = (
     <>
       <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-mute">
@@ -56,7 +58,7 @@ export function FixtureCard({ f }: { f: Fixture }) {
       </div>
       {f.result ? <div className="mt-3 border-t border-line pt-2 text-center text-[12.5px] font-semibold text-gold">{resultText(f.result)}</div>
         : live ? <div className="mt-3 border-t border-line pt-2 text-center text-[12px] text-mute">Playing now. The full scorecard appears here once the match report is uploaded.</div>
-        : awaiting ? <div className="mt-3 border-t border-line pt-2 text-center text-[12px] text-mute">Scorecard due by <b className="text-sub">{dueBy(f.start)}</b></div>
+        : awaiting ? <div className="mt-3 border-t border-line pt-2 text-center text-[12px] text-mute">{q && <div className="mb-1 text-[12.5px] font-semibold text-gold">🏁 {q.text}{q.potm ? ` · POTM ${q.potm}` : ''}</div>}Scorecard due by <b className="text-sub">{dueBy(f.start)}</b></div>
         : <div className="mt-3 flex items-center justify-center gap-3 border-t border-line pt-2 text-[12px] text-mute">
             {f.start ? <span className="flex items-center gap-1"><Clock size={12} />Starts {dday(f.date)} {tfmt(f.start)}</span> : <span className="flex items-center gap-1"><Calendar size={12} />Date to be confirmed</span>}
             {f.umpire && <span>· Umpire duty: {f.umpire}</span>}
