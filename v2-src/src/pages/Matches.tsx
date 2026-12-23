@@ -48,6 +48,7 @@ export default function Matches() {
   return (
     <div className="space-y-5">
       <PageHead eyebrow="Fixtures & results" title="Matches" sub={`${M.matches.length.toLocaleString()} matches since 2020, every one with its result — most with a full scorecard.`}>
+        <Link to="/calendar" className="btn-ghost btn-sm mb-2 inline-flex">📅 Calendar view</Link>
         <Seg label="Match list" value={view} onChange={v => setSp({ view: v })} options={[['upcoming', `Upcoming (${fixtures.filter(x => x.status === 'upcoming').length})`], ['results', 'Completed'], ...(live.length ? [['pending', `Scorecard coming (${live.length})`] as [string, string]] : [])]} />
       </PageHead>
       {view === 'pending' && (live.length ? <div className="grid gap-3 md:grid-cols-2">{live.map(x => <FixtureCard key={x.id} f={x} />)}</div>

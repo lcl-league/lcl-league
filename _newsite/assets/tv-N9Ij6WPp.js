@@ -1,1 +1,0 @@
-import{aU as t}from"./index-CE4luI0a.js";const e={name:"tv",size:24,node:[["path",{d:"m17 2-5 5-5-5",key:"16satq"}],["rect",{width:"20",height:"15",x:"2",y:"7",rx:"2",key:"1e6viu"}]]};e.node;const o=t(e);export{o as T};

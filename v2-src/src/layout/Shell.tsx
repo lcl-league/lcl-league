@@ -6,7 +6,7 @@ import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins } from 'lucide-react';
+import { CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins } from 'lucide-react';
 import { LOGO, Avatar, Loading } from '../components/ui';
 import { useMyPlayer } from '../components/MyPlayer';
 import { InstallButton } from '../components/Install';
@@ -15,7 +15,7 @@ import { api } from '../lib/supabase';
 import { photoOf, useData } from '../lib/data';
 
 export const NAV: [string, string, any][] = [
-  ['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/tournaments', 'Tournaments', Trophy],
+  ['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/calendar', 'Calendar', CalendarRange], ['/tournaments', 'Tournaments', Trophy],
   ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
   ['/records', 'Records', Activity], ['/grounds', 'Grounds', MapPin], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/finale', 'Season Finale', Trophy], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel], ['/rules', 'Rule Book', ScrollText], ['/family', 'Family Corner', HeartHandshake], ['/studio', 'Creative Studio', Wand2]
 ];
