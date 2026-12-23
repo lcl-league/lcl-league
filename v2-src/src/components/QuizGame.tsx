@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Clock, EyeOff, Share2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { winnersPoster, sharePng } from '../lib/quizposter';
+import { buzz, canVibrate, flash, tone, unlockSound } from '../lib/sound';
 import type { Adapter, BoardRow, Live, QView, Reveal, ReviewQ } from '../lib/quiz';
 import { REVEAL } from '../lib/quizgen';
 
@@ -11,9 +12,6 @@ type Phase = { k: 'lobby' } | { k: 'read' | 'answer' | 'reveal'; i: number } | {
 const fmt = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
 
 // little sounds made in the browser (no files): ticks in the last 3 seconds, a chime or a buzz at the answer
-let AC: AudioContext | null = null;
-function tone(f: number, ms: number, type: OscillatorType = 'sine', vol = 0.12) { try { AC = AC || new (window.AudioContext || (window as any).webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.value = vol; o.connect(g); g.connect(AC.destination); const t = AC.currentTime; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000); o.start(t); o.stop(t + ms / 1000); } catch { /* no sound */ } }
-const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* */ } };
 
 // list of all questions with the right answer and what you picked (after the quiz)
 export function ReviewList({ items, onReport }: { items: ReviewQ[]; onReport?: (idx: number) => Promise<boolean> }) {
@@ -86,11 +84,11 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
   // sounds and vibration: tick in the last 3 seconds, chime or buzz when the answer shows
   const lastTick = useRef(''); useEffect(() => {
     if (!sound) return;
-    if (phase.k === 'answer') { const s = S[idx], sec = Math.ceil((s.close - now) / 1000), k = idx + ':' + sec; if (sec <= 3 && sec >= 1 && lastTick.current !== k) { lastTick.current = k; tone(sec === 1 ? 990 : 880, 90, 'square', 0.06); } }
+    if (phase.k === 'answer') { const s = S[idx], sec = Math.ceil((s.close - now) / 1000), k = idx + ':' + sec; if (sec <= 3 && sec >= 1 && lastTick.current !== k) { lastTick.current = k; if (!canVibrate()) flash('gold'); else buzz(30); tone(sec === 1 ? 990 : 880, 90, 'square', 0.06); } }
   }, [now]);
   const rung = useRef<Record<number, boolean>>({}); useEffect(() => {
     if (phase.k !== 'reveal' || !rv[idx] || rung.current[idx]) return; rung.current[idx] = true; const r = rv[idx];
-    if (r.correct) { if (sound) { tone(784, 120); setTimeout(() => tone(1047, 180), 120); } buzz(60); } else { if (sound) tone(180, 260, 'sawtooth', 0.08); buzz([90, 60, 90]); }
+    if (r.correct) { if (sound) { tone(784, 120); setTimeout(() => tone(1047, 180), 120); } buzz(60); flash('green'); } else { if (sound) tone(180, 260, 'sawtooth', 0.08); buzz([90, 60, 90]); flash('red'); }
   }, [phase.k, idx, rv]);
   const [review, setReview] = useState<ReviewQ[] | null>(null), [posting, setPosting] = useState(false);
 
@@ -125,6 +123,8 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
         <li>🚫 Don’t leave this screen: switching apps or tabs scores <b className="text-ink">0</b> for that question.</li>
         <li>🔒 Your name is printed on every question.</li>
       </ul>
+      <button className="btn-ghost btn-sm mt-4" onClick={() => { unlockSound(); setSound(true); try { localStorage.setItem('lcl.quiz.sound', '1'); } catch { /* */ } tone(784, 120); setTimeout(() => tone(1047, 180), 130); buzz(80); flash('green'); }}>🔊 Test sound{canVibrate() ? ' & vibration' : ''}</button>
+      <p className="mt-1 text-[11.5px] text-mute">No sound? Turn the volume up{/iPhone|iPad/.test(navigator.userAgent) ? ' and check the silent switch' : ''}. {canVibrate() ? '' : 'This phone doesn’t let websites vibrate, so the screen flashes instead.'}</p>
     </div>;
   } else if (phase.k === 'final') {
     body = <div className="flex-1 overflow-y-auto p-5">

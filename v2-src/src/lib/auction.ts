@@ -106,9 +106,9 @@ export function useAuction(id: number) {
   return { st, err, live: rt, reload: load, take, left, serverNow, reacts, react };
 }
 
-// little sounds made in the browser: a bid "tick", a warning beep and the hammer
-let AC: AudioContext | null = null;
-export function tone(f: number, ms: number, type: OscillatorType = 'sine', vol = 0.1) { try { AC = AC || new (window.AudioContext || (window as any).webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; o.connect(g); g.connect(AC.destination); const t = AC.currentTime; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000); o.start(t); o.stop(t + ms / 1000); } catch { /* no sound */ } }
+// little sounds made in the browser: a bid "tick", a warning beep and the hammer (shared sound system: lib/sound.ts)
+import { tone } from './sound';
+export { tone };
 export const sounds = {
   bid: () => { tone(880, 90, 'triangle', 0.08); setTimeout(() => tone(1175, 120, 'triangle', 0.08), 90); },
   warn: () => tone(660, 120, 'square', 0.05),

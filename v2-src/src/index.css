@@ -121,3 +121,5 @@ html, body { overflow-x: clip; }
 .auc-float { animation: auc-float 3.1s ease-out forwards; }
 @keyframes auc-pulse { 50% { transform: scale(1.08); } }
 .auc-pulse { display: inline-block; animation: auc-pulse .8s ease-in-out infinite; }
+.sound-flash { position: fixed; inset: 0; z-index: 200; pointer-events: none; animation: sound-flash .65s ease-out forwards; }
+@keyframes sound-flash { from { opacity: 1; } to { opacity: 0; } }
