@@ -197,7 +197,19 @@ const BB = {
     six: ['{bw} to {bt}, SIX! Launched into the stands!', '{bw} to {bt}, SIX! That’s huge!', '{bw} to {bt}, SIX! Clean strike, all the way.', '{bw} to {bt}, SIX! Out of the ground!'],
     nb: ['{bw} to {bt}, NO-BALL! {r} off the bat and an extra run.', 'No-ball from {bw} — {bt} gets {r} plus one extra.'],
     over: 'End of over {n}: {runs} run{s} · {team} {score}',
-    bat: '{bt} {r} ({b})', maiden: 'A maiden over from {bw}!', big: 'Expensive over — {runs} runs off {bw}!', batter: 'the batter', fifty: '{bt} brings up his FIFTY!', overT: 'Over {n}', by: 'bowled by {bw}'
+    bat: '{bt} {r} ({b})', maiden: 'A maiden over from {bw}!', big: 'Expensive over — {runs} runs off {bw}!', batter: 'the batter', fifty: '{bt} brings up his FIFTY!', overT: 'Over {n}', by: 'bowled by {bw}',
+    b2b: ['Back-to-back boundaries!', 'Another one! Two in a row.', 'Consecutive boundaries — {bw} under pressure.'],
+    three6: ['Three sixes in the over — carnage!', 'That’s three maximums this over!'],
+    hatBall: ['{bw} is on a HAT-TRICK! Two in two.', 'Two in two for {bw} — the hat-trick ball is next!'],
+    hatTrick: ['HAT-TRICK! {bw} has done it — three in three!'],
+    newBoundary: ['The new batter is off the mark in style!', 'What a way to get off the mark!'],
+    revenge: ['{bw} has the last laugh after that boundary!', 'Revenge for {bw}!'],
+    dots: ['Pressure building — {n} dot balls in a row.', '{n} dots on the trot. The batters need to break free.'],
+    need: ['{team} need {need} off {left}.', 'Equation: {need} from {left}.'],
+    win: ['AND THAT’S THE MATCH! {bt} finishes it in style.', 'That seals it! {team} get home — {bt} with the winning runs.'],
+    winSix: ['FINISHED WITH A SIX! {bt} ends it in style — {team} win!'],
+    lastOver: ['Last over: {team} need {need}. Here we go…', 'Final over — {need} needed. Tension!'],
+    lastBallWin: ['Off the very last ball!'],
   },
   ml: {
     dot: ['{bw}-ന്റെ പന്തിൽ {bt}, റൺ ഇല്ല.', '{bw}-ന്റെ പന്തിൽ {bt}, ഡോട്ട് ബോൾ — മികച്ച പന്ത്.', '{bw}-ന്റെ പന്തിൽ {bt}, ബീറ്റൺ! ഒന്നും നടന്നില്ല.', '{bw}-ന്റെ പന്തിൽ {bt}, ബൗളറിലേക്ക് തന്നെ പ്രതിരോധിച്ചു.'],
@@ -208,10 +220,23 @@ const BB = {
     six: ['{bw}-ന്റെ പന്തിൽ {bt}, സിക്സ്! പന്ത് ഗാലറിയിലേക്ക്!', '{bw}-ന്റെ പന്തിൽ {bt}, സിക്സ്! കൂറ്റൻ അടി!', '{bw}-ന്റെ പന്തിൽ {bt}, സിക്സ്! ക്ലീൻ ഹിറ്റ്, നേരെ പുറത്ത്.', '{bw}-ന്റെ പന്തിൽ {bt}, സിക്സ്! ഗ്രൗണ്ടിന് പുറത്തേക്ക്!'],
     nb: ['{bw}-ന്റെ പന്തിൽ {bt}, നോ-ബോൾ! ബാറ്റിൽ നിന്ന് {r}, ഒപ്പം ഒരു എക്സ്ട്രാ റൺ.', '{bw}-ന്റെ നോ-ബോൾ — {bt}-ന് {r} റൺസും ഒരു എക്സ്ട്രായും.'],
     over: 'ഓവർ {n} കഴിഞ്ഞു: {runs} റൺസ് · {team} {score}',
-    bat: '{bt} {r} ({b})', maiden: '{bw}-ന്റെ മെയ്ഡൻ ഓവർ!', big: 'വിലയേറിയ ഓവർ — {bw} വഴങ്ങിയത് {runs} റൺസ്!', batter: 'ബാറ്റർ', fifty: '{bt}-ന് അർധസെഞ്ചുറി!', overT: 'ഓവർ {n}', by: 'ബൗളർ: {bw}'
+    bat: '{bt} {r} ({b})', maiden: '{bw}-ന്റെ മെയ്ഡൻ ഓവർ!', big: 'വിലയേറിയ ഓവർ — {bw} വഴങ്ങിയത് {runs} റൺസ്!', batter: 'ബാറ്റർ', fifty: '{bt}-ന് അർധസെഞ്ചുറി!', overT: 'ഓവർ {n}', by: 'ബൗളർ: {bw}',
+    b2b: ['തുടർച്ചയായ ബൗണ്ടറികൾ!', 'വീണ്ടും! തുടർച്ചയായി രണ്ടാമത്തേത്.', 'തുടർ ബൗണ്ടറികൾ — {bw} സമ്മർദ്ദത്തിൽ.'],
+    three6: ['ഓവറിൽ മൂന്ന് സിക്സറുകൾ — വെടിക്കെട്ട്!', 'ഈ ഓവറിൽ മൂന്നാമത്തെ സിക്സ്!'],
+    hatBall: ['{bw} ഹാട്രിക്കിനരികെ! രണ്ട് പന്തിൽ രണ്ട് വിക്കറ്റ്.', 'രണ്ടിൽ രണ്ട് — അടുത്തത് ഹാട്രിക് ബോൾ!'],
+    hatTrick: ['ഹാട്രിക്! {bw} അത് നേടി — മൂന്ന് പന്തിൽ മൂന്ന് വിക്കറ്റ്!'],
+    newBoundary: ['പുതിയ ബാറ്റർ ബൗണ്ടറിയോടെ അക്കൗണ്ട് തുറന്നു!', 'എന്തൊരു തുടക്കം!'],
+    revenge: ['ആ ബൗണ്ടറിക്ക് ശേഷം {bw}-ന്റെ മറുപടി!', '{bw}-ന്റെ പ്രതികാരം!'],
+    dots: ['സമ്മർദ്ദം കൂടുന്നു — തുടർച്ചയായി {n} ഡോട്ട് ബോളുകൾ.', 'തുടർച്ചയായി {n} ഡോട്ടുകൾ. ബാറ്റർമാർക്ക് ഒരു റൺ വേണം.'],
+    need: ['{team}-ന് {left}-ൽ {need} വേണം.', 'സമവാക്യം: {left}-ൽ {need}.'],
+    win: ['കളി കഴിഞ്ഞു! {bt} ജയം ഉറപ്പിച്ചു.', 'അതോടെ ജയം! {team} ലക്ഷ്യത്തിലെത്തി — വിജയ റൺസ് {bt}-ന്റെ ബാറ്റിൽ നിന്ന്.'],
+    winSix: ['സിക്സറോടെ ഫിനിഷ്! {bt} കളി തീർത്തു — {team}-ന് ജയം!'],
+    lastOver: ['അവസാന ഓവർ: {team}-ന് {need} വേണം. ഇതാ…', 'അവസാന ഓവർ — {need} വേണം. ആകാംക്ഷ!'],
+    lastBallWin: ['അവസാന പന്തിൽ!'],
   }
 };
 function ballByBall(M: Model, m: any, inn: any, rnd: () => number, pick: (a: string[]) => string, nm: (s: string) => string): Over[] | null {
+  const pick0 = pick, used = new Map<string[], string>(); pick = (a: string[]) => { let x = pick0(a); for (let i = 0; i < 4 && a.length > 1 && x === used.get(a); i++) x = pick0(a); used.set(a, x); return x; };
   const L = BB[LANG], ov: any[] = inn.ov; if (!ov || !ov.length) return null;
   const bats = inn.batting.filter((e: any) => !e.placeholder), K = (x: string) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const solo = !!inn.solo || inn.batting.some((e: any) => /^non striker/i.test(e.name || ''));
@@ -230,6 +255,10 @@ function ballByBall(M: Model, m: any, inn: any, rnd: () => number, pick: (a: str
   if (solo) { const a = seq(bats); if (a && check(a)) who = a; else { const fo = fow.map((f: any) => bats.find((b: any) => K(b.name) === K(f.name))).filter(Boolean); const rest = bats.filter((b: any) => !fo.includes(b)); const c = seq([...fo, ...rest]); if (c && check(c)) who = c; } }
   else { const a = rot(); if (a && check(a)) who = a; }
   const out: Over[] = []; let k = 0; const runsOf = new Map<any, number>();
+  // match situation, for the colour lines
+  const ki = m.innings.indexOf(inn), chase = ki === 1 && m.innings.length === 2 && m.format !== 'Test', target = chase ? m.innings[0].total + 1 : 0, limit = (m.oversLimit || 0) * 6;
+  const team = inn._team?.name || inn.team; let score = 0, legalAll = 0, dotRun = 0, prevBoundary = false, prevWktBowler = '', wktStreak = 0, ballsOfBat = new Map<any, number>(), done = false;
+  const plB = (n: number) => LANG === 'ml' ? `${n} പന്ത്` : `${n} ball${n === 1 ? '' : 's'}`, plR = (n: number) => LANG === 'ml' ? `${n} റൺസ്` : `${n} run${n === 1 ? '' : 's'}`;
   ov.forEach((o: any, i: number) => {
     let legal = 0; const balls: Ball[] = []; const bw = nm(o.bw || '');
     o.b.forEach(() => {
@@ -243,10 +272,28 @@ function ballByBall(M: Model, m: any, inn: any, rnd: () => number, pick: (a: str
       else if (isNb) { text = fill(pick(L.nb), { bw, bt, r: t.r }); kind = 'nb'; }
       else { text = fill(pick(t.r === 0 ? L.dot : t.r === 4 ? L.four : t.r >= 6 ? L.six : t.r === 1 ? L.one : t.r === 2 ? L.two : L.three), { bw, bt }); kind = t.r === 0 ? 'dot' : t.r === 4 ? 'four' : t.r >= 6 ? 'six' : 'run'; }
       if (striker && !isW) { const before = runsOf.get(striker) || 0, now = before + t.r; runsOf.set(striker, now); if (before < 50 && now >= 50) text += ' ' + fill(L.fifty, { bt: striker.name }); }
+      if (done) { balls.push({ lbl, tok: t.tok, text, kind }); return; }
+      // colour from what really happened on this and the previous balls
+      const add = t.r + (isNb || isWd ? 1 : 0); score += add; if (!isNb && !isWd) legalAll++;
+      const bound = !isW && (t.r === 4 || t.r >= 6), extra: string[] = [];
+      if (striker) { const fb = ballsOfBat.get(striker) || 0; ballsOfBat.set(striker, fb + 1); if (bound && fb === 0 && legalAll > 1) extra.push(pick(L.newBoundary)); }
+      if (bound && prevBoundary) extra.push(fill(pick(L.b2b), { bw }));
+      if (t.r >= 6 && balls.filter(x => x.kind === 'six').length === 2) extra.push(pick(L.three6));
+      if (isW) { if (prevBoundary && rnd() < .8) extra.push(fill(pick(L.revenge), { bw })); wktStreak = prevWktBowler === bw ? wktStreak + 1 : 1; prevWktBowler = bw;
+        if (wktStreak === 2) extra.push(fill(pick(L.hatBall), { bw })); if (wktStreak === 3) extra.push(fill(pick(L.hatTrick), { bw })); }
+      else if (!isNb && !isWd) { wktStreak = 0; prevWktBowler = ''; }
+      if (!isW && t.r === 0 && !isNb && !isWd) { dotRun++; if (dotRun === 4 || dotRun === 7) extra.push(fill(pick(L.dots), { n: dotRun })); } else dotRun = 0;
+      if (chase && target) { const need = target - score, left = limit ? limit - legalAll : 0;
+        if (need <= 0) { done = true; const last = limit && left === 0; extra.push(fill(pick(t.r >= 6 ? L.winSix : L.win), { bt: striker ? striker.name : L.batter, team }) + (last ? ' ' + pick(L.lastBallWin) : '')); }
+        else if (limit && left > 0 && (bound || isW) && need <= 30 && left <= 18) extra.push(fill(pick(L.need), { team, need: plR(need), left: plB(left) })); }
+      prevBoundary = bound;
+      if (extra.length) text += ' ' + extra.join(' ');
       balls.push({ lbl, tok: t.tok, text, kind });
     });
     const tag = o.r === 0 && legal >= 6 ? ' ' + fill(L.maiden, { bw }) : o.r >= 18 ? ' ' + fill(L.big, { bw, runs: o.r }) : '';
     const batLine = (o.bt || []).map((b: any) => fill(L.bat, { bt: nm(b[0]), r: b[1], b: b[2] })).join(' · ');
+    const startNeed = chase && target ? target - (o.s - o.r) : 0;
+    if (chase && target && limit && i === Math.ceil(limit / 6) - 1 && startNeed > 0 && balls.length) balls[0] = { ...balls[0], text: fill(pick(L.lastOver), { team, need: plR(startNeed) }) + ' ' + balls[0].text };
     out.push({ n: i + 1, bowler: bw, runs: o.r, score: `${o.s}/${o.w}`, balls, end: fill(L.over, { n: i + 1, runs: o.r, s: o.r === 1 ? '' : 's', team: inn._team?.name || inn.team, score: `${o.s}/${o.w}` }) + (batLine ? ` · ${batLine}` : '') + tag });
   });
   return out;
