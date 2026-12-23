@@ -102,5 +102,13 @@ export const push = {
   async here(): Promise<boolean> { if (!PUSH.supported() || PUSH.perm() !== 'granted') return false; const s = await pushSub(false).catch(() => null); return !!s && s.endpoint === localStorage.getItem('lcl.pushEp'); },
   // every visit: keep this device linked to whoever is signed in (only where the fan turned it on)
   async sync() { if (TEST || !PUSH.supported() || PUSH.perm() !== 'granted' || !localStorage.getItem('lcl.pushEp')) return; try { const sub = await pushSub(true); if (sub) await pushSave(sub); } catch { /* */ } },
-  async test() { ok(await sb.rpc('push_test')); await mg.pushFlush(); }
+  // link this phone to the signed-in account first, then queue the test and deliver it at once
+  async test(): Promise<string> {
+    const sub = await pushSub(true); if (!sub) throw new Error('Turn on notifications first.');
+    await pushSave(sub);
+    const id = ok(await sb.rpc('push_test'));
+    if (!id) return 'A test was sent less than a minute ago — please wait a moment and try again.';
+    const r = await mg.pushFlush();
+    return r && r.sent ? 'Test sent to your phone 📲 — it should arrive in a few seconds.' : 'Test queued — it should arrive within a minute.';
+  }
 };
