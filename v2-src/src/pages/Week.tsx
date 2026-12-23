@@ -57,13 +57,13 @@ export default function Week() {
       </div>
     </PageHead>
 
-    <div className="grid grid-cols-4 gap-2">{[['Matches', D.ms.length], ['Runs', D.runs], ['Wickets', D.wkts], ['Sixes', D.s6]].map(([k, v]) => <div key={k} className="card p-3 text-center"><div className="font-display text-[26px] leading-none text-gold">{v}</div><div className="mt-1 text-[11px] uppercase tracking-wide text-mute">{k}</div></div>)}</div>
+    <div className="grid grid-cols-4 gap-2">{[['Matches', D.ms.length], ['Runs', D.runs], ['Wickets', D.wkts], ['Sixes', D.s6]].map(([k, v]) => <div key={k} className="card p-3 text-center"><div className="score text-[26px] leading-none text-gold">{v}</div><div className="mt-1 text-[11px] uppercase tracking-wide text-mute">{k}</div></div>)}</div>
 
     {P && <Link to={`/players/${P.p.slug}`} className="card relative flex items-center gap-4 overflow-hidden border-gold/50 bg-gradient-to-br from-gold/20 to-transparent p-4">
       <Avatar p={P.p} size={78} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.14em] text-gold"><Crown size={14} /> Player of the Week</div>
-        <div className="font-display text-[28px] leading-tight">{P.p.name}</div>
+        <div className="score text-[28px] leading-tight">{P.p.name}</div>
         <div className="text-[13px] text-sub">{P.team?.name}{P.team ? ' · ' : ''}{[P.b || P.r ? `${P.r} runs${P.b ? ` (${P.b})` : ''}` : '', P.balls ? `${P.w}/${P.rc}` : ''].filter(Boolean).join(' · ')}{P.potm ? ` · POTM ×${P.potm}` : ''}</div>
         <div className="mt-0.5 text-[12px] text-mute">{P.pts} MVP points in {P.m} match{P.m > 1 ? 'es' : ''}</div>
       </div>
@@ -79,12 +79,12 @@ export default function Week() {
     {D.moves.map(({ tour, rows }: any) => <Section key={tour.key} title="How the table moved" eyebrow={tour.name}>
       <div className="card divide-y divide-line/60">{rows.map(({ r, now, was, wk }: any) => { const mv = was == null ? 0 : was - now;
         return <Link key={r.t.code} to={`/teams/${r.t.id}`} className={`flex items-center gap-2.5 px-3 py-2 ${now <= 4 ? 'bg-gold/[.06]' : ''}`}>
-          <span className="w-5 text-center font-display text-[17px] text-sub">{now}</span>
-          <span className={`flex w-8 items-center text-[11.5px] font-bold ${mv > 0 ? 'text-win' : mv < 0 ? 'text-loss' : 'text-mute'}`}>{mv > 0 ? <><ArrowUp size={13} />{mv}</> : mv < 0 ? <><ArrowDown size={13} />{-mv}</> : <Minus size={13} />}</span>
+          <span className="w-5 text-center score text-[17px] text-sub">{now}</span>
+          <span className={`flex w-8 items-center text-[11.5px] font-bold ${mv > 0 ? 'text-pitch' : mv < 0 ? 'text-red' : 'text-mute'}`}>{mv > 0 ? <><ArrowUp size={13} />{mv}</> : mv < 0 ? <><ArrowDown size={13} />{-mv}</> : <Minus size={13} />}</span>
           <TeamBadge t={r.t} size={26} />
           <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{r.t.name}</span>
           {wk && <span className="text-[11.5px] text-mute">{wk.w}W {wk.l}L</span>}
-          <span className="w-8 text-right font-display text-[18px] text-gold">{r.pts}</span>
+          <span className="w-8 text-right score text-[18px] text-gold">{r.pts}</span>
         </Link>; })}</div>
     </Section>)}
 
@@ -100,7 +100,7 @@ function Line({ M, o, big, sub }: { M: Model; o: any; big: string; sub: string }
   return <Link to={`/matches/${encodeURIComponent(o.m.id)}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-card2">
     <Avatar p={o.p} size={38} />
     <div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">{o.p.name}</div><div className="truncate text-[11.5px] text-mute">{o.team?.code} v {opp?.code} · {short(o.m.date.slice(0, 10))} · {sub}</div></div>
-    <span className="font-display text-[24px] text-gold">{big}</span>
+    <span className="score text-[24px] text-gold">{big}</span>
   </Link>;
 }
 export { add };

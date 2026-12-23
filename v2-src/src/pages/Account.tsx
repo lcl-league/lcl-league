@@ -121,7 +121,9 @@ export function Profile() {
           <button className="btn-gold" disabled={busy === 'name' || name.trim().length < 2} onClick={save}>{busy === 'name' && <Loader2 size={16} className="animate-spin" />}Save changes</button>
         </div></Section>
         <Section title="Your LCL games"><div className="card divide-y divide-line/70">
-          {[['Predictions', 'predict', '🎯'], ['Fantasy', 'fantasy', '⭐'], ['Rewards & gold', 'rewards', '🪙'], ['Leaderboard', 'board', '🏆']].map(([l, t, i]) => <a key={t} href={`${R}account.html?tab=${t}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">{i}</span><span className="flex-1 font-medium">{l}</span><ExternalLink size={15} className="text-mute" /></a>)}
+          <Link to="/play" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🎯</span><span className="flex-1 font-medium">Predictions</span><span className="text-gold">›</span></Link>
+          <Link to="/play?tab=board" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🏆</span><span className="flex-1 font-medium">Leaderboard</span><span className="text-gold">›</span></Link>
+          {[['Fantasy', 'fantasy', '⭐'], ['Rewards & gold', 'rewards', '🪙']].map(([l, t, i]) => <a key={t} href={`${R}account.html?tab=${t}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">{i}</span><span className="flex-1 font-medium">{l}</span><ExternalLink size={15} className="text-mute" /></a>)}
         </div><p className="text-[12px] text-mute">These open on the LCL games page with the same sign-in.</p></Section>
       </div>
       <div className="flex flex-wrap gap-2"><Link to="/settings" className="btn-ghost">Account settings</Link><button className="btn-ghost text-red" onClick={signOut}><LogOut size={16} />Sign out</button></div>
