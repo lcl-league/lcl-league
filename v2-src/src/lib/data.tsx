@@ -52,7 +52,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     (async () => {
       // 1) show the copy saved on this phone at once (if any); 2) when the fresh download arrives, swap it in if it changed
       const w = window as any;
-      const net: Promise<string> = w.__lclNet || fetch(DATA + 'league.json?v=' + Math.floor(Date.now() / 6e4), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('league.json ' + r.status); return r.text(); });
+      const net: Promise<string> = w.__lclNet || fetch(DATA + 'league.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('league.json ' + r.status); return r.text(); });
       const extras = Promise.all([getJSON('s09.json').catch(() => null), getJSON('celebrations.json').catch(() => [])]);
       let shown = '';
       const show = async (text: string) => {
