@@ -167,20 +167,38 @@ export function Settings() {
 
 // ---------------- rule book ----------------
 export function Rules() {
-  const [book, setBook] = useState<any>(null), [ml, setMl] = useState(false), [q, setQ] = useState(''), [open, setOpen] = useState(0);
+  const [book, setBook] = useState<any>(null), [q, setQ] = useState(''), [open, setOpen] = useState(0);
+  const [lang, setLang] = useState<'en' | 'ml'>(() => { try { return localStorage.getItem('lcl.rulesLang') === 'ml' ? 'ml' : 'en'; } catch { return 'en'; } });
   useEffect(() => { fetch(R + 'data/rules.json', { cache: 'no-cache' }).then(r => r.json()).then(setBook).catch(() => setBook({ parts: [] })); }, []);
+  // every rule (each <h2> heading and what follows it) becomes its own searchable section
+  const sections = useMemo(() => {
+    if (!book) return [];
+    const strip = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    return (book.parts || []).flatMap((p: any, pi: number) => p.html.split(/(?=<h2[\s>])/).filter((h: string) => h.trim()).map((h: string, k: number) => {
+      const t = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(h); return { pi, k, part: p.title, title: t ? strip(t[1]) : p.title, html: h, text: strip(h).toLowerCase() }; }));
+  }, [book]);
   if (!book) return <Loading />;
-  const s = q.trim().toLowerCase();
-  const parts = (book.parts || []).map((p: any, i: number) => ({ ...p, i, hit: !s || p.html.toLowerCase().includes(s) || p.title.toLowerCase().includes(s) })).filter((p: any) => p.hit);
+  const ml = lang === 'ml', s = q.trim().toLowerCase(), words = s.split(/\s+/).filter(Boolean);
+  const hits = s ? sections.filter((x: any) => words.every(w => x.text.includes(w))) : [];
+  const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const mark = (h: string) => !words.length ? h : h.split(/(<[^>]+>)/).map(seg => seg.startsWith('<') ? seg : seg.replace(new RegExp(`(${words.map(esc).join('|')})`, 'gi'), '<mark class="rounded bg-gold/40 px-0.5 text-ink">$1</mark>')).join('');
+  const setL = (v: 'en' | 'ml') => { setLang(v); try { localStorage.setItem('lcl.rulesLang', v); } catch { /* */ } };
+  const cls = `rules ${ml ? 'only-ml' : ''}`;
   return (
     <div className="space-y-5">
-      <PageHead eyebrow="Official" title="LCL Rule Book" sub={`Rules and regulations for all LCL competitions · version ${book.version} · effective ${book.effective}.`}>
-        <div className="flex flex-wrap gap-2"><input className="input h-10 max-w-xs !bg-white/10 !border-white/20 !text-white placeholder:!text-white/50" placeholder="Search the rules (e.g. free hit)" value={q} onChange={e => setQ(e.target.value)} /><Seg label="Language" value={ml ? 'ml' : 'en'} onChange={v => setMl(v === 'ml')} options={[['en', 'English'], ['ml', 'English + മലയാളം']]} /></div>
+      <PageHead eyebrow="Official" title="LCL Rule Book" sub={ml ? `എല്ലാ LCL മത്സരങ്ങൾക്കുമുള്ള നിയമങ്ങളും ചട്ടങ്ങളും · പതിപ്പ് ${book.version} · ${book.effective} മുതൽ.` : `Rules and regulations for all LCL competitions · version ${book.version} · effective ${book.effective}.`}>
+        <div className="flex flex-wrap gap-2"><input type="search" className="input h-10 max-w-xs !bg-white/10 !border-white/20 !text-white placeholder:!text-white/50" placeholder={ml ? 'നിയമങ്ങളിൽ തിരയുക (ഉദാ. free hit)' : 'Search the rules (e.g. free hit)'} value={q} onChange={e => setQ(e.target.value)} />
+          <Seg label="Language" value={lang} onChange={v => setL(v as 'en' | 'ml')} options={[['en', 'English'], ['ml', 'മലയാളം']]} /></div>
       </PageHead>
-      <div className="space-y-3">{parts.map((p: any) => <details key={p.i} open={!!s || open === p.i} onToggle={e => { if ((e.target as HTMLDetailsElement).open) setOpen(p.i); }} className="card group overflow-hidden">
+      {s ? <div className="space-y-3">
+        <p className="text-[13px] text-sub">{hits.length ? (ml ? `“${q.trim()}” — ${hits.length} നിയമങ്ങൾ കണ്ടെത്തി` : `${hits.length} rule${hits.length === 1 ? '' : 's'} found for “${q.trim()}”`) : ''}</p>
+        {hits.map((x: any) => <div key={`${x.pi}-${x.k}`} className="card overflow-hidden"><div className="border-b border-line bg-card2/50 px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-mute">{x.part}</div>
+          <div className={`${cls} px-5 pb-4 pt-1`} dangerouslySetInnerHTML={{ __html: mark(x.html) }} /></div>)}
+        {!hits.length && <Empty title={ml ? 'ഈ തിരയലിന് നിയമങ്ങളൊന്നും കണ്ടെത്തിയില്ല' : 'No rule matches that search'}>{ml ? 'മറ്റൊരു വാക്ക് ശ്രമിക്കുക.' : 'Try another word, e.g. “timeout”, “no ball” or “substitution”.'}</Empty>}
+      </div> : <div className="space-y-3">{(book.parts || []).map((p: any, i: number) => <details key={i} open={open === i} onToggle={e => { if ((e.target as HTMLDetailsElement).open) setOpen(i); }} className="card group overflow-hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-disp text-[20px] font-bold uppercase tracking-wide hover:text-gold">{p.title}<span className="text-mute transition group-open:rotate-90">›</span></summary>
-        <div className={`rules border-t border-line px-5 pb-5 pt-3 ${ml ? 'show-ml' : ''}`} dangerouslySetInnerHTML={{ __html: p.html }} />
-      </details>)}{!parts.length && <Empty title="No rule matches that search" />}</div>
+        <div className={`${cls} border-t border-line px-5 pb-5 pt-3`} dangerouslySetInnerHTML={{ __html: p.html }} />
+      </details>)}</div>}
     </div>
   );
 }

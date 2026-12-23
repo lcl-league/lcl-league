@@ -72,6 +72,10 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 .rules p.ml, .rules span.ml { display: none; }
 .rules.show-ml p.ml { display: block; color: rgb(var(--mute)); font-size: 13.5px; }
 .rules.show-ml span.ml { display: inline; }
+/* Malayalam only: show the Malayalam text; English stays only where a rule has no Malayalam version */
+.rules.only-ml p.ml { display: block; color: rgb(var(--sub)); font-size: 15px; line-height: 1.75; }
+.rules.only-ml span.ml { display: inline; }
+.rules.only-ml .en:has(+ .ml) { display: none; }
 .rules ul { list-style: disc; padding-left: 20px; font-size: 14px; color: rgb(var(--sub)); }
 .rules table { width: 100%; font-size: 13px; border-collapse: collapse; margin: 10px 0; display: block; overflow-x: auto; }
 .rules th, .rules td { border: 1px solid rgb(var(--line)); padding: 6px 8px; text-align: left; white-space: nowrap; }
