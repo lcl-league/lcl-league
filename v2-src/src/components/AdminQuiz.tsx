@@ -5,7 +5,7 @@ import { useData } from '../lib/data';
 import { api } from '../lib/supabase';
 import { mg } from '../lib/manage';
 import { quizAdmin } from '../lib/quiz';
-import { durationOf, fromBank, makeLclQuestions, type QQ } from '../lib/quizgen';
+import { durationOf, fromBank, makeLclQuestions, ROUNDS, roundName, type QQ } from '../lib/quizgen';
 import { Section } from './ui';
 
 // Admin: plan a Quiz Night (session 1 LCL from our own stats, session 2 real cricket from the private bank).
@@ -14,37 +14,40 @@ const mins = (s: number) => `${Math.floor(s / 60)} min ${s % 60 ? `${s % 60} s` 
 
 export default function AdminQuiz() {
   const { M, s09 } = useData();
-  const [evs, setEvs] = useState<any[] | null | undefined>(null), [bank, setBank] = useState(0), [n, setN] = useState(0);
-  const [f, setF] = useState({ title: 'LCL Quiz Night', at: local(new Date(Date.now() + 2 * 864e5)), aud: 'all', nl: 20, nc: 20, notify: true });
+  const [evs, setEvs] = useState<any[] | null | undefined>(null), [bank, setBank] = useState<Record<string, number>>({}), [n, setN] = useState(0);
+  const [f, setF] = useState({ title: 'LCL Quiz Night', at: local(new Date(Date.now() + 2 * 864e5)), aud: 'all', notify: true });
+  // questions per round, in this order; a round with 0 is left out (each round is a session)
+  const [cnt, setCnt] = useState<Record<string, number>>({ lcl: 0, cricket: 40, football: 0, kerala: 0, india: 0 });
   const [qs, setQs] = useState<QQ[]>([]), [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [res, setRes] = useState<Record<number, any[]>>({});
-  useEffect(() => { quizAdmin.events().then(setEvs); quizAdmin.bankCount().then(setBank); }, [n]);
+  useEffect(() => { quizAdmin.events().then(setEvs); quizAdmin.bankCounts().then(setBank); }, [n]);
   if (evs === null) return null;
   const linked = async () => ((await api.adminLinks().catch(() => [])) || []).filter((l: any) => l.status === 'approved').map((l: any) => l.player_key);
-  const gen = async (nl = f.nl, nc = f.nc) => {
-    if (!M) return []; const keys = await linked();
-    const lcl = nl ? makeLclQuestions(M, s09, keys, nl).map(q => ({ ...q, session: 1 })) : [];
-    const cr = nc ? fromBank(await quizAdmin.bank(nc)).map(q => ({ ...q, session: lcl.length ? 2 : 1 })) : [];
-    return [...lcl, ...cr];
+  const gen = async (want: Record<string, number> = cnt) => {
+    if (!M) return []; const keys = await linked(); const out: QQ[] = []; let session = 0;
+    for (const [k] of ROUNDS) { const n = want[k] || 0; if (!n) continue; session++;
+      const list = k === 'lcl' ? makeLclQuestions(M, s09, keys, n).map(q => ({ ...q, session })) : fromBank(await quizAdmin.bank(n, k), k, session);
+      out.push(...list.map(q => ({ ...q, session, kind: k }))); }
+    return out;
   };
-  const make = async () => { setBusy('gen'); setMsg(null); try { const x = await gen(); setQs(x); if (x.filter(q => q.kind === 'cricket').length < f.nc) setMsg({ t: `Only ${x.filter(q => q.kind === 'cricket').length} real-cricket questions were found — run the question bank file in Supabase.`, bad: true }); } catch (e: any) { setMsg({ t: e.message, bad: true }); } setBusy(''); };
-  const replace = async (i: number) => { const q = qs[i]; const pool = q.kind === 'lcl' ? (M ? makeLclQuestions(M, s09, await linked(), 40) : []) : fromBank(await quizAdmin.bank(10));
+  const make = async () => { setBusy('gen'); setMsg(null); try { const x = await gen(); setQs(x); const short = ROUNDS.filter(([k]) => (cnt[k] || 0) > x.filter(q => q.kind === k).length).map(([k, l]) => `${l}: only ${x.filter(q => q.kind === k).length}`); if (short.length) setMsg({ t: `Not enough questions — ${short.join(', ')}. Run the question bank file in Supabase, or ask for fewer.`, bad: true }); } catch (e: any) { setMsg({ t: e.message, bad: true }); } setBusy(''); };
+  const replace = async (i: number) => { const q = qs[i]; const pool = q.kind === 'lcl' ? (M ? makeLclQuestions(M, s09, await linked(), 40) : []) : fromBank(await quizAdmin.bank(15, q.kind), q.kind, q.session);
     const fresh = pool.find(x => !qs.some(y => y.q === x.q)); if (fresh) setQs(a => a.map((y, k) => k === i ? { ...fresh, session: q.session } : y)); };
   const secs = durationOf(qs);
   const publish = async (list: QQ[], startsAt: Date, aud: string, title: string, notify: boolean) => {
-    const id = await quizAdmin.create({ title, starts_at: startsAt.toISOString(), audience: aud, sessions: [...new Set(list.map(q => q.session))].map(no => ({ no, name: list.find(q => q.session === no)!.kind === 'lcl' ? 'LCL' : 'Real cricket' })), questions: list.map(q => ({ session: q.session, kind: q.kind, q: q.q, image: q.image || null, options: q.options, answer: q.answer, read_secs: q.read_secs })) });
+    const id = await quizAdmin.create({ title, starts_at: startsAt.toISOString(), audience: aud, sessions: [...new Set(list.map(q => q.session))].map(no => ({ no, name: roundName(list.find(q => q.session === no)!.kind) })), break_secs: new Set(list.map(q => q.session)).size > 2 ? 30 : 45, questions: list.map(q => ({ session: q.session, kind: q.kind, q: q.q, image: q.image || null, options: q.options, answer: q.answer, read_secs: q.read_secs })) });
     if (notify && aud === 'all') { const at = new Date(Math.max(Date.now() + 60e3, startsAt.getTime() - 10 * 60e3)); await mg.notifySend({ title: '🧠 LCL Quiz Night starts soon!', body: `${title} starts at ${startsAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Open the website and tap Join — session 1 LCL, session 2 real cricket.`, category: 'website', audience: 'all', users: [], url: 'index.html#/quiz', priority: 'high', at: at.toISOString(), popup: true }).catch(() => { }); }
     return id;
   };
   const go = async () => { if (!confirm(`Publish "${f.title}" for ${f.aud === 'all' ? 'everyone' : 'admins only'} on ${new Date(f.at).toLocaleString()}?`)) return; setBusy('pub'); setMsg(null);
     try { await publish(qs, new Date(f.at), f.aud, f.title, f.notify); setMsg({ t: 'Quiz Night scheduled ✓' }); setQs([]); setN(x => x + 1); } catch (e: any) { setMsg({ t: e.message, bad: true }); } setBusy(''); };
   const test = async () => { setBusy('test'); setMsg(null);
-    try { const list = await gen(5, 5); const start = new Date(Date.now() + 3 * 60e3); await publish(list, start, 'admins', 'Admin test quiz', false); setMsg({ t: `Test quiz for admins starts at ${start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} — open the Quiz page to join.` }); setN(x => x + 1); } catch (e: any) { setMsg({ t: e.message, bad: true }); } setBusy(''); };
+    try { const list = await gen({ cricket: 4, football: 3, kerala: 3 }); const start = new Date(Date.now() + 3 * 60e3); await publish(list, start, 'admins', 'Admin test quiz', false); setMsg({ t: `Test quiz for admins starts at ${start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} — open the Quiz page to join.` }); setN(x => x + 1); } catch (e: any) { setMsg({ t: e.message, bad: true }); } setBusy(''); };
   const now = Date.now();
   return <Section title={<span id="quiz" className="flex items-center gap-2"><Brain size={18} className="text-gold" /> Quiz Night</span>} eyebrow="Live quiz for members">
     <div className="card card-pad space-y-3">
       {evs === undefined ? <p className="rounded-xl bg-card2 p-3 text-[13px] text-sub">Run <b className="text-ink">supabase/quiz.sql</b> and then the question bank file in Supabase to turn on Quiz Night.</p> : <>
         <div className="flex flex-wrap gap-2"><Link to="/quiz?demo=1" className="btn-gold btn-sm">▶ Try the demo</Link><button className="btn-ghost btn-sm" disabled={!!busy || !M} onClick={test}>{busy === 'test' && <Loader2 size={14} className="animate-spin" />}Real test for admins (starts in 3 min)</button></div>
-        <p className="text-[12px] text-mute">Real-cricket questions in the bank: <b className="text-ink">{bank}</b>. LCL questions are made from the league’s own scorecards, using linked players first.</p>
+        <p className="text-[12px] text-mute">Question bank: {ROUNDS.filter(([k]) => k !== 'lcl').map(([k, l]) => `${l} ${bank[k] || 0}`).join(' · ')}. LCL questions are made from the league’s own scorecards, using linked players first.</p>
         {evs.length > 0 && <div className="divide-y divide-line/60 rounded-xl border border-line">{evs.map(e => { const t = Date.parse(e.starts_at), done = Date.parse(e.ends_at) < now;
           return <div key={e.id} className="px-3 py-2.5"><div className="flex items-center gap-2"><span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{e.title}{e.audience === 'admins' ? ' · admins test' : ''}</b><span className="text-[12px] text-mute">{new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {e.questions} questions · {e.players} players{done ? ' · finished' : ''}</span></span>
             {done && <button className="btn-ghost btn-sm" onClick={() => { if (res[e.id]) setRes(r => { const c = { ...r }; delete c[e.id]; return c; }); else quizAdmin.results(e.id).then(x => setRes(r => ({ ...r, [e.id]: x }))).catch(() => { }); }}>Results</button>}
@@ -56,16 +59,16 @@ export default function AdminQuiz() {
           <div className="grid gap-2 sm:grid-cols-2">
             <label><span className="label">Title</span><input className="input h-11" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
             <label><span className="label">Starts at (your time)</span><input type="datetime-local" className="input h-11" value={f.at} onChange={e => setF({ ...f, at: e.target.value })} /></label>
-            <label><span className="label">LCL questions (0 = real cricket only)</span><input type="number" min={0} max={30} className="input h-11" value={f.nl} onChange={e => setF({ ...f, nl: +e.target.value })} /></label>
-            <label><span className="label">Real-cricket questions</span><input type="number" min={0} max={50} className="input h-11" value={f.nc} onChange={e => setF({ ...f, nc: +e.target.value })} /></label>
+            <div className="sm:col-span-2"><span className="label">Rounds — questions in each (0 = leave it out; each round is a session, in this order)</span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{ROUNDS.map(([k, l]) => <label key={k} className="rounded-xl bg-card2 p-2"><span className="block text-[12px] font-semibold text-sub">{l}{k !== 'lcl' ? <span className="text-mute"> · {bank[k] || 0}</span> : ''}</span><input type="number" min={0} max={50} className="input mt-1 h-10" value={cnt[k] || 0} onChange={e => setCnt({ ...cnt, [k]: Math.max(0, +e.target.value || 0) })} /></label>)}</div></div>
             <label><span className="label">Who can play</span><select className="select h-11 w-full" value={f.aud} onChange={e => setF({ ...f, aud: e.target.value })}><option value="all">Everyone with a linked profile</option><option value="admins">Admins only (test)</option></select></label>
             <label className="flex items-end gap-2 pb-2 text-[13.5px]"><input type="checkbox" checked={f.notify} onChange={e => setF({ ...f, notify: e.target.checked })} /> Notify members 10 minutes before</label>
           </div>
           <button className="btn-gold btn-sm" disabled={!!busy || !M} onClick={make}>{busy === 'gen' && <Loader2 size={14} className="animate-spin" />}{qs.length ? 'Make new questions' : 'Make the questions'}</button>
           {qs.length > 0 && <>
-            <p className={`text-[13px] ${secs > 900 ? 'text-red' : 'text-sub'}`}>Total time: <b>{mins(secs)}</b>{secs > 900 ? ' — over 15 minutes, use fewer questions.' : ' (within 15 minutes ✓)'} · {qs.filter(q => q.kind === 'lcl').length} LCL + {qs.filter(q => q.kind === 'cricket').length} real cricket</p>
+            <p className={`text-[13px] ${secs > 900 ? 'text-red' : 'text-sub'}`}>Total time: <b>{mins(secs)}</b>{secs > 900 ? ' — over 15 minutes, use fewer questions.' : ' (within 15 minutes ✓)'} · {ROUNDS.filter(([k]) => qs.some(q => q.kind === k)).map(([k, l]) => `${qs.filter(q => q.kind === k).length} ${l}`).join(' + ')}</p>
             <ol className="max-h-[520px] space-y-2 overflow-y-auto pr-1">{qs.map((q, i) => <li key={i} className="rounded-xl bg-card2 p-3 text-[13px]">
-              <div className="flex gap-2"><span className="shrink-0 text-mute">{i + 1}.</span><span className="min-w-0 flex-1"><span className={`mr-1.5 rounded px-1.5 text-[10.5px] font-bold ${q.kind === 'lcl' ? 'bg-gold/20 text-gold' : 'bg-blue/20 text-blue'}`}>{q.kind === 'lcl' ? 'LCL' : 'Cricket'}</span>{q.q} <span className="text-[11px] text-mute">· read {q.read_secs}s</span></span>
+              <div className="flex gap-2"><span className="shrink-0 text-mute">{i + 1}.</span><span className="min-w-0 flex-1"><span className={`mr-1.5 rounded px-1.5 text-[10.5px] font-bold ${q.kind === 'lcl' ? 'bg-gold/20 text-gold' : q.kind === 'cricket' ? 'bg-blue/20 text-blue' : 'bg-pitch/20 text-pitch'}`}>{roundName(q.kind)}</span>{q.q} <span className="text-[11px] text-mute">· read {q.read_secs}s</span></span>
                 <button className="shrink-0 text-mute hover:text-gold" title="Swap for another question" onClick={() => replace(i)}><RefreshCw size={14} /></button><button className="shrink-0 text-mute hover:text-red" title="Remove" onClick={() => setQs(a => a.filter((_, k) => k !== i))}><Trash2 size={14} /></button></div>
               {q.image && <img src={q.image} alt="" className="ml-5 mt-1.5 h-14 w-14 rounded-lg object-cover" />}
               <div className="ml-5 mt-1.5 flex flex-wrap gap-1.5">{q.options.map(o => <span key={o.id} className={`rounded-full px-2.5 py-0.5 text-[12px] ${o.id === q.answer ? 'bg-pitch/20 font-bold text-pitch' : 'bg-card text-sub'}`}>{o.t}</span>)}</div></li>)}</ol>

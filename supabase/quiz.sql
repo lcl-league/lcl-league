@@ -29,6 +29,7 @@ create table if not exists public.lcl_quiz_bank (
   id bigint generated always as identity primary key,
   q text not null unique, options jsonb not null, answer text not null, level int not null default 2, used int not null default 0
 );
+alter table public.lcl_quiz_bank add column if not exists category text not null default 'cricket';   -- cricket, football, kerala, india
 alter table public.lcl_quiz_events enable row level security;
 alter table public.lcl_quiz_questions enable row level security;
 alter table public.lcl_quiz_answers enable row level security;
@@ -153,7 +154,7 @@ begin
   end loop;
   if t - (p ->> 'starts_at')::timestamptz > interval '15 minutes' then raise exception 'This quiz would take % minutes — keep it within 15 (use fewer questions).', ceil(extract(epoch from (t - (p ->> 'starts_at')::timestamptz)) / 60); end if;
   update public.lcl_quiz_events set ends_at = t where id = v;
-  if q is not null then update public.lcl_quiz_bank b set used = used + 1 from jsonb_array_elements(p -> 'questions') z where z ->> 'kind' = 'cricket' and b.q = z ->> 'q'; end if;
+  if q is not null then update public.lcl_quiz_bank b set used = used + 1 from jsonb_array_elements(p -> 'questions') z where z ->> 'kind' <> 'lcl' and b.q = z ->> 'q'; end if;
   return v;
 end $$;
 
@@ -172,23 +173,28 @@ begin
   delete from public.lcl_quiz_events where id = p_id;
 end $$;
 
--- random real-cricket questions from the private bank (least used first)
-create or replace function public.admin_quiz_bank_pick(p_n int) returns jsonb
+-- random questions from the private bank, by category (least used first)
+create or replace function public.admin_quiz_bank_pick(p_n int, p_cat text default 'cricket') returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('q', b.q, 'options', b.options, 'answer', b.answer, 'level', b.level)), '[]'::jsonb)
-    from (select * from public.lcl_quiz_bank order by used, random() limit greatest(1, least(p_n, 60))) b);
+  return (select coalesce(jsonb_agg(jsonb_build_object('q', b.q, 'options', b.options, 'answer', b.answer, 'level', b.level, 'category', b.category)), '[]'::jsonb)
+    from (select * from public.lcl_quiz_bank where category = coalesce(p_cat, 'cricket') order by used, random() limit greatest(1, least(p_n, 60))) b);
 end $$;
+drop function if exists public.admin_quiz_bank_pick(int);
 create or replace function public.admin_quiz_bank_count() returns int
 language plpgsql stable security definer set search_path = public as $$
 begin if not public.is_admin() then raise exception 'Admins only.'; end if; return (select count(*)::int from public.lcl_quiz_bank); end $$;
+create or replace function public.admin_quiz_bank_counts() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin if not public.is_admin() then raise exception 'Admins only.'; end if;
+  return (select coalesce(jsonb_object_agg(category, n), '{}'::jsonb) from (select category, count(*) n from public.lcl_quiz_bank group by category) x); end $$;
 
 revoke all on function public.quiz_eligible(), public.quiz_can_see(public.lcl_quiz_events), public.quiz_next(), public.quiz_question(bigint, int), public.quiz_answer(bigint, int, text),
   public.quiz_away(bigint, int), public.quiz_reveal(bigint, int), public.quiz_board(bigint), public.admin_quiz_create(jsonb), public.admin_quiz_events(),
-  public.admin_quiz_delete(bigint), public.admin_quiz_bank_pick(int), public.admin_quiz_bank_count() from public, anon;
+  public.admin_quiz_delete(bigint), public.admin_quiz_bank_pick(int, text), public.admin_quiz_bank_count(), public.admin_quiz_bank_counts() from public, anon;
 grant execute on function public.quiz_eligible(), public.quiz_next(), public.quiz_question(bigint, int), public.quiz_answer(bigint, int, text),
   public.quiz_away(bigint, int), public.quiz_reveal(bigint, int), public.quiz_board(bigint), public.admin_quiz_create(jsonb), public.admin_quiz_events(),
-  public.admin_quiz_delete(bigint), public.admin_quiz_bank_pick(int), public.admin_quiz_bank_count() to authenticated;
+  public.admin_quiz_delete(bigint), public.admin_quiz_bank_pick(int, text), public.admin_quiz_bank_count(), public.admin_quiz_bank_counts() to authenticated;
 
 select 'Quiz Night installed ✓ — now run the question bank file' as result;

@@ -2,7 +2,7 @@ import { LCL, photoOf, type Model } from './data';
 
 // Makes LCL quiz questions from the league's own scorecards: seasons, champions, caps, matches, players' stats and photos.
 // Players with a linked account (the quiz players) are picked first, so the questions are about the people playing.
-export type QQ = { session: number; kind: 'lcl' | 'cricket'; q: string; image?: string; options: { id: string; t: string }[]; answer: string; read_secs: number; level?: number; tag?: string };
+export type QQ = { session: number; kind: string; q: string; image?: string; options: { id: string; t: string }[]; answer: string; read_secs: number; level?: number; tag?: string };
 
 const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const uniq = (a: string[]) => [...new Set(a.filter(Boolean))];
@@ -69,12 +69,16 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
   return pick.map(x => ({ ...x, session: 1, kind: 'lcl' }));
 }
 
-// real-cricket questions from the private bank (Supabase): options re-shuffled, correct option kept
-export function fromBank(rows: { q: string; options: { id: string; t: string }[]; answer: string; level?: number }[]): QQ[] {
+// rounds a quiz can have: LCL (made from our scorecards) and the private question bank's categories
+export const ROUNDS: [string, string][] = [['lcl', 'LCL'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK']];
+export const roundName = (k: string) => ROUNDS.find(r => r[0] === k)?.[1] || k;
+// questions from the private bank (Supabase): options re-shuffled, correct option kept
+export function fromBank(rows: { q: string; options: { id: string; t: string }[]; answer: string; level?: number; category?: string }[], kind = 'cricket', session = 2): QQ[] {
   return rows.map(r => { const ans = r.options.find(o => o.id === r.answer)!.t; const opts = shuffle(r.options.map(o => o.t)).map((t, i) => ({ id: 'abcde'[i], t }));
-    return { session: 2, kind: 'cricket' as const, q: r.q, options: opts, answer: opts.find(o => o.t === ans)!.id, read_secs: readSecs(r.q), level: r.level, tag: 'cricket' }; });
+    return { session, kind: r.category || kind, q: r.q, options: opts, answer: opts.find(o => o.t === ans)!.id, read_secs: readSecs(r.q), level: r.level, tag: kind }; });
 }
 
 // timing of a quiz, in seconds (same rules as the server)
 export const ANSWER = 8, REVEAL = 4, BREAK = 45;
-export const durationOf = (qs: QQ[]) => qs.reduce((s, q, i) => s + q.read_secs + ANSWER + REVEAL + (i && qs[i - 1].session !== q.session ? BREAK : 0), 0);
+export const breakFor = (qs: QQ[]) => new Set(qs.map(q => q.session)).size > 2 ? 30 : BREAK;
+export const durationOf = (qs: QQ[]) => { const b = breakFor(qs); return qs.reduce((s, q, i) => s + q.read_secs + ANSWER + REVEAL + (i && qs[i - 1].session !== q.session ? b : 0), 0); };

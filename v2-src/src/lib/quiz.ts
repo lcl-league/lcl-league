@@ -62,7 +62,8 @@ export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
 export const quizAdmin = {
   async events(): Promise<any[] | undefined> { if (TEST) return []; const r = await sb.rpc('admin_quiz_events'); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? undefined : []; return (r.data as any) || []; },
   async bankCount(): Promise<number> { if (TEST) return 105; const r = await sb.rpc('admin_quiz_bank_count'); return r.error ? 0 : +(r.data as any) || 0; },
-  async bank(n: number): Promise<any[]> { if (TEST) return []; return ok<any[]>(await sb.rpc('admin_quiz_bank_pick', { p_n: n })) || []; },
+  async bank(n: number, cat = 'cricket'): Promise<any[]> { if (TEST) return []; return ok<any[]>(await sb.rpc('admin_quiz_bank_pick', { p_n: n, p_cat: cat })) || []; },
+  async bankCounts(): Promise<Record<string, number>> { if (TEST) return { cricket: 202, football: 59, kerala: 45, india: 51 }; const r = await sb.rpc('admin_quiz_bank_counts'); return r.error ? {} : (r.data as any) || {}; },
   async create(p: any): Promise<number> { return ok<number>(await sb.rpc('admin_quiz_create', { p })); },
   async remove(id: number) { ok(await sb.rpc('admin_quiz_delete', { p_id: id })); },
   async results(id: number): Promise<BoardRow[]> { return ok<BoardRow[]>(await sb.rpc('quiz_board', { p_event: id })) || []; },

@@ -10,8 +10,11 @@ import { makeLclQuestions } from '../lib/quizgen';
 
 // LCL Quiz Night: a live quiz everyone plays at the same time — session 1 LCL, session 2 real cricket.
 const ROUNDS: [string, string, string][] = [
-  ['🏏', 'Session 1 · LCL', 'Questions from LCL’s own scorecards: seasons, champions, matches and the players’ own stats and photos.'],
-  ['🌍', 'Session 2 · Real cricket', 'International and IPL cricket: World Cups, legends, records and grounds.'],
+  ['🏏', 'LCL', 'From LCL’s own scorecards: seasons, champions, matches and the players’ own stats and photos.'],
+  ['🌍', 'Real cricket', 'World Cups, IPL, legends, records and grounds.'],
+  ['⚽', 'Football', 'World Cups, famous clubs, stars and Indian football.'],
+  ['🌴', 'Kerala GK', 'Kerala’s history, reformers, literature, places and culture.'],
+  ['🇮🇳', 'India GK', 'Freedom struggle, landmarks, symbols, science and sport.'],
 ];
 const when = (t: number) => new Date(t).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const left = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
@@ -32,7 +35,7 @@ export default function Quiz() {
   const st = !session ? 'out' : !ready ? 'wait' : link?.status === 'approved' || isAdmin ? 'ok' : link?.status === 'pending' ? 'pending' : 'none';
   const ev = a?.ev, live = ev && now >= ev.starts - 10 * 60e3 && now < ev.ends + 5e3, over = ev && now >= ev.ends;
   return <div className="space-y-5">
-    <PageHead eyebrow="Games" title="LCL Quiz Night" sub="A live quiz for the whole LCL family on days without matches — everyone answers the same question at the same time.">
+    <PageHead eyebrow="Games" title="LCL Quiz Night" sub="A live quiz for the whole LCL family on days without matches — cricket, football, Kerala and India GK. Everyone answers the same question at the same time.">
       {!ev && <span className="inline-flex items-center gap-2 rounded-full bg-gold px-3.5 py-1.5 text-[13px] font-extrabold uppercase tracking-wider text-[#1a1200]">⏳ Next quiz coming soon</span>}
     </PageHead>
 
@@ -57,7 +60,8 @@ export default function Quiz() {
       {st === 'ok' && <span className="shrink-0 rounded-xl bg-pitch/15 px-4 py-2.5 text-[14px] font-bold text-pitch">✓ You're ready{link?.player_name ? ` — ${link.player_name}` : ''}</span>}
     </div>
 
-    <div className="grid gap-4 sm:grid-cols-2">{ROUNDS.map(([i, t, d]) => <div key={t} className="card p-5"><div className="text-[38px] leading-none">{i}</div><h3 className="mt-3 font-disp text-[24px] font-bold uppercase">{t}</h3><p className="mt-1 text-[13.5px] text-sub">{d}</p></div>)}</div>
+    <div className="eyebrow">Rounds — each quiz night picks some of these</div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ROUNDS.map(([i, t, d]) => <div key={t} className="card p-5"><div className="text-[38px] leading-none">{i}</div><h3 className="mt-3 font-disp text-[24px] font-bold uppercase">{t}</h3><p className="mt-1 text-[13.5px] text-sub">{d}</p></div>)}</div>
 
     <div className="card card-pad">
       <div className="eyebrow">Rules</div>
@@ -65,7 +69,7 @@ export default function Quiz() {
         <li>📖 A few seconds to read each question, then <b className="text-ink">8 seconds</b> to answer — you can change your answer until time is up.</li>
         <li>🔢 Every question has 3 to 5 options — one is right.</li>
         <li>⚡ Right answers score 100–200 points: the faster, the more.</li>
-        <li>⏱️ Two sessions with a short break — all done within 15 minutes.</li>
+        <li>⏱️ One or more rounds with a short break between them — all done within 15 minutes.</li>
         <li>🚫 Leaving the quiz screen (another app or tab) scores 0 for that question.</li>
         <li>🔒 Your name is printed across every question, and options are in a different order on every phone.</li>
       </ul>
