@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronDown, ExternalLink, Lock, Trophy, X } from 'lucide-react';
+import { Check, ChevronDown, Lock, Trophy, X } from 'lucide-react';
 import { useData, type Model } from '../lib/data';
-import { R } from '../lib/root';
 import { dfmt } from '../lib/format';
 import { Empty, Loading, PageHead, Section, TeamBadge } from '../components/ui';
 import { isOpen, loadGames, lockAt, pname, predPoints, savePick, seasonShares, seasonTotals, tcase, tcode, type Games, type PMatch, type Pick, type BoardRow } from '../lib/games';
@@ -24,7 +23,7 @@ export default function Play() {
     <div className="seg !flex max-w-sm">{([['predict', '🎯 Predict'], ['board', '🏆 Leaderboard']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} className="!flex-1" onClick={() => setSp(k === 'board' ? { tab: 'board' } : {}, { replace: true })}>{l}</button>)}</div>
     {err ? <div className="card card-pad"><p className="text-red">{err}</p><button className="btn-ghost btn-sm mt-2" onClick={() => setTick(t => t + 1)}>Try again</button></div>
       : !G ? <Loading /> : tab === 'board' ? <Board G={G} /> : <Predict M={M} G={G} reload={() => setTick(t => t + 1)} />}
-    <a href={R + 'account.html?tab=fantasy'} className="card flex items-center gap-3 p-3.5 hover:bg-card2"><span className="text-[24px]">⭐</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Fantasy teams, contests & gold coins</b><span className="block text-[12px] text-sub">Open on the games page</span></span><ExternalLink size={16} className="text-mute" /></a>
+    <Link to="/fantasy" className="card flex items-center gap-3 p-3.5 hover:bg-card2"><span className="text-[24px]">⭐</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Match Fantasy & Gold</b><span className="block text-[12px] text-sub">Build your teams, see your points, claim your gold</span></span><span className="text-gold">›</span></Link>
   </div>;
 }
 

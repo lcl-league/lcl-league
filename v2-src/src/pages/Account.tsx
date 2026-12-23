@@ -107,7 +107,7 @@ export function Profile() {
             <button className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-full bg-gold text-[#1a1203] shadow-glow" onClick={() => file.current?.click()} aria-label="Change photo">{busy === 'photo' ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}</button>
             <input ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></div>
           <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className="font-disp text-[40px] font-extrabold uppercase leading-none">{profile?.full_name || 'LCL fan'}</h1><div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
-          {wallet && <a href={R + 'account.html?tab=rewards'} className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
+          {wallet && <a href={'#/fantasy?tab=gold'} className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
         </div>
       </section>
       {msg && <div className="card card-pad text-[13.5px]">{msg}</div>}
@@ -123,7 +123,9 @@ export function Profile() {
         <Section title="Your LCL games"><div className="card divide-y divide-line/70">
           <Link to="/play" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🎯</span><span className="flex-1 font-medium">Predictions</span><span className="text-gold">›</span></Link>
           <Link to="/play?tab=board" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🏆</span><span className="flex-1 font-medium">Leaderboard</span><span className="text-gold">›</span></Link>
-          {[['Fantasy', 'fantasy', '⭐'], ['Rewards & gold', 'rewards', '🪙']].map(([l, t, i]) => <a key={t} href={`${R}account.html?tab=${t}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">{i}</span><span className="flex-1 font-medium">{l}</span><ExternalLink size={15} className="text-mute" /></a>)}
+          <Link to="/fantasy" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">⭐</span><span className="flex-1 font-medium">Fantasy</span><span className="text-gold">›</span></Link>
+          <Link to="/fantasy?tab=gold" className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🪙</span><span className="flex-1 font-medium">Gold coins</span><span className="text-gold">›</span></Link>
+          <a href={`${R}account.html?tab=rewards`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-card2"><span className="text-[20px]">🎁</span><span className="flex-1 font-medium">Rewards & prize pools</span><ExternalLink size={15} className="text-mute" /></a>
         </div><p className="text-[12px] text-mute">These open on the LCL games page with the same sign-in.</p></Section>
       </div>
       <div className="flex flex-wrap gap-2"><Link to="/settings" className="btn-ghost">Account settings</Link><button className="btn-ghost text-red" onClick={signOut}><LogOut size={16} />Sign out</button></div>

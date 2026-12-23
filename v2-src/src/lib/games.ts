@@ -99,3 +99,80 @@ export async function savePick(p: Pick) {
   const uid = (await sb.auth.getSession()).data.session?.user?.id;
   ok(await sb.from('predictions').upsert({ ...p, user_id: uid, updated_at: new Date().toISOString() }));
 }
+
+// ---------------- fantasy team builder ----------------
+// team shape per match: before 6 Dec 2026 → 6 players, max 4 from one team; from 6 Dec → playing 6/10/11 + 2 subs, at least 40% from each team
+export function fxRule(ix: Ix, m: PMatch) {
+  const R = ix.rules.fantasy;
+  if (!m || Date.parse(m.starts_at) < GOLD_FROM) return { size: R.size as number, subs: 0, maxOne: R.max_one_team as number, minEach: 0, total: R.size as number };
+  const fx = ix.fxById[m.match_id] || {}, fm = String(fx.format || fx.type || '');
+  const size = Number(m.playing) > 6 ? Number(m.playing) : +fx.playing || (/T10/i.test(fm) ? 10 : /T20|ODI|Test/i.test(fm) ? 11 : R.size);
+  const total = size + 2, minEach = Math.floor(total * 0.4);
+  return { size, subs: 2, maxOne: total - minEach, minEach, total };
+}
+export type Draft = { players: string[]; subs: string[]; c: string; vc: string };
+// what happens when a player is tapped: returns the new draft or an error message
+export function tapPlayer(ix: Ix, m: PMatch, d: Draft, id: string): Draft | string {
+  const R = fxRule(ix, m), tm = (x: string) => ix.player[x]?.team, all = [...d.players, ...d.subs], t = tm(id);
+  if (d.players.includes(id)) return { ...d, players: d.players.filter(x => x !== id), c: d.c === id ? '' : d.c, vc: d.vc === id ? '' : d.vc };
+  if (d.subs.includes(id)) return { ...d, subs: d.subs.filter(x => x !== id) };
+  if (all.length >= R.total) return `Your team is full — tap a picked player to take him out first.`;
+  if (all.filter(x => tm(x) === t).length >= R.maxOne) return R.subs ? `At least ${R.minEach} players must come from each team (max ${R.maxOne} from one team).` : `At most ${R.maxOne} players from one team.`;
+  if (d.players.length < R.size && R.subs && d.players.filter(x => tm(x) === t).length >= R.maxOne - 1) return `At most ${R.maxOne - 1} of your playing ${R.size} from one team — each team also gets 1 sub.`;
+  if (d.players.length < R.size) return { ...d, players: [...d.players, id] };
+  if (d.subs.some(x => tm(x) === t)) return `Your 2 subs must be from different teams.`;
+  return { ...d, subs: [...d.subs, id] };
+}
+export function draftState(ix: Ix, m: PMatch, d: Draft) {
+  const R = fxRule(ix, m), all = [...d.players, ...d.subs], sides = [m.team_a, m.team_b].map(t => ix.team[t]).filter(Boolean);
+  const per = (name: string) => all.filter(id => ix.player[id]?.team === name).length;
+  const short = sides.filter((t: any) => per(t.name) < R.minEach), subTm = d.subs.map(id => ix.player[id]?.team), sameSubs = d.subs.length === 2 && subTm[0] === subTm[1];
+  const need = R.size - d.players.length, needS = R.subs - d.subs.length;
+  const hint = need > 0 ? `Pick ${need} more player${need === 1 ? '' : 's'}` : needS > 0 ? (d.subs.length ? `Now pick Sub 2 from ${tcode(ix, sides.find((t: any) => t.name !== subTm[0])?.name || '')}` : 'Now pick 2 subs (1 from each team)') : sameSubs ? 'Subs must be from different teams' : short.length ? `Need at least ${R.minEach} from ${tcode(ix, (short[0] as any).name)}` : !d.c && !d.vc ? 'Tap C and VC on 2 players' : !d.c ? 'Tap C to choose a captain' : !d.vc ? 'Tap VC to choose a vice-captain' : '';
+  return { R, sides, per, ready: !hint && d.c !== d.vc, hint };
+}
+let ROLE: { f: any; t: Record<string, { b: number; bb: number }> } | null = null;
+export function roleOf(feed: any, id: string) {
+  if (!ROLE || ROLE.f !== feed) { const t: Record<string, { b: number; bb: number }> = {}; (feed.results || []).forEach((r: any) => Object.entries(r.lines || {}).forEach(([k, l]: any) => { const o = t[k] = t[k] || { b: 0, bb: 0 }; o.b += l.b || 0; o.bb += l.balls || 0; })); ROLE = { f: feed, t }; }
+  const o = ROLE.t[id]; if (!o) return 'Batters';
+  return o.bb >= 12 && o.b >= 8 ? 'All-rounders' : o.bb >= 12 ? 'Bowlers' : 'Batters';
+}
+export function fantasyDetail(ix: Ix, row: { players: string[]; subs?: string[]; captain: string; vice: string }, r: Result) {
+  const R = ix.rules.fantasy, played = (id: string) => r.points[id] != null;
+  const bench = (row.subs || []).filter(played), each: { id: string; base: number; m: number; pts: number; for?: string }[] = [], used = new Set<string>(), tm = (id: string) => ix.player[id]?.team;
+  const bySide = Date.parse(String(r.date || '').slice(0, 16) + ':00+05:30') >= Date.parse('2026-12-09T00:00:00+05:30');
+  const subFor = (id: string) => bench.find(x => !used.has(x) && (!bySide || !tm(id) || !tm(x) || tm(x) === tm(id)));
+  row.players.forEach(id => { const s = played(id) ? null : subFor(id);
+    if (!s) { const base = r.points[id] || 0, m = id === row.captain ? R.captain : id === row.vice ? R.vice : 1; each.push({ id, base, m, pts: Math.round(base * m * 10) / 10 }); }
+    else { used.add(s); const base = r.points[s] || 0; each.push({ id: s, base, m: 1, pts: Math.round(base * 10) / 10, for: id }); } });
+  return { total: Math.round(each.reduce((a, x) => a + x.pts, 0) * 10) / 10, each };
+}
+
+export type MyTeam = { match_id: string; team_no: number; players: string[]; subs: string[]; captain: string; vice: string };
+export type Wallet = { coins: number; diamonds?: number; next_bonus_at?: string; mine_rate?: number | null; mine_cap?: number; mine_from?: string; bonus?: number };
+const tstore = (k: string, v?: any) => { if (v === undefined) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } } localStorage.setItem(k, JSON.stringify(v)); };
+export const fx = {
+  async myTeams(ix: Ix): Promise<MyTeam[]> {
+    const rows: any[] = TEST ? (tstore('t.fx') || []) : await sb.auth.getSession().then(s => sb.from('fantasy_match_teams').select('*').eq('user_id', s.data.session?.user?.id || '')).then(ok);
+    return (rows || []).map(r => ({ ...r, team_no: r.team_no || 1, players: r.players.map(ix.pid), subs: (r.subs || []).map(ix.pid), captain: ix.pid(r.captain), vice: ix.pid(r.vice) }));
+  },
+  async save(t: MyTeam) {
+    if (TEST) { const a = (tstore('t.fx') || []).filter((x: any) => !(x.match_id === t.match_id && x.team_no === t.team_no)); tstore('t.fx', [...a, t]); return; }
+    const uid = (await sb.auth.getSession()).data.session?.user?.id;
+    const row: any = { match_id: t.match_id, team_no: t.team_no, players: t.players, ...(t.subs.length ? { subs: t.subs } : {}), captain: t.captain, vice: t.vice, user_id: uid, updated_at: new Date().toISOString() };
+    const res = await sb.from('fantasy_match_teams').upsert(row, { onConflict: 'user_id,match_id,team_no' });
+    if (res.error && /team_no|no unique or exclusion constraint/i.test(res.error.message || '') && row.team_no === 1) { delete row.team_no; ok(await sb.from('fantasy_match_teams').upsert(row)); return; }
+    ok(res);
+  },
+  async remove(mid: string, no: number) { if (TEST) { tstore('t.fx', (tstore('t.fx') || []).filter((x: any) => !(x.match_id === mid && x.team_no === no))); return; } ok(await sb.rpc('delete_team', { p_match: mid, p_team: no })); },
+  async pickStats(mid: string): Promise<Record<string, { sel: number; cap: number; vc: number }> & { n?: number }> {
+    if (TEST) return { n: 0 } as any;
+    const rows: any[] = ok(await sb.rpc('pick_stats', { p_match: mid })) || []; const o: any = { n: 0 }; rows.forEach(r => { o[r.player] = r; o.n = r.teams; }); return o;
+  },
+  async wallet(): Promise<Wallet | null> { if (TEST) return { coins: 12.5, diamonds: 0, mine_rate: 0.2083, mine_cap: 10, mine_from: new Date(Date.now() - 5.5 * 36e5).toISOString() }; const r = await sb.rpc('my_wallet'); return r.error ? null : ((r.data as any) || [])[0] || null; },
+  async claim(): Promise<Wallet | null> { if (TEST) return { coins: 13.54, bonus: 1.0415, mine_rate: 0.2083, mine_cap: 10, mine_from: new Date().toISOString() }; return ((ok(await sb.rpc('claim_bonus')) as any) || [])[0] || null; },
+  async coinLog(): Promise<{ reason: string; delta: number; code?: string; created_at?: string; at?: string }[]> { if (TEST) return [{ reason: 'mining', delta: 1.0415 }, { reason: 'contest', delta: -1, code: 'ABC123' }, { reason: 'welcome', delta: 10 }]; const r = await sb.rpc('my_coin_log'); return (r.data as any) || []; }
+};
+export const REASON: Record<string, string> = { birthday: '🎂 Birthday reward', anniversary: '💍 Anniversary reward', gift: '🎁 Gift from LCL', contest: '⚔️ Contest entry', welcome: '🎁 Welcome coins', bonus: '⏰ Login bonus', mining: '⛏ Gold mining', compensation: '⚠️ Compensation reward', christmas: '🎄 Christmas reward', newyear: '🎆 New Year reward', leaderboard: '🏆 Season prize', event: '🎉 Event reward', challenge: '🤝 Challenge entry', refund: '↩️ Refund', win: '🏆 Battle won', referral: '🎁 Invite reward' };
+export const mineNow = (w: Wallet | null) => { if (!w || w.mine_rate == null) return null; const rate = +w.mine_rate, cap = +(w.mine_cap || 10), from = Date.parse(w.mine_from || String(Date.now())), hrs = Math.floor(Math.max(0, Date.now() - from) / 36e5), got = Math.min(cap, Math.round(hrs * rate * 1e4) / 1e4), full = got >= cap; return { rate, cap, got, full, next: full ? 0 : from + (hrs + 1) * 36e5 - Date.now() }; };
+export const c4 = (n: number) => (Math.round((+n || 0) * 1e4) / 1e4).toFixed(4);

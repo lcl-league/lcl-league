@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target } from 'lucide-react';
+import { Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star } from 'lucide-react';
 import { LOGO, Avatar } from '../components/ui';
 import { useMyPlayer } from '../components/MyPlayer';
 import { InstallButton } from '../components/Install';
@@ -12,7 +12,7 @@ import { photoOf, useData } from '../lib/data';
 export const NAV: [string, string, any][] = [
   ['/', 'Home', Home], ['/live', 'Live Scores', Radio], ['/matches', 'Matches', CalendarDays], ['/tournaments', 'Tournaments', Trophy],
   ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
-  ['/records', 'Records', Activity], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/play', 'Predictions & Leaderboard', Target], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/rules', 'Rule Book', ScrollText], ['/studio', 'Creative Studio', Wand2]
+  ['/records', 'Records', Activity], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/play', 'Predictions & Leaderboard', Target], ['/fantasy', 'Fantasy & Gold', Star], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/rules', 'Rule Book', ScrollText], ['/studio', 'Creative Studio', Wand2]
 ];
 const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/notifications', 'Notifications', Bell], ['/profile', 'Profile', UserRound], ['/settings', 'Settings', Settings]];
 const BOTTOM: [string, string, any][] = [['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/rankings', 'Rankings', Medal], ['/stats', 'Stats', BarChart3], ['/profile', 'Profile', UserRound]];
@@ -65,7 +65,7 @@ export default function Shell() {
       {NAV.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
       <div className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">You</div>
       {ACCOUNT.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
-      <a href={R + 'account.html'} className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-sub hover:bg-card2 hover:text-ink"><BookOpen size={18} />Gold, Predictions & Fantasy</a>
+      <a href={R + 'account.html'} className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-sub hover:bg-card2 hover:text-ink"><BookOpen size={18} />Battles & rewards (games page)</a>
       <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
       {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
     </>
