@@ -16,7 +16,7 @@ export const NAV: [string, string, any][] = [
   ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
   ['/records', 'Records', Activity], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/rules', 'Rule Book', ScrollText], ['/studio', 'Creative Studio', Wand2]
 ];
-const GAMES: [string, string, any][] = [['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/top4', 'Top 4 Pick', ListOrdered]];
+const GAMES: [string, string, any][] = [['/today', 'Match Day', CalendarCheck], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/top4', 'Top 4 Pick', ListOrdered]];
 const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/notifications', 'Notifications', Bell], ['/profile', 'Profile', UserRound], ['/settings', 'Settings', Settings]];
 const BOTTOM: [string, string, any][] = [['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/rankings', 'Rankings', Medal], ['/stats', 'Stats', BarChart3], ['/profile', 'Profile', UserRound]];
 

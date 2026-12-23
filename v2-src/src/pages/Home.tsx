@@ -9,6 +9,8 @@ import { dfmt, dday, tfmt, n0 } from '../lib/format';
 import { Avatar, Empty, FormStrip, LiveDot, Loading, More, Pill, PlayerLink, Pitchlines, Section, TeamBadge, TeamLink } from '../components/ui';
 import { FixtureCard, MatchCard } from '../components/cards';
 import { InstallBanner } from '../components/Install';
+import { useMatchDay } from './Today';
+import { isOpen, lockAt } from '../lib/games';
 
 export default function Home() {
   const { M, fixtures, news, celebrations } = { ...useData(), news: useData().M?.data.news || [] } as any;
@@ -44,8 +46,9 @@ export default function Home() {
     <div className="space-y-8">
       <InstallBanner />
       {/* games: one tap from the home page */}
-      <div className="grid grid-cols-4 gap-2">{([['/fantasy?tab=gold', '🪙', 'Gold'], ['/fantasy', '⭐', 'Fantasy'], ['/play', '🎯', 'Predict'], ['/play?tab=board', '🏆', 'Leaders']] as const).map(([to, i, l], k) =>
-        <Link key={to} to={to} className={`card flex flex-col items-center gap-0.5 py-2.5 text-center transition hover:border-gold/60 ${k === 0 ? 'border-gold/50 bg-gold/10' : ''}`}><span className="text-[22px] leading-none">{i}</span><b className="text-[12px]">{l}</b></Link>)}</div>
+      <MatchDayBanner />
+      <div className="grid grid-cols-4 gap-2">{([['/today', '🏏', 'Match Day'], ['/fantasy?tab=gold', '🪙', 'Gold'], ['/fantasy', '⭐', 'Fantasy'], ['/play', '🎯', 'Predict']] as const).map(([to, i, l], k) =>
+        <Link key={to} to={to} className={`card flex flex-col items-center gap-0.5 py-2.5 text-center transition hover:border-gold/60 ${k < 2 ? 'border-gold/50 bg-gold/10' : ''}`}><span className="text-[22px] leading-none">{i}</span><b className="text-[12px]">{l}</b></Link>)}</div>
       {/* featured banner */}
       <section className="relative overflow-hidden rounded-3xl hero-navy p-5 sm:p-8 shadow-glass">
         <Pitchlines />
@@ -183,4 +186,19 @@ function RecTile({ label, x, v, who, sub }: { label: string; x: any; v: (x: any)
   if (!x) return null;
   const p = who(x);
   return <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">{label}</div><div className="mt-1 flex items-center gap-3"><Avatar p={p} size={40} /><div className="min-w-0 flex-1"><PlayerLink p={p} className="block truncate" /><div className="truncate text-[11.5px] text-mute">{sub(x)}</div></div><div className="score text-[30px] text-gold">{v(x)}</div></div></div>;
+}
+
+// match day: one tap to everything for today's games
+function MatchDayBanner() {
+  const { day, status } = useMatchDay();
+  const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
+  if (!day || !day.today || !day.ms.length) return null;
+  const open = day.ms.filter(isOpen), ready = open.filter(m => status(m).ready).length, nx = open[0];
+  const left = nx ? Math.max(0, Math.floor((lockAt(nx) - Date.now()) / 1000)) : 0, hms = [Math.floor(left / 3600), Math.floor(left % 3600 / 60), left % 60].map(v => String(v).padStart(2, '0')).join(':');
+  return <Link to="/today" className="card flex items-center gap-3 border-gold bg-gradient-to-r from-gold/25 to-gold/5 p-3.5 shadow-glow">
+    <span className="text-[30px] leading-none">🏏</span>
+    <span className="min-w-0 flex-1"><b className="block text-[15px]">Match day! {day.ms.length} match{day.ms.length === 1 ? '' : 'es'} today</b>
+      <span className="block text-[12px] text-sub">{open.length ? (ready === open.length ? '✅ You’re ready for every match' : `You’re ready for ${ready} of ${open.length} — tap to finish`) : 'Picks are locked · follow the results'}</span></span>
+    {nx && <span className="text-right"><span className="block text-[10px] font-bold uppercase tracking-wider text-gold">Locks in</span><span className="score text-[22px] text-gold">{hms}</span></span>}
+  </Link>;
 }
