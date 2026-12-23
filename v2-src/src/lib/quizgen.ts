@@ -2,7 +2,7 @@ import { LCL, photoOf, type Model } from './data';
 
 // Makes LCL quiz questions from the league's own scorecards: seasons, champions, caps, matches, players' stats and photos.
 // Players with a linked account (the quiz players) are picked first, so the questions are about the people playing.
-export type QQ = { session: number; kind: string; q: string; image?: string; options: { id: string; t: string }[]; answer: string; read_secs: number; level?: number; tag?: string };
+export type QQ = { session: number; kind: string; q: string; q_ml?: string | null; image?: string; options: { id: string; t: string; ml?: string }[]; answer: string; read_secs: number; level?: number; tag?: string };
 
 const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const uniq = (a: string[]) => [...new Set(a.filter(Boolean))];
@@ -73,9 +73,9 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
 export const ROUNDS: [string, string][] = [['lcl', 'LCL'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK']];
 export const roundName = (k: string) => ROUNDS.find(r => r[0] === k)?.[1] || k;
 // questions from the private bank (Supabase): options re-shuffled, correct option kept
-export function fromBank(rows: { q: string; options: { id: string; t: string }[]; answer: string; level?: number; category?: string }[], kind = 'cricket', session = 2): QQ[] {
-  return rows.map(r => { const ans = r.options.find(o => o.id === r.answer)!.t; const opts = shuffle(r.options.map(o => o.t)).map((t, i) => ({ id: 'abcde'[i], t }));
-    return { session, kind: r.category || kind, q: r.q, options: opts, answer: opts.find(o => o.t === ans)!.id, read_secs: readSecs(r.q), level: r.level, tag: kind }; });
+export function fromBank(rows: { q: string; q_ml?: string | null; options: { id: string; t: string; ml?: string }[]; answer: string; level?: number; category?: string }[], kind = 'cricket', session = 2): QQ[] {
+  return rows.map(r => { const ans = r.options.find(o => o.id === r.answer)!.t; const opts = shuffle(r.options).map((o, i) => ({ id: 'abcde'[i], t: o.t, ...(o.ml ? { ml: o.ml } : {}) }));
+    return { session, kind: r.category || kind, q: r.q, q_ml: r.q_ml || null, options: opts, answer: opts.find(o => o.t === ans)!.id, read_secs: readSecs(r.q), level: r.level, tag: kind }; });
 }
 
 // timing of a quiz, in seconds (same rules as the server)

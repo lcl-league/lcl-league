@@ -92,7 +92,9 @@ export default function Quiz() {
         <li>🚫 Leaving the quiz screen (another app or tab) scores 0 for that question.</li>
         <li>🔒 Your name is printed across every question, and options are in a different order on every phone.</li>
         <li>📱 One phone per player — if you join on a second phone, the first one stops.</li>
-        <li>🤝 Same points? The faster average answer time wins. Prizes are paid in Gold automatically.</li>
+        <li>🤝 Same points? The faster average answer time wins. Gold prizes are paid about 30 minutes after the quiz, once admins have checked fair play.</li>
+        <li>⚑ Think an answer is wrong? Tap “This answer looks wrong” — admins check every report and fix the points.</li>
+        <li>🌴 Kerala GK questions can be read in Malayalam — tap മലയാളം on the question.</li>
       </ul>
       {isAdmin && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"><button className="btn-gold btn-sm" disabled={!M} onClick={() => setSp({ demo: '1' })}>▶ Try the demo (admins)</button><Link to="/admin" className="btn-ghost btn-sm">Schedule a quiz night</Link>
         {loaded && a === undefined && <span className="text-[12px] text-gold">Run supabase/quiz.sql to turn on Quiz Night.</span>}</div>}

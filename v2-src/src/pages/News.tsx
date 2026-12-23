@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { quizPublic, type QuizResult } from '../lib/quiz';
+import { winnersPoster, sharePng } from '../lib/quizposter';
 import { Link } from 'react-router-dom';
 import { Share2 } from 'lucide-react';
-import { LCL, P, useData, type Fixture, type Model } from '../lib/data';
+import { LCL, P, photoOf, useData, type Fixture, type Model } from '../lib/data';
 import { currentTour } from '../lib/hooks';
 import { dfmt, tfmt } from '../lib/format';
 import { Empty, Loading, PageHead, Pill } from '../components/ui';
 
 // News written automatically from the league's own data (same stories as the old site's News page),
 // plus the LCL Daily bulletins.
-type Story = { id: string; d: string; type: string; head: string; body: string; ctx?: string; to?: string; items?: { h: string; t: string }[] };
+type Story = { id: string; d: string; type: string; head: string; body: string; ctx?: string; to?: string; items?: { h: string; t: string }[]; quiz?: QuizResult };
 const nm = (t: any) => t ? t.name : '?';
 const sc = (m: any, t: any) => m.innings.filter((i: any) => i._team === t).map((i: any) => `${i.total}/${i.wkts}${m.format !== 'Test' ? ` (${m.format === '100 Ball' ? i.balls + ' balls' : i.overs + ' ov'})` : ''}`).join(' & ') || '–';
 const htKind = (h: any) => h.len === 3 ? 'Hat-trick' : `${h.len} in ${h.len}`;
@@ -73,12 +75,22 @@ function buildNews(M: Model, fixtures: Fixture[]): Story[] {
   return out.sort((a, b) => day(b).localeCompare(day(a)) || (order[a.type] ?? 9) - (order[b.type] ?? 9));
 }
 
-const TONE: Record<string, 'gold' | 'win' | 'blue' | 'live' | 'default'> = { Result: 'win', Today: 'live', Record: 'gold', 'Hat-trick': 'gold', Milestone: 'blue', 'Player of the Week': 'gold', 'Awards race': 'blue', 'LCL Daily': 'gold' };
+// Quiz Night results (from Supabase) as News stories
+function quizStories(rs: QuizResult[]): Story[] {
+  return rs.filter(r => r.top.length).map(r => { const w = r.top[0], m = ['🥇', '🥈', '🥉'];
+    return { id: 'quiz:' + r.id, d: r.at.slice(0, 10), type: 'Quiz Night', head: `${w.name} wins ${r.title} 🧠`,
+      body: `${r.players} members played ${r.questions} questions live. ${r.top.slice(0, 3).map((t, i) => `${m[i]} ${t.name}${t.player && t.player !== t.name ? ` (${t.player})` : ''} — ${t.points}`).join(', ')}.`,
+      ctx: 'LCL Quiz Night', to: '/quiz', items: r.top.slice(3, 10).map((t, i) => ({ h: `${i + 4}. ${t.name}`, t: `${t.points} points` })), quiz: r } as Story; });
+}
+
+const TONE: Record<string, 'gold' | 'win' | 'blue' | 'live' | 'default'> = { 'Quiz Night': 'gold', Result: 'win', Today: 'live', Record: 'gold', 'Hat-trick': 'gold', Milestone: 'blue', 'Player of the Week': 'gold', 'Awards race': 'blue', 'LCL Daily': 'gold' };
 
 export default function News() {
   const { M, fixtures } = useData();
   const [f, setF] = useState('all'), [n, setN] = useState(20);
-  const all = useMemo(() => M ? buildNews(M, fixtures) : [], [M, fixtures]);
+  const [qr, setQr] = useState<QuizResult[]>([]);
+  useEffect(() => { quizPublic.results().then(setQr).catch(() => { }); }, []);
+  const all = useMemo(() => M ? [...buildNews(M, fixtures), ...quizStories(qr)].sort((a, b) => b.d.localeCompare(a.d)) : [], [M, fixtures, qr]);
   if (!M) return <Loading />;
   const types = [...new Set(all.map(x => x.type))];
   const shown = all.filter(x => f === 'all' || x.type === f);
@@ -90,6 +102,9 @@ export default function News() {
       {shown.length ? <div className="space-y-3">{shown.slice(0, n).map(s => (
         <article key={s.id} className="card card-pad">
           <div className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><Pill tone={TONE[s.type] || 'default'}>{s.type}</Pill><span className="truncate text-[11.5px] text-mute">{dfmt(s.d)}{s.ctx ? ` · ${s.ctx}` : ''}</span></span>
+            {s.quiz && <button onClick={async () => { const r = s.quiz!; const ph = (k: string | null) => { const p = k && M.players.get(k); return p ? photoOf(M, p) : null; };
+              const b = await winnersPoster({ title: r.title, date: new Date(r.at).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), top: r.top.slice(0, 3).map(t => ({ name: t.name, points: t.points, photo: ph(t.key) })) });
+              await sharePng(b, 'lcl-quiz-winners.png', s.head); }} className="chip !h-8 shrink-0 !text-[12px]">🖼️ Poster</button>}
             <button onClick={() => share(s)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mute hover:bg-card2 hover:text-pitch" aria-label="Share on WhatsApp"><Share2 size={16} /></button></div>
           {s.to ? <Link to={s.to} className="mt-1.5 block font-disp text-[21px] font-bold leading-tight hover:text-gold">{s.head}</Link> : <h2 className="mt-1.5 font-disp text-[21px] font-bold leading-tight">{s.head}</h2>}
           <p className="mt-1 text-[14px] text-sub">{s.body}</p>

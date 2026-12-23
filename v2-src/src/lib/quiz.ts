@@ -3,17 +3,19 @@ import { ANSWER, BREAK, REVEAL, type QQ } from './quizgen';
 
 // Quiz Night: talks to Supabase (or runs a local demo with the same timing). All times are in this phone's clock.
 export type Slot = { idx: number; session: number; kind: string; read: number; open: number; close: number };
-export type QView = { idx: number; q: string; image?: string | null; options: { id: string; t: string }[] };
+export type Opt = { id: string; t: string; ml?: string };
+export type QView = { idx: number; q: string; q_ml?: string | null; image?: string | null; options: Opt[] };
 export type Reveal = { answer: string; choice: string | null; correct: boolean; points: number; away: boolean; right: number; answered: number; top: { name: string; points: number; me: boolean; gain?: number }[]; me: number };
-export type Live = { online: number; joined: number; answered: number; names: string[] };
+export type Live = { online: number; joined: number; answered: number; names: string[]; rev?: number; paused?: boolean; cancelled?: boolean };
 export type BoardRow = { name: string; player: string | null; points: number; correct: number; avg_ms: number; away: number; me: boolean };
-export type QuizEvent = { id: number; title: string; starts: number; ends: number; audience: string; sessions: { no: number; name: string }[]; prizes: number[] };
-export type ReviewQ = { idx: number; session: number; kind: string; q: string; image?: string | null; options: { id: string; t: string }[]; answer: string; mine: string | null; away: boolean; points: number; right: number; answered: number };
+export type QuizEvent = { id: number; title: string; starts: number; ends: number; audience: string; sessions: { no: number; name: string }[]; prizes: number[]; rev?: number; paused?: boolean; cancelled?: boolean };
+export type ReviewQ = { idx: number; session: number; kind: string; q: string; q_ml?: string | null; reported?: boolean; image?: string | null; options: Opt[]; answer: string; mine: string | null; away: boolean; points: number; right: number; answered: number };
 export interface Adapter {
   ev: QuizEvent; slots: Slot[]; eligible: boolean; demo?: boolean;
   question(idx: number): Promise<QView>; answer(idx: number, id: string): Promise<void>; away(idx: number): Promise<void>;
   reveal(idx: number): Promise<Reveal>; board(): Promise<BoardRow[]>;
   join(take?: boolean): Promise<{ mine: boolean }>; live(idx: number | null): Promise<Live>; review(): Promise<ReviewQ[]>;
+  refresh(): Promise<{ slots: Slot[]; ends: number; rev: number; paused: boolean; cancelled: boolean } | null>; report(idx: number, note: string): Promise<void>;
 }
 // one phone per player: each phone has its own id; the newest phone to join plays
 export const DEVICE = (() => { try { let d = localStorage.getItem('lcl.quiz.device'); if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('lcl.quiz.device', d); } return d; } catch { return 'x' + Math.random().toString(36).slice(2); } })();
@@ -30,7 +32,7 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
   const L = (iso: string) => Date.parse(iso) - off;
   const id = d.event.id;
   return {
-    ev: { id, title: d.event.title, starts: L(d.event.starts_at), ends: L(d.event.ends_at), audience: d.event.audience, sessions: d.event.sessions || [], prizes: (d.event.prizes || []).map(Number) },
+    ev: { id, title: d.event.title, starts: L(d.event.starts_at), ends: L(d.event.ends_at), audience: d.event.audience, sessions: d.event.sessions || [], prizes: (d.event.prizes || []).map(Number), rev: d.event.rev ?? 0, paused: !!d.event.paused, cancelled: !!d.event.cancelled },
     slots: (d.schedule || []).map((s: any) => ({ idx: s.idx, session: s.session, kind: s.kind, read: L(s.t_read), open: L(s.t_open), close: L(s.t_close) })),
     eligible: !!d.eligible,
     question: async idx => ok<QView>(await sb.rpc('quiz_question', { p_event: id, p_idx: idx })),
@@ -41,6 +43,11 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
     join: async (take = false) => { const r = await sb.rpc('quiz_join', { p_event: id, p_device: DEVICE, p_take: take }); return { mine: (r.data as any)?.mine !== false }; },
     review: async () => ok<ReviewQ[]>(await sb.rpc('quiz_review', { p_event: id })) || [],
     live: async idx => { const r = await sb.rpc('quiz_live', { p_event: id, p_idx: idx }); return (r.data as any) || { online: 0, joined: 0, answered: 0, names: [] }; },
+    // admins paused, resumed or cancelled: read the timetable again
+    refresh: async () => { const a0 = Date.now(), r = await sb.rpc('quiz_schedule', { p_event: id }), a1 = Date.now(); if (r.error || !r.data) return null; const x: any = r.data;
+      const o = Date.parse(x.server_now) - (a0 + a1) / 2, LL = (iso: string) => Date.parse(iso) - o;
+      return { slots: (x.schedule || []).map((s: any) => ({ idx: s.idx, session: s.session, kind: s.kind, read: LL(s.t_read), open: LL(s.t_open), close: LL(s.t_close) })), ends: LL(x.ends_at), rev: x.rev, paused: !!x.paused, cancelled: !!x.cancelled }; },
+    report: async (idx, note) => { ok(await sb.rpc('quiz_report', { p_event: id, p_idx: idx, p_note: note || null })); },
   };
 }
 
@@ -59,13 +66,14 @@ export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
   return {
     demo: true, eligible: true, slots,
     ev: { id: 0, title: 'Demo — LCL Quiz Night', starts: slots[0]?.read ?? Date.now(), ends: nextEnd, audience: 'demo', sessions: [{ no: 1, name: 'LCL' }, { no: 2, name: 'Real cricket' }], prizes: [50, 30, 20] },
-    question: async idx => { const s = slots[idx]; if (Date.now() < s.read - 300) throw new Error('not yet'); const q = qs[idx]; return { idx, q: q.q, image: q.image, options: q.options.slice().sort(() => Math.random() - 0.5) }; },
+    question: async idx => { const s = slots[idx]; if (Date.now() < s.read - 300) throw new Error('not yet'); const q = qs[idx]; return { idx, q: q.q, q_ml: q.q_ml, image: q.image, options: q.options.slice().sort(() => Math.random() - 0.5) }; },
     answer: async (idx, c) => { const s = slots[idx]; if (Date.now() < s.open || Date.now() > s.close + 1500 || ans[idx]?.away) return; const right = c === qs[idx].answer; ans[idx] = { c, away: false, pts: right ? 100 + Math.round(100 * Math.max(0, s.close - Date.now()) / (s.close - s.open)) : 0 }; },
     away: async idx => { ans[idx] = { c: ans[idx]?.c ?? null, pts: 0, away: true }; },
     reveal: async idx => { const a = ans[idx]; const T = top(); return { answer: qs[idx].answer, choice: a?.c ?? null, correct: !!a && !a.away && a.c === qs[idx].answer, points: a?.pts || 0, away: !!a?.away, right: [...bots.map(b => (b as any)['q' + idx] > 0), !!a && !a.away && a.c === qs[idx].answer].filter(Boolean).length, answered: 5, top: T, me: mine() }; },
     board: async () => top().map(r => ({ name: r.name, player: null, points: r.points, correct: 0, avg_ms: 0, away: 0, me: r.me })),
     join: async () => ({ mine: true }),
-    review: async () => qs.map((q, i) => ({ idx: i, session: q.session, kind: q.kind, q: q.q, image: q.image, options: q.options, answer: q.answer, mine: ans[i]?.c ?? null, away: !!ans[i]?.away, points: ans[i]?.pts || 0, right: 3, answered: 5 })),
+    refresh: async () => null, report: async () => { },
+    review: async () => qs.map((q, i) => ({ idx: i, session: q.session, kind: q.kind, q: q.q, q_ml: q.q_ml, image: q.image, options: q.options, answer: q.answer, mine: ans[i]?.c ?? null, away: !!ans[i]?.away, points: ans[i]?.pts || 0, right: 3, answered: 5 })),
     live: async idx => { const s = idx == null ? null : slots[idx]; const frac = s ? Math.min(1, Math.max(0, (Date.now() - s.open) / (s.close - s.open))) : 0; return { online: 5, joined: 5, answered: Math.round(frac * 4) + (ans[idx ?? -1] ? 1 : 0), names: [me, ...bots.map(b => b.name)] }; },
   };
 }
@@ -79,9 +87,30 @@ export const quizAdmin = {
   async create(p: any): Promise<number> { return ok<number>(await sb.rpc('admin_quiz_create', { p })); },
   async remove(id: number) { ok(await sb.rpc('admin_quiz_delete', { p_id: id })); },
   async results(id: number): Promise<BoardRow[]> { return ok<BoardRow[]>(await sb.rpc('quiz_board', { p_event: id })) || []; },
+  // during a quiz
+  async pause(id: number) { ok(await sb.rpc('admin_quiz_pause', { p_event: id })); },
+  async resume(id: number) { ok(await sb.rpc('admin_quiz_resume', { p_event: id })); },
+  async cancel(id: number) { ok(await sb.rpc('admin_quiz_cancel', { p_event: id })); },
+  // after a quiz: prizes, fair play, reported questions
+  async pay(id: number, action: 'hold' | 'release' | 'now') { ok(await sb.rpc('admin_quiz_pay', { p_event: id, p_action: action })); },
+  async fairplay(id: number): Promise<FairRow[]> { return ok<FairRow[]>(await sb.rpc('admin_quiz_fairplay', { p_event: id })) || []; },
+  async dq(id: number, user: string, on: boolean, reason?: string) { ok(await sb.rpc('admin_quiz_dq', { p_event: id, p_user: user, p_on: on, p_reason: reason || null })); },
+  async reports(): Promise<ReportRow[] | undefined> { if (TEST) return []; const r = await sb.rpc('admin_quiz_reports'); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? undefined : []; return (r.data as any) || []; },
+  async fix(id: number, idx: number, action: 'answer' | 'void' | 'drop' | 'dismiss', answer?: string) { ok(await sb.rpc('admin_quiz_fix', { p_event: id, p_idx: idx, p_action: action, p_answer: answer || null })); },
+  // before a quiz: check the questions and swap any of them
+  async questions(id: number): Promise<(QQ & { idx: number; started: boolean })[]> { return ok<any[]>(await sb.rpc('admin_quiz_questions', { p_event: id })) || []; },
+  async swap(id: number, idx: number) { ok(await sb.rpc('admin_quiz_swap', { p_event: id, p_idx: idx })); },
+  // weekly repeat
+  async repeatGet(): Promise<Repeat | undefined> { if (TEST) return { enabled: false, weekday: 5, at_time: '20:00:00', tz: 'Asia/Kolkata', title: 'LCL Quiz Night', counts: { cricket: 40 }, prizes: [6, 4, 2, 0.1234] }; const r = await sb.rpc('admin_quiz_repeat_get'); return r.error ? undefined : (r.data as any); },
+  async repeatSet(x: Repeat) { ok(await sb.rpc('admin_quiz_repeat_set', { p: x })); },
 };
+export type FairRow = { id: string; name: string; player: string | null; points: number; answered: number; correct: number; away: number; avg_ms: number; fastest_ms: number; very_fast: number; phones_changed: number; dq: boolean };
+export type ReportRow = { event_id: number; idx: number; title: string; paid: boolean; kind: string; q: string; options: Opt[]; answer: string; reports: number; notes: { name: string; note: string | null }[]; picks: Record<string, number>; in_bank: boolean };
+export type Repeat = { enabled: boolean; weekday: number; at_time: string; tz: string; title: string; counts: Record<string, number>; prizes: number[] };
+export type QuizResult = { id: number; title: string; at: string; questions: number; players: number; prizes: number[]; top: { name: string; player: string | null; key: string | null; points: number }[] };
 export const quizPublic = {
   async season(): Promise<{ name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean }[]> { if (TEST) return []; const r = await sb.rpc('quiz_season'); return r.error ? [] : (r.data as any) || []; },
+  async results(): Promise<QuizResult[]> { if (TEST) return []; const r = await sb.rpc('quiz_results_public'); return r.error ? [] : (r.data as any) || []; },
   async honours(): Promise<{ player_key: string; title: string; at: string; rnk: number }[]> { if (TEST) return []; const r = await sb.rpc('quiz_honours'); return r.error ? [] : (r.data as any) || []; },
 };
 
@@ -89,5 +118,6 @@ export const quizPublic = {
 export const DEMO_CRICKET: QQ[] = [
   { session: 2, kind: 'cricket', q: 'How many balls are there in a normal over?', options: [{ id: 'a', t: '6' }, { id: 'b', t: '5' }, { id: 'c', t: '8' }], answer: 'a', read_secs: 3 },
   { session: 2, kind: 'cricket', q: 'Which ground is known as the "Home of Cricket"?', options: [{ id: 'a', t: 'MCG' }, { id: 'b', t: "Lord's" }, { id: 'c', t: 'Eden Gardens' }, { id: 'd', t: 'The Oval' }], answer: 'b', read_secs: 4 },
+  { session: 2, kind: 'kerala', q: 'What is the state bird of Kerala?', q_ml: 'കേരളത്തിന്റെ സംസ്ഥാന പക്ഷി ഏതാണ്?', options: [{ id: 'a', t: 'Peacock', ml: 'മയിൽ' }, { id: 'b', t: 'Great hornbill', ml: 'മലമുഴക്കി വേഴാമ്പൽ' }, { id: 'c', t: 'Kingfisher', ml: 'പൊന്മാൻ' }, { id: 'd', t: 'Malabar trogon', ml: 'തീക്കാക്ക' }], answer: 'b', read_secs: 4 },
   { session: 2, kind: 'cricket', q: 'What does LBW stand for?', options: [{ id: 'a', t: 'Leg Behind Wicket' }, { id: 'b', t: 'Leg Before Wicket' }, { id: 'c', t: 'Left Bat Wide' }, { id: 'd', t: 'Leg Beside Wicket' }, { id: 'e', t: 'Last Ball Wicket' }], answer: 'b', read_secs: 3 },
 ];

@@ -8,6 +8,7 @@ import { mg } from '../lib/manage';
 import { quizAdmin } from '../lib/quiz';
 import { durationOf, fromBank, makeLclQuestions, ROUNDS, roundName, type QQ } from '../lib/quizgen';
 import { Section } from './ui';
+import { EventQuestions, FairPlay, LiveControls, PrizeControls, QuizReports, QuizRepeat } from './AdminQuizTools';
 
 // Admin: plan a Quiz Night (session 1 LCL from our own stats, session 2 real cricket from the private bank).
 const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
@@ -22,6 +23,10 @@ export default function AdminQuiz() {
   const [cnt, setCnt] = useState<Record<string, number>>({ lcl: 0, cricket: 40, football: 0, kerala: 0, india: 0 });
   const [qs, setQs] = useState<QQ[]>([]), [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [res, setRes] = useState<Record<number, any[]>>({});
   useEffect(() => { quizAdmin.events().then(setEvs); quizAdmin.bankCounts().then(setBank); }, [n]);
+  const [open, setOpen] = useState<Record<number, string>>({});
+  const tog = (id: number, k: string) => setOpen(o => ({ ...o, [id]: o[id] === k ? '' : k }));
+  // while a quiz is running (or about to), keep the list fresh
+  useEffect(() => { const near = (evs || []).some((e: any) => Date.parse(e.starts_at) - Date.now() < 15 * 60e3 && Date.parse(e.ends_at) > Date.now() - 35 * 60e3); if (!near) return; const t = setInterval(() => setN(x => x + 1), 15000); return () => clearInterval(t); }, [evs]);
   if (evs === null) return null;
   const linked = async () => ((await api.adminLinks().catch(() => [])) || []).filter((l: any) => l.status === 'approved').map((l: any) => l.player_key);
   const gen = async (want: Record<string, number> = cnt) => {
@@ -36,7 +41,7 @@ export default function AdminQuiz() {
     const fresh = pool.find(x => !qs.some(y => y.q === x.q)); if (fresh) setQs(a => a.map((y, k) => k === i ? { ...fresh, session: q.session } : y)); };
   const secs = durationOf(qs);
   const publish = async (list: QQ[], startsAt: Date, aud: string, title: string, notify: boolean, prizes: number[] = []) => {
-    const id = await quizAdmin.create({ title, starts_at: startsAt.toISOString(), audience: aud, prizes, sessions: [...new Set(list.map(q => q.session))].map(no => ({ no, name: roundName(list.find(q => q.session === no)!.kind) })), break_secs: new Set(list.map(q => q.session)).size > 2 ? 30 : 45, questions: list.map(q => ({ session: q.session, kind: q.kind, q: q.q, image: q.image || null, options: q.options, answer: q.answer, read_secs: q.read_secs })) });
+    const id = await quizAdmin.create({ title, starts_at: startsAt.toISOString(), audience: aud, prizes, sessions: [...new Set(list.map(q => q.session))].map(no => ({ no, name: roundName(list.find(q => q.session === no)!.kind) })), break_secs: new Set(list.map(q => q.session)).size > 2 ? 30 : 45, questions: list.map(q => ({ session: q.session, kind: q.kind, q: q.q, q_ml: q.q_ml || null, image: q.image || null, options: q.options, answer: q.answer, read_secs: q.read_secs })) });
     if (notify && aud === 'all') { const at = new Date(Math.max(Date.now() + 60e3, startsAt.getTime() - 10 * 60e3)); await mg.notifySend({ title: '🧠 LCL Quiz Night starts soon!', body: `${title} starts at ${startsAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Open the website and tap Join.${prizes.some(Boolean) ? ` Prizes: ${prizes.slice(0, 3).filter(Boolean).join(' / ')} Gold${prizes[3] ? `, and ${prizes[3]} Gold for everyone who plays` : ''}.` : ''}`, category: 'website', audience: 'all', users: [], url: 'index.html#/quiz', priority: 'high', at: at.toISOString(), popup: true }).catch(() => { }); }
     return id;
   };
@@ -51,12 +56,20 @@ export default function AdminQuiz() {
         <div className="flex flex-wrap gap-2"><Link to="/quiz?demo=1" className="btn-gold btn-sm">▶ Try the demo</Link><button className="btn-ghost btn-sm" disabled={!!busy || !M} onClick={test}>{busy === 'test' && <Loader2 size={14} className="animate-spin" />}Real test for admins (starts in 3 min)</button></div>
         <p className="text-[12px] text-mute">Question bank: {ROUNDS.filter(([k]) => k !== 'lcl').map(([k, l]) => `${l} ${bank[k] || 0}`).join(' · ')}. LCL questions are made from the league’s own scorecards, using linked players first.</p>
         {evs.length > 0 && <div className="divide-y divide-line/60 rounded-xl border border-line">{evs.map(e => { const t = Date.parse(e.starts_at), done = Date.parse(e.ends_at) < now;
-          return <div key={e.id} className="px-3 py-2.5"><div className="flex items-center gap-2"><span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{e.title}{e.audience === 'admins' ? ' · admins test' : ''}</b><span className="text-[12px] text-mute">{new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {e.questions} questions · {e.players} players{done ? ' · finished' : ''}{e.paid_at ? ' · prizes paid ✓' : ''}</span></span>
+          const running = !done && t <= now && !e.cancelled, upcoming = t > now && !e.cancelled;
+          return <div key={e.id} className="px-3 py-2.5"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{e.title}{e.audience === 'admins' ? ' · admins test' : ''}{e.auto ? ' · 🔁 weekly' : ''}{e.cancelled ? ' · cancelled' : ''}</b><span className="text-[12px] text-mute">{new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {e.questions} questions · {e.players} players{done ? ' · finished' : ''}{e.reports ? ` · ⚑ ${e.reports} reported` : ''}</span></span>
+            {upcoming && <button className="btn-ghost btn-sm" onClick={() => tog(e.id, 'qs')}>Questions</button>}
+            {done && <button className="btn-ghost btn-sm" onClick={() => tog(e.id, 'fair')}>Fair play</button>}
             {!done && <button className="btn-ghost btn-sm" title="Poster to share on WhatsApp" onClick={async () => { const b = await promoPoster({ title: e.title, when: new Date(t).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }), rounds: (e.sessions || []).map((x: any) => x.name), prizes: (e.prizes || []).map(Number), minutes: Math.max(1, Math.round((Date.parse(e.ends_at) - t) / 60e3)) }); await sharePng(b, 'lcl-quiz-night.png', `🧠 ${e.title} — ${new Date(t).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Join on the LCL website: https://lcl-league.github.io/lcl-league/#/quiz`); }}><ImageIcon size={14} /> Poster</button>}
             {done && <button className="btn-ghost btn-sm" onClick={() => { if (res[e.id]) setRes(r => { const c = { ...r }; delete c[e.id]; return c; }); else quizAdmin.results(e.id).then(x => setRes(r => ({ ...r, [e.id]: x }))).catch(() => { }); }}>Results</button>}
-            <button className="btn-ghost btn-sm text-red" aria-label="Delete" onClick={async () => { if (confirm(`Delete "${e.title}" and all its answers?`)) { await quizAdmin.remove(e.id); setN(x => x + 1); } }}><Trash2 size={14} /></button></div>
+            {!running && <button className="btn-ghost btn-sm text-red" aria-label="Delete" onClick={async () => { if (confirm(`Delete "${e.title}" and all its answers?`)) { await quizAdmin.remove(e.id); setN(x => x + 1); } }}><Trash2 size={14} /></button>}</div>
+            {running && <LiveControls e={e} onDone={() => setN(x => x + 1)} />}
+            {done && <div className="mt-1.5"><PrizeControls e={e} onDone={() => setN(x => x + 1)} /></div>}
+            {open[e.id] === 'qs' && <EventQuestions e={e} />}
+            {open[e.id] === 'fair' && <FairPlay e={e} onDone={() => setN(x => x + 1)} />}
             {res[e.id] && <div className="mt-2 rounded-lg bg-card2 p-2 text-[12.5px]">{res[e.id].length ? res[e.id].slice(0, 15).map((r: any, i: number) => <div key={i} className="flex justify-between py-0.5"><span>{i + 1}. {r.name}{r.player ? ` (${r.player})` : ''}{r.away ? ` · left screen ${r.away}×` : ''}</span><b className="text-gold">{r.points}</b></div>) : 'No answers.'}</div>}
           </div>; })}</div>}
+        <QuizReports n={n} onDone={() => setN(x => x + 1)} />
         <div className="space-y-2.5 rounded-2xl border border-line p-3.5">
           <div className="font-semibold">Plan a Quiz Night</div>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -65,7 +78,7 @@ export default function AdminQuiz() {
             <div className="sm:col-span-2"><span className="label">Rounds — questions in each (0 = leave it out; each round is a session, in this order)</span>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{ROUNDS.map(([k, l]) => <label key={k} className="rounded-xl bg-card2 p-2"><span className="block text-[12px] font-semibold text-sub">{l}{k !== 'lcl' ? <span className="text-mute"> · {bank[k] || 0}</span> : ''}</span><input type="number" min={0} max={50} className="input mt-1 h-10" value={cnt[k] || 0} onChange={e => setCnt({ ...cnt, [k]: Math.max(0, +e.target.value || 0) })} /></label>)}</div></div>
             <label><span className="label">Who can play</span><select className="select h-11 w-full" value={f.aud} onChange={e => setF({ ...f, aud: e.target.value })}><option value="all">Everyone with a linked profile</option><option value="admins">Admins only (test)</option></select></label>
-            <div className="sm:col-span-2"><span className="label">Gold prizes — paid automatically when the quiz ends (0 = none)</span>
+            <div className="sm:col-span-2"><span className="label">Gold prizes — paid about 30 minutes after the quiz ends, after the fair-play check (0 = none)</span>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{['🥇 1st', '🥈 2nd', '🥉 3rd', '🙌 Everyone else who played'].map((l, i) => <label key={l} className="rounded-xl bg-card2 p-2"><span className="block text-[12px] font-semibold text-sub">{l}</span><input type="number" min={0} max={5000} step="any" className="input mt-1 h-10" value={prz[i]} onChange={e => setPrz(p => p.map((x, k) => k === i ? Math.max(0, +e.target.value || 0) : x))} /></label>)}</div></div>
             <label className="flex items-end gap-2 pb-2 text-[13.5px]"><input type="checkbox" checked={f.notify} onChange={e => setF({ ...f, notify: e.target.checked })} /> Notify members 10 minutes before</label>
           </div>
@@ -79,7 +92,8 @@ export default function AdminQuiz() {
               <div className="ml-5 mt-1.5 flex flex-wrap gap-1.5">{q.options.map(o => <span key={o.id} className={`rounded-full px-2.5 py-0.5 text-[12px] ${o.id === q.answer ? 'bg-pitch/20 font-bold text-pitch' : 'bg-card text-sub'}`}>{o.t}</span>)}</div></li>)}</ol>
             <button className="btn-gold w-full" disabled={!!busy || secs > 900 || qs.length < 2} onClick={go}>{busy === 'pub' && <Loader2 size={14} className="animate-spin" />}Publish Quiz Night</button>
             <p className="text-[11.5px] text-mute">Only admins see this list. Members get each question at its time and the answer only after it closes.</p></>}
-        </div></>}
+        </div>
+        <QuizRepeat bank={bank} onDone={() => setN(x => x + 1)} /></>}
       {msg && <p className={`text-[13px] ${msg.bad ? 'text-red' : 'text-pitch'}`}>{msg.t}</p>}
     </div>
   </Section>;
