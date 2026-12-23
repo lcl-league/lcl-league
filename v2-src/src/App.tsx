@@ -22,6 +22,8 @@ const Week = lazy(() => import('./pages/Week'));
 const Play = lazy(() => import('./pages/Play'));
 const Fantasy = lazy(() => import('./pages/Fantasy'));
 const Top4 = lazy(() => import('./pages/Top4'));
+const Family = lazy(() => import('./pages/Family'));
+const Quiz = lazy(() => import('./pages/Quiz'));
 const Feedback = lazy(() => import('./pages/Feedback'));
 const Manage = lazy(() => import('./pages/Manage'));
 import Today from './pages/Today';
@@ -72,6 +74,8 @@ function Gate() {
           <Route path="play" element={<Play />} />
           <Route path="fantasy" element={<Fantasy />} />
           <Route path="top4" element={<Top4 />} />
+          <Route path="family" element={<Family />} />
+          <Route path="quiz" element={<Quiz />} />
           <Route path="feedback" element={<Feedback />} />
           <Route path="manage" element={<Manage />} />
           <Route path="today" element={<Today />} />

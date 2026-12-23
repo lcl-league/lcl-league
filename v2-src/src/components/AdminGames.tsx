@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+const AdminCommunity = lazy(() => import('./AdminCommunity'));
 import { FileUp, Gift, Megaphone, MessageSquare, Trash2 } from 'lucide-react';
 import { useData } from '../lib/data';
 import { R } from '../lib/root';
@@ -11,6 +12,7 @@ export default function AdminGames() {
   return <>
     <Scorecards />
     <div className="grid gap-5 lg:grid-cols-2"><GiftCoins /><Notice /></div>
+    <Suspense fallback={null}><AdminCommunity /></Suspense>
     <Pools />
     <Inbox />
   </>;
