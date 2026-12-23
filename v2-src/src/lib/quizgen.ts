@@ -18,6 +18,24 @@ const tc = (s: string) => String(s || '').toLowerCase().replace(/\bgaints\b/g, '
 const short = (name: string) => name.replace(/^Legendary Cricket League /i, 'LCL ');
 const day = (d: string) => new Date(d.slice(0, 10) + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
+// Malayalam for the LCL questions (player, team and tournament names stay in English letters)
+const ML_LCL: [RegExp, (...m: string[]) => string][] = [
+  [/^Which team won (.+)\?$/, (_, t) => `${t} നേടിയ ടീം ഏത്?`],
+  [/^Who scored the most runs in (.+)\?$/, (_, t) => `${t}-ൽ ഏറ്റവും കൂടുതൽ റൺസ് നേടിയത് ആര്?`],
+  [/^Who took the most wickets in (.+)\?$/, (_, t) => `${t}-ൽ ഏറ്റവും കൂടുതൽ വിക്കറ്റ് നേടിയത് ആര്?`],
+  [/^Who was Player of the Tournament in (.+)\?$/, (_, t) => `${t}-ലെ പ്ലെയർ ഓഫ് ദി ടൂർണമെന്റ് ആര്?`],
+  [/^Who was Player of the Match in (.+)\?$/, (_, v) => `${v} മത്സരത്തിലെ പ്ലെയർ ഓഫ് ദി മാച്ച് ആര്?`],
+  [/^Who won (.+)\?$/, (_, v) => `${v} മത്സരം ജയിച്ചത് ആര്?`],
+  [/^Who top-scored for (.+?) in (.+)\?$/, (_, t, v) => `${v} മത്സരത്തിൽ ${t}-ന്റെ ടോപ് സ്കോറർ ആര്?`],
+  [/^Who has scored the most LCL runs: (.+)\?$/, (_, l) => `ഇവരിൽ ആരാണ് LCL-ൽ ഏറ്റവും കൂടുതൽ റൺസ് നേടിയത്: ${l}?`],
+  [/^Who has taken the most LCL wickets: (.+)\?$/, (_, l) => `ഇവരിൽ ആരാണ് LCL-ൽ ഏറ്റവും കൂടുതൽ വിക്കറ്റ് നേടിയത്: ${l}?`],
+  [/^Who has hit the most sixes in LCL: (.+)\?$/, (_, l) => `ഇവരിൽ ആരാണ് LCL-ൽ ഏറ്റവും കൂടുതൽ സിക്സർ അടിച്ചത്: ${l}?`],
+  [/^Who has won the most LCL Player of the Match awards: (.+)\?$/, (_, l) => `ഇവരിൽ ആരാണ് LCL-ൽ ഏറ്റവും കൂടുതൽ പ്ലെയർ ഓഫ് ദി മാച്ച് നേടിയത്: ${l}?`],
+  [/^Which team does (.+) play for in Season 9\?$/, (_, p) => `സീസൺ 9-ൽ ${p} ഏത് ടീമിനു വേണ്ടിയാണ് കളിക്കുന്നത്?`],
+  [/^Who is this LCL player\?$/, () => 'ഈ LCL താരം ആര്?'],
+];
+export const lclMl = (q: string) => { for (const [re, f] of ML_LCL) { const m = q.match(re); if (m) return f(...m); } return null; };
+
 export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: number): QQ[] {
   const tours = [...M.tours.values()].filter((t: any) => /legendary cricket league/i.test(t.name)).sort((a: any, b: any) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const cur = tours[tours.length - 1] as any;
@@ -30,7 +48,7 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
   const teamOf = (p: any) => { for (const t of (s09?.teams || [])) for (const x of (t.players || [])) if ((x.keys || []).some((k: string) => M.canonKey(k) === p.key) || M.canonKey(x.name) === p.key) return t.name; return null; };
   const teams = uniq((s09?.teams || []).map((t: any) => tc(t.name)));
   const abs = (u: string | null) => u ? new URL(u, location.href).href : undefined;
-  const out: QQ[] = []; const push = (x: QQ | null, tag: string) => { if (x && !out.some(o => o.q === x.q)) out.push({ ...x, tag }); };
+  const out: QQ[] = []; const push = (x: QQ | null, tag: string) => { if (x && !out.some(o => o.q === x.q)) out.push({ ...x, tag, q_ml: lclMl(x.q), options: x.options.map(o => o.t === 'Match tied' ? { ...o, ml: 'മത്സരം സമനില' } : o) }); };
 
   // seasons: champions, caps, Player of the Tournament
   shuffle(tours.filter((t: any) => t._champ)).slice(0, 4).forEach((t: any) => push(make(`Which team won ${short(t.name)}?`, tc(t._champ.name), uniq(t.matches.flatMap((m: any) => m._teams.map((x: any) => tc(x.name))))), 'champ'));
