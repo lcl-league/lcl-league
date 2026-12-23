@@ -550,7 +550,7 @@ const LCL = (() => {
   }
 
   // ---------- scope ----------
-  const inScope = (m, f) => (!f.cat || f.cat === 'all' || m._cat === f.cat) && (!f.fmt || f.fmt === 'all' || m.format === f.fmt) && (!f.tour || f.tour === 'all' || m._tour.key === f.tour);
+  const inScope = (m, f) => (!f.cat || f.cat === 'all' || m._cat === f.cat) && (!f.fmt || f.fmt === 'all' || m.format === f.fmt) && (!f.tour || f.tour === 'all' || m._tour.key === f.tour) && (!f.ground || m._ground === f.ground);
   const teamOk = (team, f) => !f.team || f.team === 'all' || (team && team.code === f.team);
 
   // ---------- statistics ----------

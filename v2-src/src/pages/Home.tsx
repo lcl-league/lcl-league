@@ -1,3 +1,5 @@
+import OffSeason from '../components/OffSeason';
+import { SponsorStrip } from '../components/Sponsors';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/supabase';
@@ -61,6 +63,7 @@ export default function Home() {
     <div className="space-y-8">
       <InstallBanner />
       <AuctionLiveBanner />
+      <OffSeason />
       {/* games: one tap from the home page */}
       <MatchDayBanner />
       <div className="grid grid-cols-4 gap-2">{([['/today', '🏏', 'Match Day'], ['/fantasy?tab=gold', '🪙', 'Gold'], ['/fantasy', '⭐', 'Fantasy'], ['/play', '🎯', 'Predict']] as const).map(([to, i, l], k) =>
@@ -183,6 +186,7 @@ export default function Home() {
           </Link>)}</div>
         </Section>
       </div>
+      <SponsorStrip spot="home" className="pt-2" />
     </div>
   );
 }

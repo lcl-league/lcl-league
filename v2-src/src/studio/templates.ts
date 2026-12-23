@@ -218,6 +218,16 @@ export function buildPoster(M: Model, s09: any, fixtures: any[], meta: Meta): La
   return L;
 }
 
+// sponsor logos (data URLs) in a small white plate in the top-right corner of a poster
+export function sponsorLayers(logos: string[]): Layer[] {
+  if (!logos.length) return [];
+  const n = Math.min(3, logos.length), lw = n === 1 ? 170 : 130, gap = 12, w = Math.max(230, n * lw + (n - 1) * gap + 28), h = 104, x = W - 24 - w, y = 24, lx = x + (w - (n * lw + (n - 1) * gap)) / 2;
+  const L: Layer[] = [Rc({ name: 'Sponsor plate', x, y, w, h, radius: 14, fill: 'rgba(255,255,255,.92)', role: 'sponsor-plate' }),
+    T({ name: 'Supported by', text: 'SUPPORTED BY', x, y: y + 8, w, size: 17, spacing: 2, fill: '#5b6474', role: 'sponsor-label' })];
+  logos.slice(0, n).forEach((src, i) => L.push(I({ name: 'Sponsor logo', src, x: lx + i * (lw + gap), y: y + 32, w: lw, h: 62, fit: 'contain', mode: 'orig', role: 'sponsor' })));
+  return L;
+}
+
 // ---------- points table, season leaders, birthday ----------
 function header(L: Layer[], st: Style, season: string, title: string, top = 28) {
   L.push(I({ name: 'LCL logo', src: 'data/brand/lcl-icon.png', mode: 'round', x: 40, y: top, w: 150, h: 150, fit: 'contain', role: 'logo', glow: 'rgba(255,200,80,.5)', glowBlur: 24 }));

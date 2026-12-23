@@ -1,0 +1,200 @@
+{
+ "_note": "Ground names: each ground and the spellings used on scorecards (capital letters, punctuation removed). Edit to merge or rename grounds. 'ignore' = not a ground.",
+ "grounds": {
+  "Ahmedabad (Narendra Modi Stadium)": [
+   "AHAMADABAD",
+   "AHAMMADABAD",
+   "MODI STADIUM",
+   "NARENDRA MODI",
+   "NARENDRA MODI AHAMEDABAD",
+   "NARENDRA MODI STADIUM",
+   "GUJARAT"
+  ],
+  "Bengaluru (Chinnaswamy)": [
+   "BANGALORE",
+   "BANGALURU",
+   "BANGLORE",
+   "BENGALURU",
+   "CHINNASAMY",
+   "CHINNASWAMY",
+   "CHINNASWAMY BANGLORE",
+   "CHINNASWAMY STADIUM"
+  ],
+  "Chennai (Chepauk)": [
+   "CHENNAI",
+   "CHENNAK",
+   "M A CHITHAMBARAM",
+   "MA CHIDAMBARAM STADIUM CHENNAI",
+   "MA CHIDAMBRAM"
+  ],
+  "Delhi": [
+   "DELHI",
+   "DEKHI",
+   "DELHI KOTLA"
+  ],
+  "Kolkata (Eden Gardens)": [
+   "KOLKATA",
+   "EDEN GARDEN",
+   "EDEN GARDENS",
+   "EDEN GARDENS KOLKATA",
+   "EDENGARDEN",
+   "EDERN GARDEN",
+   "EDERN GARDEN KOLKATA"
+  ],
+  "Hyderabad": [
+   "HYDERABAD",
+   "HYDRABAD"
+  ],
+  "Jaipur": [
+   "JAIPUR",
+   "RAJASTHAN"
+  ],
+  "Mohali": [
+   "MOHALI",
+   "MOHLI",
+   "PUNJAB"
+  ],
+  "Mumbai (Wankhede)": [
+   "MUMBAI",
+   "MUMBAJ",
+   "WANKHEDE"
+  ],
+  "Lucknow": [
+   "LUCKNOW",
+   "LUKNOW"
+  ],
+  "Kochi": [
+   "KOCHI",
+   "COCHIN",
+   "KERALA"
+  ],
+  "Thiruvananthapuram (Greenfield)": [
+   "GREEN FIELD STADIUM TVM",
+   "GREENFIELD STADIUM TRIVANDRUM",
+   "TRIVANDRAM"
+  ],
+  "Pune": [
+   "PUNE"
+  ],
+  "LCL Stadium": [
+   "LCL STADIUM"
+  ],
+  "Lord's, London": [
+   "LORDS",
+   "LORDS LONDON",
+   "THE LORDS"
+  ],
+  "Old Trafford, Manchester": [
+   "MANCHESTER",
+   "OLD TRAFFORD",
+   "EMIRATES OLD TRAFFORD"
+  ],
+  "The Oval, London": [
+   "OVAL",
+   "THE OVAL",
+   "THE OVAL ENGLAND"
+  ],
+  "Edgbaston, Birmingham": [
+   "EDGBASTON",
+   "BIRMINGHAM"
+  ],
+  "Headingley, Leeds": [
+   "LEEDS"
+  ],
+  "Trent Bridge, Nottingham": [
+   "TRENT BRIDGE"
+  ],
+  "The Rose Bowl, Southampton": [
+   "THE ROSE BOWL"
+  ],
+  "Sophia Gardens, Cardiff": [
+   "SOFIA GARDENS"
+  ],
+  "MCG, Melbourne": [
+   "MCG",
+   "MELBOURNE",
+   "MELBOURNE MCG"
+  ],
+  "SCG, Sydney": [
+   "SCG",
+   "SYDNEY"
+  ],
+  "Adelaide Oval": [
+   "ADELAIDE",
+   "ADELAIDE OVAL"
+  ],
+  "The Gabba, Brisbane": [
+   "GABBA",
+   "THE GABBA"
+  ],
+  "WACA, Perth": [
+   "WACA GROUND",
+   "PERTH"
+  ],
+  "Eden Park, Auckland": [
+   "AUCKLAND",
+   "AUCKLAND DOMAIN",
+   "EDEN PARK"
+  ],
+  "Basin Reserve, Wellington": [
+   "BASIN RESERVE",
+   "WELLINGTON"
+  ],
+  "Bay Oval, Mount Maunganui": [
+   "BAY OVEL",
+   "BEY OVEL"
+  ],
+  "Hagley Oval, Christchurch": [
+   "CHRISTCHURCH",
+   "SOUTH HAGLEY PARK"
+  ],
+  "Seddon Park, Hamilton": [
+   "SEDDON PARK",
+   "HAMILTON"
+  ],
+  "McLean Park, Napier": [
+   "MCLEAN PARK",
+   "NAPIER"
+  ],
+  "University Oval, Dunedin": [
+   "UNIVERSITY OVAL"
+  ],
+  "Newlands, Cape Town": [
+   "NEWLANDS",
+   "CAPE TOWN",
+   "CAPE TOWN STADIUM"
+  ],
+  "The Wanderers, Johannesburg": [
+   "JOHANNESBURG",
+   "FNB STADIUM JOHANNESBURG"
+  ],
+  "SuperSport Park, Centurion": [
+   "SUPER SPORT PARK",
+   "SUPERSPORT PARK"
+  ],
+  "St George's Park, Gqeberha": [
+   "PORT ELIZABETH"
+  ],
+  "Kingsmead, Durban": [
+   "KINGSMEAD"
+  ],
+  "Clontarf, Dublin": [
+   "CLONTARF CRICKET CLUB GROUND"
+  ],
+  "Colombo": [
+   "COLOMBO"
+  ],
+  "Village Green": [
+   "VILLAGE GREEN",
+   "THE VILLAGE"
+  ]
+ },
+ "ignore": [
+  "HH",
+  "SKY",
+  "INDIA",
+  "SOUTH AFRICA",
+  "SRILANKA",
+  "WILMINGTON"
+ ]
+}

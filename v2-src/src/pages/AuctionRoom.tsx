@@ -1,3 +1,4 @@
+import { SponsorStrip } from '../components/Sponsors';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -409,7 +410,7 @@ export default function AuctionRoom() {
     <div className="mt-6 space-y-6">{banner}
       {a.status === 'completed' ? <Ceremony s={s} lots={lots} M={M} /> : a.status === 'live' ? <div className="grid gap-6 xl:grid-cols-[1fr_420px]"><LiveStage s={s} M={M} left={left} tv /><div className="rounded-3xl bg-card/60 p-5"><div className="mb-3 text-[20px] font-bold uppercase text-gold">Live bids</div><BidList s={s} max={9} tv /></div></div>
         : <Waiting s={s} serverNow={serverNow} />}
-      <TeamStrip s={s} tv /></div>
+      <TeamStrip s={s} tv /><SponsorStrip spot="auction" dark size={44} className="pt-2" /></div>
     <Result s={s} M={M} tv /><SetIntro s={s} tv voice={voice} /><Reactions reacts={reacts} bar={false} />
   </div>, document.body);
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trophy, MapPin, Coins, Calendar, Hash, Award, Star } from 'lucide-react';
 import { LCL, P, oversOf, resultText, teamScore, useData } from '../lib/data';
@@ -9,6 +9,9 @@ import { FixtureCard, MatchCard } from '../components/cards';
 import { Commentary } from '../components/Commentary';
 import MatchCharts, { hasCharts } from '../components/MatchCharts';
 import { ShareResultButton } from '../components/ShareCard';
+import { lazyR } from '../lib/lazy';
+import { GroundLink } from './Grounds';
+const MatchPhotos = lazyR(() => import('../components/MatchPhotos'));
 
 type F = { cat: string; fmt: string; tour: string; team: string };
 export function Filters({ f, set, show = ['cat', 'fmt', 'tour', 'team'] }: { f: F; set: (f: F) => void; show?: (keyof F)[] }) {
@@ -67,7 +70,7 @@ export default function Matches() {
 export function MatchDetail() {
   const { id = '' } = useParams();
   const { M } = useData();
-  const [tab, setTab] = useState<'summary' | 'scorecard' | 'commentary' | 'charts' | 'partnerships' | 'fow' | 'info'>('summary');
+  const [tab, setTab] = useState<'summary' | 'scorecard' | 'commentary' | 'charts' | 'partnerships' | 'fow' | 'info' | 'photos'>('summary');
   const [inn, setInn] = useState(0);
   if (!M) return <Loading />;
   const m = M.byId.get(decodeURIComponent(id));
@@ -77,7 +80,7 @@ export function MatchDetail() {
   const potm = m.potm ? P(M, m.potm, m.date) : null;
   const hats = LCL.hatTricks(M).filter((h: any) => h.m === m);
   const hasParts = LCL.PARTNERSHIP_FORMATS.includes(m.format);
-  const tabs: [typeof tab, string][] = [['summary', 'Summary'], ['scorecard', 'Scorecard'], ['commentary', 'Commentary'], ...(hasCharts(m) ? [['charts', 'Charts']] as [typeof tab, string][] : []), ...(hasParts ? [['partnerships', 'Partnerships']] as [typeof tab, string][] : []), ['fow', 'Fall of wickets'], ['info', 'Match info']];
+  const tabs: [typeof tab, string][] = [['summary', 'Summary'], ['scorecard', 'Scorecard'], ['commentary', 'Commentary'], ...(hasCharts(m) ? [['charts', 'Charts']] as [typeof tab, string][] : []), ...(hasParts ? [['partnerships', 'Partnerships']] as [typeof tab, string][] : []), ['fow', 'Fall of wickets'], ['info', 'Match info'], ['photos', 'Photos']];
   const innTabs = !m.lite && m.innings.length > 1 && (tab === 'scorecard' || tab === 'partnerships' || tab === 'fow' || tab === 'commentary') && (
     <Seg label="Innings" value={String(inn)} onChange={v => setInn(+v)} options={m.innings.map((x: any, k: number) => [String(k), `${x._team.code}${m.format === 'Test' ? (k < 2 ? ' 1st' : ' 2nd') : ''} · ${x.total}/${x.wkts}`])} />
   );
@@ -156,6 +159,7 @@ export function MatchDetail() {
         {I.fow.map((x: any) => { const p = P(M, x.name, m.date); return <tr key={x.wkt}><td className="l font-semibold">{x.wkt}</td><td className="l"><PlayerLink p={p} name={x.name} /></td><td className="font-semibold">{x.score}-{x.wkt}</td><td>{x.over}</td></tr>; })}
       </tbody></table></div> : <Empty title="No wickets fell in this innings" />)}
       {tab === 'info' && <InfoList m={m} />}
+      {tab === 'photos' && <Suspense fallback={<Loading />}><MatchPhotos match={m.id} /></Suspense>}
     </div>
   );
 }
@@ -168,7 +172,7 @@ function InfoList({ m }: { m: any }) {
     [Calendar, 'Date', dfmt(m.date)],
     [Award, 'Format', `${m.format === 'Club' ? (m._tour.league || 'League') : fmtName(m.format)}${m.oversLimit ? ` · ${m.oversLimit} overs` : ''}`],
     [Coins, 'Toss', m.toss ? `${LCL.teamInfo(m.toss.team, M.cfg).name}, chose to ${m.toss.decision}` : (m.tossText || '–')],
-    [MapPin, 'Venue', m.venue || '–'],
+    [MapPin, 'Ground', <GroundLink m={m} />],
     [Star, 'Source', /^h-/.test(m.id) ? 'Result only' : `Match report · ID ${m.id}`]
   ];
   return <div className="card divide-y divide-line/70">{rows.map(([I, l, v]) => <div key={l} className="flex items-center gap-3 px-4 py-3 text-[13.5px]"><I size={16} className="text-gold shrink-0" /><span className="w-24 shrink-0 text-mute">{l}</span><span className="min-w-0 flex-1 font-medium">{v}</span></div>)}</div>;

@@ -33,6 +33,8 @@ const Manage = lazyR(() => import('./pages/Manage'));
 import Today from './pages/Today';
 const Finale = lazyR(() => import('./pages/Finale'));
 const Compare = lazyR(() => import('./pages/Compare'));
+const Grounds = lazyR(() => import('./pages/Grounds'));
+const GroundPage = lazyR(() => import('./pages/Grounds').then(m => ({ default: m.GroundPage })));
 const Values = lazyR(() => import('./pages/Values'));
 const AuctionCenter = lazyR(() => import('./pages/AuctionCenter'));
 const AuctionNew = lazyR(() => import('./pages/AuctionCenter').then(m => ({ default: m.AuctionNew })));
@@ -97,6 +99,8 @@ function Gate() {
           <Route path="auction-center/training" element={<AuctionTraining />} />
           <Route path="auction-center/:id" element={<AuctionRoom />} />
           <Route path="compare" element={<Compare />} />
+          <Route path="grounds" element={<Grounds />} />
+          <Route path="grounds/:slug" element={<GroundPage />} />
           <Route path="studio" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />
           <Route path="studio/:id" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />
           <Route path="*" element={<Empty title="Page not found" icon="🧭">Use the menu to find your way.</Empty>} />

@@ -58,7 +58,7 @@ function MatchCard({ M, G, m, st, teams, cts }: { M: Model; G: Games; m: PMatch;
   const battles = [...new Set(cts.filter(c => c.is_me && c.size !== 100).map(c => c.contest_id))].length;
   return <article className="card overflow-hidden">
     <div className="hero-navy relative p-4">
-      <div className="flex items-center justify-between text-[11.5px] text-white/70"><span>{fxr?.title || m.title || 'Match'}</span>{r ? <span className="font-bold text-gold">RESULT</span> : started ? <span className="font-bold text-gold">SCORECARD COMING</span> : <span>{time(m.starts_at)}</span>}</div>
+      <div className="flex items-center justify-between text-[11.5px] text-white/70"><span>{fxr?.title || m.title || 'Match'}</span>{r ? <span className="font-bold text-gold">RESULT</span> : started ? <span className="font-bold text-gold">SCORECARD DUE {new Date(Date.parse(m.starts_at) + 7 * 864e5).toLocaleDateString([], { day: 'numeric', month: 'short' }).toUpperCase()}</span> : <span>{time(m.starts_at)}</span>}</div>
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
         <div className="flex flex-col items-center gap-1.5">{A && <TeamBadge t={A} size={50} />}<b className="text-[13.5px] leading-tight text-white">{tcase(m.team_a)}</b></div>
         <span className="score text-[26px] text-gold">VS</span>

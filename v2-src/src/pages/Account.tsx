@@ -1,3 +1,5 @@
+import { AdminSponsors } from '../components/Sponsors';
+import { NextSeason, SeasonLocks } from '../components/AdminExtras';
 import { lazyR } from '../lib/lazy';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { R } from '../lib/root';
@@ -288,7 +290,7 @@ function MilestonesCard() {
 }
 
 export function Admin() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, profile } = useAuth();
   const { M, fixtures, updated } = useData();
   const [act, setAct] = useState<any>(null), [queue, setQueue] = useState<any[] | null>(null), [ov, setOv] = useState<any>(null);
   const [nt, setNt] = useState({ title: '', body: '', category: 'website', url: '' }), [nmsg, setNmsg] = useState(''), [sending, setSending] = useState(false);
@@ -323,6 +325,9 @@ export function Admin() {
       <AdminTeam />
       <AdminActivity />
       <Suspense fallback={null}><AdminGames /></Suspense>
+      <AdminSponsors />
+      <SeasonLocks head={!!(profile as any)?.head_admin} />
+      <NextSeason />
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <Link key={t} to={`/manage?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}</span><span className="block text-[12.5px] text-mute">{d}</span></span></Link>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">

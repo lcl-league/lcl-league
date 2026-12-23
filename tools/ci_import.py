@@ -2,15 +2,36 @@
 # Runs on GitHub every few minutes (.github/workflows/scorecards.yml).
 #   python3 tools/ci_import.py --check   -> prints work=1 when there is something to do
 #   python3 tools/ci_import.py           -> downloads, reads, merges, rebuilds results; prints CHANGED when files changed
-import json, os, sys, urllib.request, tempfile, datetime, subprocess
+import json, os, sys, urllib.request, urllib.error, tempfile, datetime, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 SB = 'https://irowyqudtcthbgjciguy.supabase.co'; KEY = 'sb_publishable_hy_BLGeyceUp1kid2i-sJA_kuqEPirp'
 STATE = os.path.join(ROOT, 'data', 'uploads.json'); LEAGUE = os.path.join(ROOT, 'data', 'league.json')
+ARCH = os.path.join(ROOT, 'data', 'archive')   # permanent copies of locked seasons
 
 def queue():
     rq = urllib.request.Request(SB + '/rest/v1/rpc/scorecard_queue', data=b'{}', method='POST', headers={'apikey': KEY, 'Content-Type': 'application/json'})
     return json.load(urllib.request.urlopen(rq, timeout=30))
+def season_locks():
+    rq = urllib.request.Request(SB + '/rest/v1/rpc/season_locks', data=b'{}', method='POST', headers={'apikey': KEY, 'Content-Type': 'application/json'})
+    try: return json.load(urllib.request.urlopen(rq, timeout=30))
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return []   # season lock not installed yet
+        raise
+def arch_file(k): return os.path.join(ARCH, ''.join(c if c.isalnum() or c in '-_' else '-' for c in k) + '.json')
+def missing_archives(lk): return [l for l in lk if not os.path.exists(arch_file(l['tour_key']))]
+def enforce_locks(d, lk):
+    """Locked seasons: keep their matches exactly as archived (first lock = copy of the current matches)."""
+    for l in lk:
+        raws = set(l['raws']); f = arch_file(l['tour_key'])
+        if not os.path.exists(f):
+            os.makedirs(ARCH, exist_ok=True)
+            json.dump({'tour_key': l['tour_key'], 'name': l['name'], 'raws': l['raws'], 'locked_at': l['locked_at'],
+                       'matches': [m for m in d['matches'] if m.get('tournament') in raws]}, open(f, 'w'), ensure_ascii=False, separators=(',', ':'))
+            print('archived', l['name'])
+        kept = json.load(open(f))['matches']
+        d['matches'] = sorted([m for m in d['matches'] if m.get('tournament') not in raws] + kept, key=lambda x: x.get('date') or '')
+
 def load_state():
     try: return json.load(open(STATE))
     except Exception: return {}
@@ -24,16 +45,24 @@ def todo(q, st):
     return out
 
 def main():
-    q = queue(); st = load_state(); work = todo(q, st)
+    q = queue(); st = load_state(); work = todo(q, st); lk = season_locks()
     if '--check' in sys.argv:
-        print('work=' + ('1' if work else '0')); return
-    if not work: print('nothing to do'); return
-    from s09_parse import parse
+        print('work=' + ('1' if work or missing_archives(lk) else '0')); return
     d = json.load(open(LEAGUE)); now = datetime.datetime.now(datetime.timezone.utc)
+    if not work:
+        if missing_archives(lk):
+            enforce_locks(d, lk); print('CHANGED'); return   # only new season copies; league.json is unchanged
+        print('nothing to do'); return
+    from s09_parse import parse
+    locked = {r: l['name'] for l in lk for r in l['raws']}
+    enforce_locks(d, lk)   # archive newly locked seasons before anything changes
     for u in work:
         k = str(u['id']); s = st.get(k) or {}
         if u['removed']:
             mid = s.get('match')
+            gone = [x for x in d['matches'] if x.get('id') == mid]
+            if gone and gone[0].get('tournament') in locked:
+                st[k] = dict(s, status='error', error=locked[gone[0]['tournament']] + ' is locked, so its scorecards cannot be removed.', at=now.isoformat()); continue
             if mid and s.get('status') == 'published' and not any(v.get('match') == mid and v.get('status') == 'published' and kk != k for kk, v in st.items()):
                 d['matches'] = [m for m in d['matches'] if m.get('id') != mid]
             st[k] = dict(s, status='removed', at=now.isoformat()); continue
@@ -43,6 +72,7 @@ def main():
             try: m = parse(f)
             except Exception as e: raise ValueError('This file could not be read as a STUMPS Match Report PDF.') from e
             if not m.get('id') or len(m.get('innings', [])) < 2: raise ValueError('Not a complete STUMPS match report (needs both innings).')
+            if m.get('tournament') in locked: raise ValueError(locked[m['tournament']] + ' is locked, so its scorecards cannot change.')
             old = [x for x in d['matches'] if x.get('id') == m['id']]
             if old: m['revision'] = str(int(old[0].get('revision') or '1') + 1)
             d['matches'] = sorted([x for x in d['matches'] if x.get('id') != m['id']] + [m], key=lambda x: x.get('date') or '')
@@ -52,6 +82,7 @@ def main():
         except Exception as e:
             st[k] = {'status': 'error', 'error': str(e)[:300], 'file': u.get('file_name'), 'at': now.isoformat()}
             print('error', k, e)
+    enforce_locks(d, lk)   # nothing above may change a locked season
     d['updated'] = now.strftime('%Y-%m-%dT%H:%M:%S.000Z'); d['version'] = str(int(now.timestamp() * 1000))
     json.dump(d, open(LEAGUE, 'w'), ensure_ascii=False, separators=(',', ':'))
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 's09_results.py'), ROOT], check=True)

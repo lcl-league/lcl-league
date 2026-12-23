@@ -1,0 +1,26 @@
+name: Keep the scorecard job switched on
+# GitHub switches off timed jobs after 60 days without any change to the website (for example in the off-season).
+# Twice a month this job records a tiny "heartbeat" change, but only when nothing else changed for 3 weeks.
+on:
+  schedule:
+    - cron: '17 5 1,15 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Heartbeat when the website has been quiet
+        run: |
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          if [ $(( now - last )) -lt $(( 21 * 86400 )) ]; then echo "website changed recently, nothing to do"; exit 0; fi
+          date -u +%Y-%m-%dT%H:%MZ > data/heartbeat.txt
+          git config user.name "LCL scorecards"
+          git config user.email "lcl-league@users.noreply.github.com"
+          git add data/heartbeat.txt
+          git commit -m "Heartbeat (keeps the scorecard job switched on)"
+          git push

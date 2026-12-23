@@ -33,7 +33,10 @@ export function MatchCard({ m, compact = false }: { m: Match; compact?: boolean 
   );
 }
 
-// fixture card: upcoming, in progress, or waiting for its scorecard
+// scorecards are published within a week of the match
+export const dueBy = (start: Date | null) => start ? new Date(+start + 7 * 864e5).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) : 'within a week';
+
+// fixture card: upcoming, or waiting for its scorecard
 export function FixtureCard({ f }: { f: Fixture }) {
   const live = f.status === 'live', awaiting = f.status === 'awaiting';
   const inner = (
@@ -53,7 +56,7 @@ export function FixtureCard({ f }: { f: Fixture }) {
       </div>
       {f.result ? <div className="mt-3 border-t border-line pt-2 text-center text-[12.5px] font-semibold text-gold">{resultText(f.result)}</div>
         : live ? <div className="mt-3 border-t border-line pt-2 text-center text-[12px] text-mute">Playing now. The full scorecard appears here once the match report is uploaded.</div>
-        : awaiting ? <div className="mt-3 border-t border-line pt-2 text-center text-[12px] text-mute">Finished — waiting for the scorecard.</div>
+        : awaiting ? <div className="mt-3 border-t border-line pt-2 text-center text-[12px] text-mute">Scorecard due by <b className="text-sub">{dueBy(f.start)}</b></div>
         : <div className="mt-3 flex items-center justify-center gap-3 border-t border-line pt-2 text-[12px] text-mute">
             {f.start ? <span className="flex items-center gap-1"><Clock size={12} />Starts {dday(f.date)} {tfmt(f.start)}</span> : <span className="flex items-center gap-1"><Calendar size={12} />Date to be confirmed</span>}
             {f.umpire && <span>· Umpire duty: {f.umpire}</span>}

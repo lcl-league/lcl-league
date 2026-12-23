@@ -1,3 +1,4 @@
+import { useLocks } from '../lib/extras';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Trophy, Calendar, Users, Award } from 'lucide-react';
@@ -34,6 +35,7 @@ export default function Tournaments() {
 }
 
 export function TournamentPage() {
+  const { L: locksL } = useLocks();
   const { key = '' } = useParams();
   const { M, fixtures } = useData();
   const [tab, setTab] = useState<'overview' | 'table' | 'fixtures' | 'results' | 'stats' | 'records' | 'awards' | 'history'>('overview');
@@ -50,10 +52,11 @@ export function TournamentPage() {
   const final = t.matches.find((m: any) => m._final);
   const tabs: [typeof tab, string][] = [['overview', 'Overview'], ['table', 'Points table'], ['fixtures', `Fixtures${fx_.length ? ` (${fx_.length})` : ''}`], ['results', 'Results'], ['stats', 'Player stats'], ['records', 'Records'], ['awards', 'Awards'], ['history', 'Champions']];
 
+  const locked = !!locksL?.some(x => x.tour_key === t.key);
   return (
     <div className="space-y-5">
       <PageHead eyebrow={`${t.category === 'Domestic' ? (t.league || 'League') : 'International'} · Tier ${t.tier}`} title={t.name}
-        sub={<span className="flex flex-wrap gap-x-4 gap-y-1"><span className="flex items-center gap-1.5"><Calendar size={14} />{dfmt(firstDate(t))} – {dfmt(lastDate(t))}</span><span className="flex items-center gap-1.5"><Users size={14} />{d.teams.length} teams</span><span>{t.matches.length} matches played</span>{t._champ && <span className="flex items-center gap-1.5 font-semibold text-gold"><Trophy size={14} />Champions: {t._champ.name}</span>}</span>} />
+        sub={<span className="flex flex-wrap gap-x-4 gap-y-1"><span className="flex items-center gap-1.5"><Calendar size={14} />{dfmt(firstDate(t))} – {dfmt(lastDate(t))}</span><span className="flex items-center gap-1.5"><Users size={14} />{d.teams.length} teams</span><span>{t.matches.length} matches played</span>{t._champ && <span className="flex items-center gap-1.5 font-semibold text-gold"><Trophy size={14} />Champions: {t._champ.name}</span>}{locked && <span className="flex items-center gap-1.5 font-semibold text-pitch" title="Finished season: its scorecards and records can no longer change">🔒 Records locked</span>}</span>} />
       <div className="seg w-full">{tabs.map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'overview' && <div className="grid gap-4 lg:grid-cols-[1fr_340px]">

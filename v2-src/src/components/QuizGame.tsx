@@ -1,3 +1,4 @@
+import { SponsorStrip } from './Sponsors';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Clock, EyeOff, Share2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
@@ -125,6 +126,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
       </ul>
       <button className="btn-ghost btn-sm mt-4" onClick={() => { unlockSound(); setSound(true); try { localStorage.setItem('lcl.quiz.sound', '1'); } catch { /* */ } tone(784, 120); setTimeout(() => tone(1047, 180), 130); buzz(80); flash('green'); }}>🔊 Test sound{canVibrate() ? ' & vibration' : ''}</button>
       <p className="mt-1 text-[11.5px] text-mute">No sound? Turn the volume up{/iPhone|iPad/.test(navigator.userAgent) ? ' and check the silent switch' : ''}. {canVibrate() ? '' : 'This phone doesn’t let websites vibrate, so the screen flashes instead.'}</p>
+      <SponsorStrip spot="quiz" className="mt-5" />
     </div>;
   } else if (phase.k === 'final') {
     body = <div className="flex-1 overflow-y-auto p-5">
@@ -138,6 +140,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
         {board && board.length > 0 && <button className="btn-gold btn-sm" disabled={posting} onClick={async () => { setPosting(true); try { const b = await winnersPoster({ title: a.ev.title, date: new Date(a.ev.starts).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), top: board.slice(0, 3).map(r => ({ name: r.name, points: r.points, photo: photoFor?.(r.name, r.player) || null })) }); await sharePng(b, 'lcl-quiz-winners.png', `🧠 ${a.ev.title} — winners! 🏆`); } finally { setPosting(false); } }}><Share2 size={14} /> Share winners poster</button>}
         <button className="btn-ghost btn-sm" onClick={() => a.review().then(setReview).catch(e => setErr(e.message))}>See all answers</button>
         <button className="btn-ghost btn-sm" onClick={onExit}>Close</button></div>
+      <SponsorStrip spot="quiz" className="mt-4" />
       {review && <div className="mx-auto mt-4 max-w-md"><ReviewList items={review} onReport={a.demo ? undefined : report} /></div>}
       {err && <p className="mt-2 text-center text-[12px] text-red">{err}</p>}
     </div>;

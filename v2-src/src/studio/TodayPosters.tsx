@@ -4,7 +4,8 @@ import { Download, Loader2, Pencil, Share2, Sparkles, RefreshCw } from 'lucide-r
 import { useData } from '../lib/data';
 import { Section } from '../components/ui';
 import { renderProject, W, H, type Project } from './model';
-import { buildPoster, s09Squad, matchNumber, fmtTime, type Meta } from './templates';
+import { buildPoster, s09Squad, matchNumber, fmtTime, sponsorLayers, type Meta } from './templates';
+import { sponsorLogosData } from '../lib/extras';
 import { store, favs, lastUsed } from './store';
 import './segment';
 
@@ -30,7 +31,7 @@ export default function TodayPosters({ compact = false }: { compact?: boolean })
         const meta: Meta = { cat: 'matchday', style: favs.get()[0] || 'broadcast', seed: 7, tour: f.T?.key, fixture: f.id,
           pa: best(s09Squad(s09, M, f.A)), pb: best(s09Squad(s09, M, f.B)), matchNo: matchNumber(M, fixtures, f), time: fmtTime(f),
           venue: lastUsed.get('venue', 'LCL Stadium').toUpperCase(), umpire: f.umpire || '', mode: 'cut' };
-        p = { id, name: `${f.A.code} v ${f.B.code} · Match day ${today.slice(8)}/${today.slice(5, 7)}`, w: W, h: H, layers: buildPoster(M, s09, fixtures, meta), meta, updated: Date.now() };
+        p = { id, name: `${f.A.code} v ${f.B.code} · Match day ${today.slice(8)}/${today.slice(5, 7)}`, w: W, h: H, layers: [...buildPoster(M, s09, fixtures, meta), ...sponsorLayers(await sponsorLogosData('posters').catch(() => []))], meta, updated: Date.now() };
         p.thumb = await renderProject(p, .28, 'image/jpeg', .8);
         await store.put(p);
       }
