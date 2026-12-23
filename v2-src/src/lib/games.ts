@@ -258,6 +258,6 @@ export const visit = {
   async celebrate() { if (TEST) return 0; const r = await sb.rpc('celebrate_today'); return r.error ? 0 : +(r.data as any) || 0; },
   async gifts(): Promise<{ id: number; kind: string; coins: number; message: string | null }[]> { if (TEST) return []; const r = await sb.rpc('my_gifts'); return r.error ? [] : (r.data as any) || []; },
   async giftsSeen(ids: number[]) { if (TEST) return; await sb.rpc('gifts_seen', { p_ids: ids }); },
-  async notices(): Promise<{ id: number; title: string; body: string; starts_at: string; show: boolean; unread: boolean }[]> { if (TEST) return []; const r = await sb.rpc('my_notices'); return r.error ? [] : (r.data as any) || []; },
+  async notices(): Promise<{ id: number; title: string; body: string; starts_at: string; show: boolean; unread: boolean }[]> { if (TEST) return localStorage.getItem('t.nt') ? JSON.parse(localStorage.getItem('t.nt')!) : []; const r = await sb.rpc('my_notices'); return r.error ? [] : (r.data as any) || []; },
   async noticeMark(ids: number[], state: string) { if (TEST) return; await sb.rpc('notice_mark', { p_ids: ids, p_state: state }); }
 };
