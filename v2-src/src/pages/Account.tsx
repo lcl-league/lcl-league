@@ -15,6 +15,7 @@ import { AdminEdits, MyPlayerCard, useMyPlayer } from '../components/MyPlayer';
 import { AdminActivity, AdminTeam } from '../components/AdminTeam';
 import { MissingPhotos } from '../components/MissingPhotos';
 const AdminGames = lazyR(() => import('../components/AdminGames'));
+const AdminQuiz = lazyR(() => import('../components/AdminQuiz'));
 import PushCard from '../components/PushCard';
 const TodayPosters = lazyR(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
 
@@ -288,6 +289,7 @@ export function Admin() {
       <Suspense fallback={null}><TodayPosters compact /></Suspense>
       <PasswordHelp />
       <MilestonesCard />
+      <Suspense fallback={null}><AdminQuiz /></Suspense>
       <AdminLinks />
       <AdminEdits />
       <MissingPhotos />

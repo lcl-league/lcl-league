@@ -105,3 +105,6 @@ html, body { overflow-x: clip; }
 @keyframes cp-glow { 0%, 100% { box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .35); } 50% { box-shadow: 0 10px 34px -4px rgba(0, 0, 0, .45); } }
 .cp-toast { animation: cp-pop .3s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .cp-beat, .cp-float, .cp-cta, .cp-card, .cp-overlay { animation: none !important; } .cp-float { display: none; } }
+
+/* quiz screen: no selecting, copying or long-press menus on questions */
+.quiz-shield, .quiz-shield * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
