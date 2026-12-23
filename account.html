@@ -3,14 +3,12 @@
 <head>
 <script>
 /* The games now live in the new site. Old links (?tab=…, #join=CODE) open the matching new page.
-   Sign-in email links and the admin screens not moved yet still open here. */
+   Only sign-in email links (password reset, email confirm) still open here. */
 (function () {
   try {
     var q = location.search, h = location.hash, tab = (/[?&]tab=(\w+)/.exec(q) || [])[1] || '', j = (/join=([A-Za-z0-9]+)/.exec(q + h) || [])[1];
     if (/access_token=|error_description=|token_hash=|type=recovery/.test(q + h)) return;
-    var keep = { users: 1, approvals: 1, matches: 1, notify: 1, stats: 1, log: 1, team: 1, votes: 1, fset: 1 };
-    if (keep[tab]) return;
-    var map = { predict: '/play', board: '/play?tab=board', fantasy: '/fantasy', rewards: '/fantasy?tab=gold', top4: '/top4', alerts: '/settings', profile: '/profile', security: '/settings', scorecards: '/admin', home: '/' };
+    var map = { predict: '/play', board: '/play?tab=board', fantasy: '/fantasy', rewards: '/fantasy?tab=gold', top4: '/top4', alerts: '/settings', profile: '/profile', security: '/settings', scorecards: '/admin', fset: '/admin', home: '/', users: '/manage?tab=members', approvals: '/manage?tab=squads', team: '/manage?tab=squads', matches: '/manage?tab=matches', votes: '/manage?tab=votes', notify: '/manage?tab=alerts', stats: '/manage?tab=stats', log: '/manage?tab=log' };
     var to = j ? '/fantasy?join=' + j.toUpperCase() : (map[tab] || '/');
     location.replace('index.html#' + to);
   } catch (e) { }

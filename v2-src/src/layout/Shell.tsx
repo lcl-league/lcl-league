@@ -73,6 +73,8 @@ export default function Shell() {
       <SideLink to="/feedback" label="Feedback" Icon={MessageSquareHeart} onClick={close} />
       <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
       {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
+      {isAdmin && <SideLink to="/manage" label="Management" Icon={Settings} onClick={close} />}
+      {!isAdmin && profile?.role === 'team_owner' && <SideLink to="/manage" label="My team" Icon={Shield} onClick={close} />}
     </>
   );
 

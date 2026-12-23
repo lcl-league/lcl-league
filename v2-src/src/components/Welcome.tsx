@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { c4, rewards, visit } from '../lib/games';
+import { mg, push } from '../lib/manage';
+import { useAuth } from '../lib/auth';
+import { useData } from '../lib/data';
 
 // Once per visit: pay any reward-pool share that is due, then show gifts from the LCL admin and pop-up notices.
 type Pop = { kind: 'pool'; amount: number } | { kind: 'gift'; rows: { id: number; kind: string; coins: number; message: string | null }[] } | { kind: 'notice'; rows: { id: number; title: string; body: string; starts_at: string }[] };
 export default function Welcome() {
   const [q, setQ] = useState<Pop[]>([]);
+  const { isAdmin } = useAuth(), { s09 } = useData();
+  // admins: copy new S09 fixtures from the website into predictions and fantasy (as the old games page did)
+  useEffect(() => { if (!isAdmin || !s09 || sessionStorage.getItem('lcl.fsync')) return; sessionStorage.setItem('lcl.fsync', '1'); mg.syncFixtures(s09).catch(() => sessionStorage.removeItem('lcl.fsync')); }, [isAdmin, s09]);
+  // keep this phone linked for notifications (only where the fan turned them on)
+  useEffect(() => { push.sync(); }, []);
   useEffect(() => { if (sessionStorage.getItem('lcl.welcome')) return; sessionStorage.setItem('lcl.welcome', '1');
     (async () => { const out: Pop[] = [];
       await visit.celebrate().catch(() => 0);

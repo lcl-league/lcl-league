@@ -13,6 +13,7 @@ import { AdminEdits, MyPlayerCard, useMyPlayer } from '../components/MyPlayer';
 import { AdminActivity, AdminTeam } from '../components/AdminTeam';
 import { MissingPhotos } from '../components/MissingPhotos';
 const AdminGames = lazy(() => import('../components/AdminGames'));
+import PushCard from '../components/PushCard';
 const TodayPosters = lazy(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
 
 // ---------------- global search ----------------
@@ -155,8 +156,9 @@ export function Settings() {
           {pmsg && <p className="text-[13px] text-sub">{pmsg}</p>}
           <button className="btn-gold" disabled={busy || !cur || !nw} onClick={changePw}>{busy && <Loader2 size={16} className="animate-spin" />}Change password</button>
         </div></Section>
+        <Section title="Phone notifications" className="lg:col-span-2"><PushCard /></Section>
         <Section title="Notification preferences" className="lg:col-span-2"><div className="card divide-y divide-line/70">{!prefs ? <div className="p-4"><Loader2 className="animate-spin" /></div> : PREFS.map(([k, l]) => { const on = prefs[k] ?? true; return <label key={k} className="flex cursor-pointer items-center justify-between px-4 py-3.5"><span className="flex items-center gap-3"><Bell size={17} className="text-mute" />{l}</span><button type="button" onClick={() => flip(k)} role="switch" aria-checked={on} aria-label={l} className={`relative h-7 w-12 rounded-full transition ${on ? 'bg-pitch' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${on ? 'left-6' : 'left-1'}`} /></button></label>; })}</div>
-          <p className="text-[12px] text-mute">Phone push needs the browser’s permission; turn it on from the LCL games page on your phone.</p></Section>
+          </Section>
       </div>
       <button className="btn-ghost text-red" onClick={signOut}><LogOut size={16} />Sign out</button>
     </div>
@@ -186,7 +188,7 @@ export function Rules() {
 // links written for the old games page open the matching new page
 export function oldToNew(url: string) { const t = (/[?&]tab=(\w+)/.exec(url) || [])[1] || '', j = (/join=([A-Z0-9]+)/i.exec(url) || [])[1];
   if (j) return '/fantasy?join=' + j.toUpperCase();
-  return ({ predict: '/play', board: '/play?tab=board', fantasy: '/fantasy', rewards: '/fantasy?tab=gold', top4: '/top4', alerts: '/settings', profile: '/profile', security: '/settings', scorecards: '/admin', notify: '/admin' } as Record<string, string>)[t] || '/'; }
+  return ({ predict: '/play', board: '/play?tab=board', fantasy: '/fantasy', rewards: '/fantasy?tab=gold', top4: '/top4', alerts: '/settings', profile: '/profile', security: '/settings', scorecards: '/admin', notify: '/manage?tab=alerts', users: '/manage?tab=members', matches: '/manage?tab=matches', approvals: '/manage?tab=squads', team: '/manage?tab=squads', votes: '/manage?tab=votes', stats: '/manage?tab=stats', log: '/manage?tab=log' } as Record<string, string>)[t] || '/'; }
 
 // ---------------- admin ----------------
 export function Admin() {
@@ -200,9 +202,9 @@ export function Admin() {
   const awaiting = fixtures.filter(f => f.status === 'awaiting');
   const send = async () => { setSending(true); setNmsg(''); try { await api.notifySend(nt); setNmsg('Sent to everyone.'); setNt({ title: '', body: '', category: 'website', url: '' }); } catch (e: any) { setNmsg(e.message); } finally { setSending(false); } };
   const tools: [string, string, string, any][] = [
-    ['Match management', 'Prediction matches, results and settling', 'matches', CalendarDays],
-    ['User management', 'Accounts, roles and approvals', 'users', Users], ['Team & player management', 'Team lists and player approvals', 'approvals', Shield],
-    ['Notification management', 'Send, schedule and track alerts', 'notify', Bell], ['Activity log', 'Sign-ins and actions', 'log', Trophy]
+    ['Members', 'Accounts, roles, block, password reset', 'members', Users], ['Prediction matches', 'Open/close, times, results, sync', 'matches', CalendarDays],
+    ['Squads & approvals', 'Team lists and player approvals', 'squads', Shield], ['Fan votes', 'Who fans back in each match', 'votes', Trophy],
+    ['Notifications & maintenance', 'Send, schedule, track; plan maintenance', 'alerts', Bell], ['Statistics', 'Sign-ups, activity, countries', 'stats', BarChart3], ['Admin log', 'Account actions by admins', 'log', Trophy]
   ];
   return (
     <div className="space-y-5">
@@ -221,7 +223,7 @@ export function Admin() {
       <AdminTeam />
       <AdminActivity />
       <Suspense fallback={null}><AdminGames /></Suspense>
-      <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`${R}account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>
+      <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <Link key={t} to={`/manage?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}</span><span className="block text-[12.5px] text-mute">{d}</span></span></Link>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">
           <input className="input" placeholder="Title" maxLength={80} value={nt.title} onChange={e => setNt({ ...nt, title: e.target.value })} />
