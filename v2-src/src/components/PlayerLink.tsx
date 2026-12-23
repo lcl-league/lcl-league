@@ -93,6 +93,49 @@ export function ThisIsMe({ p }: { p: Player }) {
 }
 
 // Admin dashboard section
+// --- admin cross-check: does the account really belong to this player? ---
+const norm = (x: string) => x.toLowerCase().replace(/\b(lcl|mr|dr)\b/g, ' ').replace(/[^a-z\u0d00-\u0d7f ]/g, ' ').split(/\s+/).filter(w => w.length > 1);
+function nameScore(a: string, b: string) { const A = norm(a), B = norm(b); if (!A.length || !B.length) return 0; const hit = A.filter(w => B.some(v => v === w || (w.length > 3 && v.length > 3 && (v.startsWith(w) || w.startsWith(v))))).length; return hit / Math.min(A.length, B.length); }
+function Check({ r, all }: { r: AdminLink; all: AdminLink[] }) {
+  const { M, s09 } = useData();
+  if (!M) return null;
+  const p: any = M.players.get(r.player_key), prof: any = p ? M.cfg.players[p.key]?.profile || {} : {};
+  const names = [r.player_name, p?.name, prof.full, prof.short].filter(Boolean) as string[];
+  const score = Math.max(0, ...names.map(n => nameScore(r.full_name || '', n)));
+  const team = p ? teamFor(M, s09, p) : null;
+  const teamOk = !r.team || !team || team.toUpperCase() === r.team.toUpperCase();
+  const other = all.filter(x => x.player_key === r.player_key && x.user_id !== r.user_id);
+  const last = p?.last?.m?.date;
+  // other players whose names look like this account's name (in case they picked the wrong one)
+  const alt = (M.players && r.full_name) ? ([...M.players.values()] as any[]).filter(x => x.key !== r.player_key && x.matches.length && Math.max(nameScore(r.full_name!, x.name), nameScore(r.full_name!, M.cfg.players[x.key]?.profile?.full || '')) >= 0.5).slice(0, 4) : [];
+  const digits = (r.mobile || '').replace(/\D/g, '');
+  const ok = (good: boolean, warn: string, fine: string) => <li className={`flex gap-2 ${good ? 'text-pitch' : 'text-gold'}`}><span>{good ? '✓' : '⚠️'}</span><span className={good ? 'text-sub' : 'text-ink'}>{good ? fine : warn}</span></li>;
+  return <div className="w-full rounded-xl bg-card2/70 p-3 text-[12.5px]">
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div><div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">Account (who asked)</div>
+        <div className="text-[14px] font-semibold">{r.full_name || '—'}</div>
+        <div className="text-sub">{r.mobile || 'no mobile'}{r.team ? ` · says team ${titleCase(r.team)}` : ''}</div>
+        <div className="text-mute">Asked {dfmt(r.requested_at)}</div>
+        {digits && <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener" className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#25d366]/15 px-2.5 py-1 font-semibold text-[#25d366]">💬 Ask on WhatsApp</a>}
+      </div>
+      <div><div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">Player profile (what they picked)</div>
+        {p ? <div className="flex gap-2.5"><Avatar p={p} size={52} /><div className="min-w-0">
+          <Link to={`/players/${p.slug}`} className="link text-[14px] font-semibold">{p.name}</Link>
+          {prof.full && <div className="text-sub">Full name: {titleCase(prof.full)}</div>}
+          <div className="text-sub">{team ? titleCase(team) : 'No current team'}{prof.natTeam ? ` · ${prof.natTeam}` : ''}{prof.district ? ` · ${prof.district}` : ''}</div>
+          <div className="text-mute">{p.matches.length} matches{last ? ` · last played ${dfmt(last)}` : ''}</div>
+        </div></div> : <div className="text-gold">Player not found in the stats ({r.player_name}).</div>}
+      </div>
+    </div>
+    <ul className="mt-3 space-y-1">
+      {ok(score >= 0.5, `Names look different: “${r.full_name}” vs “${names[0]}”${prof.full ? ` / “${titleCase(prof.full)}”` : ''} — please confirm with them`, 'Account name matches the player name')}
+      {ok(teamOk, `Team differs: they said ${titleCase(r.team || '')}, the player is in ${titleCase(team || '')}`, 'Team matches')}
+      {ok(!other.length, `Also requested by ${other.map(o => o.full_name || 'another account').join(', ')} — only one can be right`, 'No other account has asked for this player')}
+    </ul>
+    {alt.length > 0 && score < 0.5 && <div className="mt-2 text-sub">Maybe they meant: {alt.map((x, i) => <span key={x.key}>{i > 0 && ', '}<Link to={`/players/${x.slug}`} className="link">{x.name}</Link></span>)}</div>}
+  </div>;
+}
+
 export function AdminLinks() {
   const { M } = useData();
   const [rows, setRows] = useState<AdminLink[] | undefined | null>(null), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [all, setAll] = useState(false);
@@ -105,11 +148,12 @@ export function AdminLinks() {
   const row = (r: AdminLink, pending: boolean) => {
     const p = M?.players.get(r.player_key);
     return <div key={r.user_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <Check r={r} all={rows} />
       <Avatar p={p} name={r.player_name} size={40} />
       <div className="min-w-0 flex-1"><div className="truncate text-[14px]"><b>{r.full_name || 'Fan'}</b> <span className="text-mute">→</span> {p ? <Link to={`/players/${p.slug}`} className="link font-semibold">{r.player_name}</Link> : <b>{r.player_name}</b>}</div>
         <div className="truncate text-[12px] text-mute">{r.mobile || ''} · {r.team ? titleCase(r.team) : 'no team'} · {dfmt(r.requested_at)}</div></div>
       {pending ? <span className="flex gap-2">
-        <button className="btn-gold btn-sm" disabled={!!busy} onClick={() => act('a' + r.user_id, () => api.adminLinkDecide(r.user_id, true))}>{busy === 'a' + r.user_id ? <Loader2 size={14} className="animate-spin" /> : null}Approve</button>
+        <button className="btn-gold btn-sm" disabled={!!busy} onClick={() => { if (confirm(`Approve: ${r.full_name || 'this account'} is the player ${r.player_name}?\n\nPlease check the details above first (name, team, WhatsApp).`)) act('a' + r.user_id, () => api.adminLinkDecide(r.user_id, true)); }}>{busy === 'a' + r.user_id ? <Loader2 size={14} className="animate-spin" /> : null}Approve</button>
         <button className="btn-ghost btn-sm" disabled={!!busy} onClick={() => { const n = prompt('Reason (optional — the fan sees it):'); if (n !== null) act('r' + r.user_id, () => api.adminLinkDecide(r.user_id, false, n)); }}>Reject</button>
       </span> : <button className="btn-ghost btn-sm" disabled={!!busy} onClick={() => { if (confirm(`Remove the link between ${r.full_name} and ${r.player_name}?`)) act('d' + r.user_id, () => api.adminLinkRemove(r.user_id)); }}>Remove</button>}
     </div>;
