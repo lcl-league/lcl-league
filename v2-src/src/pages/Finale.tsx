@@ -1,3 +1,4 @@
+import { FinalePosters, SeasonNumbers } from '../components/SeasonPack';
 import { TopFourRace } from '../components/Insights';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -76,6 +77,8 @@ function Road({ M, tour, po, admin }: { M: Model; tour: any; po: NonNullable<Ret
       <Link to="/awards" className="card flex items-center gap-3 p-3.5 hover:bg-card2"><Trophy size={22} className="text-gold" /><span className="flex-1"><b className="block text-[14px]">Season awards race</b><span className="text-[12px] text-mute">Orange Cap, Purple Cap, MVP…</span></span>›</Link>
       <Link to="/top4" className="card flex items-center gap-3 p-3.5 hover:bg-card2"><span className="text-[22px]">🔮</span><span className="flex-1"><b className="block text-[14px]">Your Top 4 pick</b><span className="text-[12px] text-mute">Scores when the league ends</span></span>›</Link>
     </div>
+    <SeasonNumbers tour={tour} soFar />
+    <div className="grid gap-3 sm:grid-cols-2"><Link to="/playoff-picks" className="card flex items-center gap-3 p-3.5 hover:bg-card2"><span className="text-[22px]">🏆</span><span className="min-w-0"><b className="block">Playoff picks</b><span className="text-[12px] text-mute">Pick the finalists and the champion — up to 45 Gold</span></span></Link></div>
     {admin && <p className="text-center text-[12px]"><Link to="/finale?preview=1" className="link">Admin: preview the champions page</Link></p>}
   </div>;
 }
@@ -92,7 +95,7 @@ function Champions({ M, s09, tour, champ, preview, admin }: { M: Model; s09: any
   const share = `🏆 ${champ.name} are the ${title}! 🎉\n${fin ? resultText(fin) + '\n' : ''}\n👉 https://lcl-league.github.io/lcl-league/#/finale`;
   const announce = async () => { if (!confirm(`Send “🏆 ${champ.name} are the ${title}!” to every member now?`)) return; try { await mg.notifySend({ title: `🏆 ${champ.name} are the ${title}!`, body: `${fin ? resultText(fin) + '. ' : ''}See the champions, the season awards and the team of the tournament.`, category: 'tournament', audience: 'all', users: [], url: 'index.html#/finale', priority: 'high', at: null, popup: true }); await mg.pushFlush(); setMsg('Announced to every member ✓'); } catch (e: any) { setMsg(e.message); } };
   const pick = (id: string) => rc.list.find(r => r.id === id)?.rows[0];
-  const awardRows: [string, string, any][] = [['🏅', 'Player of the Tournament', pick('mvp')], ['🟠', 'Orange Cap', pick('orange')], ['🟣', 'Purple Cap', pick('purple')], ['⚡', 'Best All-rounder', pick('allround')], ['💥', 'Most Sixes', pick('sixes')], ['🧤', 'Best Fielder', pick('field')], ['🚀', 'Best Strike Rate', pick('sr')], ['🎯', 'Best Economy', pick('econ')], ['⭐', 'Emerging Player', pick('emerging')]];
+  const awardRows: [string, string, any][] = [['🏅', 'Player of the Tournament', pick('mvp')], ['🟠', 'Orange Cap', pick('orange')], ['🟣', 'Purple Cap', pick('purple')], ['⚡', 'Best All-rounder', pick('allround')], ['💥', 'Most Sixes', pick('sixes')], ['🚀', 'Best Strike Rate', pick('sr')], ['🎯', 'Best Economy', pick('econ')], ['⭐', 'Emerging Player', pick('emerging')]];
   return <div className="space-y-5">
     {preview && <div className="card card-pad border-red/50 text-center text-[13px]"><b className="text-red">Admin preview</b> — this is how the page will look after the final. The table leader is shown as a stand-in champion; fans can’t see this.</div>}
     <section className="relative overflow-hidden rounded-3xl p-6 text-center shadow-glass" style={{ background: 'radial-gradient(ellipse at top, rgba(245,200,66,.45), rgba(10,18,40,.95) 60%), #0a1228' }}>
@@ -106,9 +109,11 @@ function Champions({ M, s09, tour, champ, preview, admin }: { M: Model; s09: any
         <div className="mt-4 flex flex-wrap justify-center gap-2"><a className="btn-gold btn-sm" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(share)}`}><Share2 size={15} /> Share</a><Link to="/studio" className="btn btn-sm border border-white/25 bg-white/10 text-white"><Wand2 size={15} /> Make a champions poster</Link></div>
       </div>
     </section>
+    <FinalePosters title={title} champ={champ} fin={fin} runner={runner} potf={potf} awards={awardRows} />
     {potf && <Link to={`/players/${potf.slug}`} className="card flex items-center gap-4 p-4"><Avatar p={potf} size={64} /><span><span className="block text-[11px] font-bold uppercase tracking-wider text-gold">Player of the Final</span><b className="score text-[26px] uppercase">{potf.name}</b></span></Link>}
     <Section title={<span className="flex items-center gap-2"><Crown size={18} className="text-gold" /> Champion squad</span>}><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{squad.slice(0, 12).map(([p, v]) => <Link key={p.key} to={`/players/${p.slug}`} className="card flex items-center gap-2.5 p-2.5"><Avatar p={p} size={36} /><span className="min-w-0"><b className="block truncate text-[13px]">{p.name}</b><span className="text-[11px] text-mute">{v} MVP pts</span></span></Link>)}</div></Section>
     <Section title="Season awards"><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{awardRows.filter(a => a[2]).map(([i, n, r]) => <Link key={n} to={`/players/${r.p.slug}`} className="card flex items-center gap-3 p-3"><Avatar p={r.p} size={46} /><span className="min-w-0 flex-1"><span className="block text-[11px] font-bold uppercase tracking-wider text-gold">{i} {n}</span><b className="block truncate text-[15px]">{r.p.name}</b><span className="text-[11.5px] text-mute">{r.show} {r.sub || ''}</span></span></Link>)}</div></Section>
+    <SeasonNumbers tour={tour} />
     {aw.xi?.length > 0 && <Section title="Team of the Tournament"><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{aw.xi.map((x: any, i: number) => <Link key={i} to={`/players/${x.p.slug}`} className="card flex items-center gap-2.5 p-2.5"><Avatar p={x.p} size={36} /><span className="min-w-0"><b className="block truncate text-[13px]">{x.p.name}{x.captain && <span className="text-gold"> (c)</span>}</b><span className="text-[11px] text-mute">{x.role} · {x.r}r {x.w}w</span></span></Link>)}</div></Section>}
     {games && <Section title="Games champions"><div className="grid gap-3 sm:grid-cols-2">{([['🎯 Predictions', games.pred], ['⭐ Fantasy', games.fan]] as const).map(([t, rows]) => <div key={t} className="card p-3"><b className="text-[14px]">{t}</b>
       {rows.slice(0, 3).map((r, i) => <div key={r.who} className="mt-2 flex items-center gap-2 text-[13.5px]"><span className="text-[20px]">{['🥇', '🥈', '🥉'][i]}</span><b className="min-w-0 flex-1 truncate">{r.name}{r.me ? ' (you)' : ''}</b><span className="score text-[18px] text-gold">{Math.round(r.pts * 10) / 10}</span></div>)}</div>)}</div>

@@ -1,4 +1,4 @@
-import { posterBase, posterBlob, posterCenter, posterFit, POSTER_W as W } from './quizposter';
+import { posterBase, posterBlob, posterCenter, posterFit, posterImg, POSTER_W as W } from './quizposter';
 
 // Share posters (1080 × 1350) for the weekly rankings and the Team of the Week.
 type Row = { name: string; team?: string; value: string; d?: number | null; sub?: string };
@@ -32,3 +32,33 @@ export const rankingsPoster = (o: { table: string; asOf: string; rows: Row[] }) 
   list('WEEKLY RANKINGS', o.table, `Matches up to ${o.asOf} · arrows show places moved since last week`, o.rows, 'Ratings 0–1,000 · full table on the LCL website');
 export const xiPoster = (o: { from: string; to: string; rows: Row[] }) =>
   list('TEAM OF THE WEEK', 'LCL best XI', `${o.from} – ${o.to}`, o.rows, '(c) = best performer of the week · LCL website', true);
+
+// champions poster: big crest (an SVG data URL taken from the page), team name, final result
+export async function championsPoster(o: { title: string; team: string; result?: string; runner?: string; crest?: string | null; potf?: string }) {
+  const [c, x] = await posterBase();
+  const glow = x.createRadialGradient(W / 2, 560, 40, W / 2, 560, 520); glow.addColorStop(0, 'rgba(245,200,66,.55)'); glow.addColorStop(1, 'rgba(245,200,66,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, 1100);
+  x.fillStyle = '#f5b942'; x.font = '700 38px Inter, sans-serif'; posterCenter(x, '🏆 ' + o.title.toUpperCase(), 300);
+  const im = o.crest ? await posterImg(o.crest) : null; if (im) x.drawImage(im, W / 2 - 190, 350, 380, 380); else { x.font = '300px serif'; posterCenter(x, '🏆', 660); }
+  x.fillStyle = '#fff'; posterFit(x, o.team.toUpperCase(), W - 120, 120); posterCenter(x, o.team.toUpperCase(), 880);
+  if (o.result) { x.fillStyle = '#f5b942'; posterFit(x, o.result, W - 160, 42, 700, 'Inter, sans-serif'); posterCenter(x, o.result, 960); }
+  if (o.runner) { x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '500 32px Inter, sans-serif'; posterCenter(x, `Runners-up: ${o.runner}`, 1020); }
+  if (o.potf) { x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '600 32px Inter, sans-serif'; posterCenter(x, `Player of the Final: ${o.potf}`, 1090); }
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'Congratulations! · lcl-league.github.io', 1290);
+  return posterBlob(c);
+}
+export const awardsListPoster = (o: { title: string; rows: Row[] }) => list('SEASON AWARDS', o.title, 'The best of the season', o.rows, 'From the uploaded scorecards · LCL website', true);
+// season in numbers: a grid of big figures
+export async function numbersPoster(o: { title: string; tiles: [string, string, string?][] }) {
+  const [c, x] = await posterBase();
+  x.fillStyle = '#f5b942'; x.font = '700 36px Inter, sans-serif'; posterCenter(x, 'SEASON IN NUMBERS', 300);
+  x.fillStyle = '#fff'; posterFit(x, o.title.toUpperCase(), W - 140, 92); posterCenter(x, o.title.toUpperCase(), 395);
+  const cols = 3, gw = (W - 180) / cols, gh = 190;
+  o.tiles.slice(0, 12).forEach(([v, l, s], i) => { const cx = 90 + (i % cols) * gw, cy = 450 + Math.floor(i / cols) * (gh + 14);
+    x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect?.(cx + 6, cy, gw - 12, gh, 22); x.fill();
+    x.textAlign = 'center'; x.fillStyle = '#f5b942'; posterFit(x, v, gw - 40, 72); x.fillText(v, cx + gw / 2, cy + 92);
+    x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '700 24px Inter, sans-serif'; x.fillText(l.toUpperCase(), cx + gw / 2, cy + 134);
+    if (s) { x.fillStyle = 'rgba(255,255,255,.55)'; posterFit(x, s, gw - 30, 21, 500, 'Inter, sans-serif'); x.fillText(s, cx + gw / 2, cy + 166); }
+    x.textAlign = 'left'; });
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'From the uploaded scorecards · LCL website', 1300);
+  return posterBlob(c);
+}

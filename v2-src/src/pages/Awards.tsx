@@ -20,15 +20,6 @@ export function races(M: Model, tour: any): { list: Race[]; n: number; last?: st
   const mvp = new Map<any, number>();
   M.players.forEach((p: any) => p.matches.forEach((x: any) => { if (x.m._tour === tour) mvp.set(p, (mvp.get(p) || 0) + LCL.mvpPoints(x)); }));
   const top = (rows: Row[], n = 5) => rows.slice(0, n);
-  // fielding in this tournament only
-  const fld = new Map<string, { c: number; st: number; ro: number }>();
-  ms.forEach((m: any) => m.innings.forEach((inn: any) => (inn.batting || []).forEach((e: any) => {
-    const d = String(e.dis || ''); let mm: RegExpExecArray | null; const add = (n: string, k: 'c' | 'st' | 'ro') => { const key = M.canonKey(n.trim(), m.date); const o = fld.get(key) || { c: 0, st: 0, ro: 0 }; o[k]++; fld.set(key, o); };
-    if ((mm = /^c\s*&\s*b\s+(.+)$/i.exec(d))) add(mm[1], 'c');
-    else if ((mm = /^c\s+(.+?)\s+b\s+.+$/i.exec(d))) add(mm[1], 'c');
-    else if ((mm = /^st\s+(.+?)\s+b\s+.+$/i.exec(d))) add(mm[1], 'st');
-    else if ((mm = /^run out\s*\((.+?)\)/i.exec(d))) mm[1].split('/').forEach(n => add(n, 'ro'));
-  })));
   const list: Race[] = [];
   list.push({ id: 'mvp', name: 'Most Valuable Player', what: 'MVP points from runs, wickets, boundaries and dot balls', Icon: Crown, tint: '#f5c842',
     rows: top([...mvp.entries()].sort((a, b) => b[1] - a[1]).map(([p, v]) => ({ p, team: T(p), v, show: `${v}`, sub: 'pts' }))) });
@@ -44,9 +35,6 @@ export function races(M: Model, tour: any): { list: Race[]; n: number; last?: st
     rows: top(ar.map((o: any) => ({ p: o.r.p, team: T(o.r.p), v: o.score, show: `${o.r.bat.r}r · ${o.r.bowl.w}w`, sub: `impact ${o.score}` }))) });
   list.push({ id: 'sixes', name: 'Most Sixes', what: 'Maximum hitting', Icon: Zap, tint: '#facc15',
     rows: top(agg.filter((r: any) => r.bat.s6 > 0).sort((a: any, b: any) => b.bat.s6 - a.bat.s6 || b.bat.r - a.bat.r).map((r: any) => ({ p: r.p, team: T(r.p), v: r.bat.s6, show: `${r.bat.s6}`, sub: 'sixes' }))) });
-  list.push({ id: 'field', name: 'Best Fielder', what: 'Catches, stumpings and run-outs', Icon: Shield, tint: '#22c55e',
-    rows: top([...fld.entries()].map(([k, o]) => ({ p: M.players.get(k), o, v: o.c + o.st + o.ro })).filter(x => x.p).sort((a, b) => b.v - a.v || b.o.c - a.o.c)
-      .map(x => ({ p: x.p, team: T(x.p), v: x.v, show: `${x.v}`, sub: [x.o.c && `${x.o.c} ct`, x.o.st && `${x.o.st} st`, x.o.ro && `${x.o.ro} ro`].filter(Boolean).join(' · ') }))) });
   list.push({ id: 'sr', name: 'Best Strike Rate', what: 'At least 30 balls faced', Icon: TrendingUp, tint: '#f472b6',
     rows: top(agg.filter((r: any) => r.bat.b >= 30).sort((a: any, b: any) => (b.bat.sr || 0) - (a.bat.sr || 0)).map((r: any) => ({ p: r.p, team: T(r.p), v: r.bat.sr, show: fx(r.bat.sr, 1), sub: `${r.bat.r} off ${r.bat.b}` }))) });
   list.push({ id: 'econ', name: 'Best Economy', what: 'At least 6 overs bowled', Icon: Gauge, tint: '#2dd4bf', lowerBetter: true,

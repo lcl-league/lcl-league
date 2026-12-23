@@ -129,3 +129,23 @@ export const bracket = {
   pick: async (season: string, a: string, b: string, c: string) => { if (TEST) { localStorage.setItem(tk, JSON.stringify({ fin_a: a, fin_b: b, champ: c, score: null, paid: null })); return; } await call('bracket_pick', { p_season: season, p_a: a, p_b: b, p_champ: c }); },
   settle: (season: string, a: string, b: string, c: string) => TEST ? Promise.resolve(0) : call<number>('admin_bracket_settle', { p_season: season, p_a: a, p_b: b, p_champ: c }),
 };
+
+// ---------- Season in numbers (one tournament) ----------
+export function seasonNumbers(M: any, tour: any) {
+  const ms = tour.matches.filter((m: any) => !m.lite);
+  let runs = 0, wkts = 0, s6 = 0, f4 = 0, fifty = 0, hund = 0, five = 0, balls = 0, ducks = 0;
+  let hs: any = null, bb: any = null, hiT: any = null, loT: any = null;
+  ms.forEach((m: any) => m.innings.forEach((inn: any) => {
+    runs += inn.total || 0; wkts += inn.wkts || 0; balls += inn.balls || 0;
+    if (!hiT || inn.total > hiT.inn.total) hiT = { inn, m };
+    if (inn.wkts >= 10 || inn.allOut) { if (!loT || inn.total < loT.inn.total) loT = { inn, m }; }
+    (inn.batting || []).forEach((e: any) => { if (e.placeholder) return; s6 += e.s6; f4 += e.f4; if (e.r >= 100) hund++; else if (e.r >= 50) fifty++; if (e.out && e.r === 0 && e.b > 0) ducks++;
+      if (!hs || e.r > hs.e.r || (e.r === hs.e.r && e.b < hs.e.b)) hs = { e, m, team: inn._team }; });
+    (inn.bowling || []).forEach((e: any) => { if (e.w >= 5) five++; if (!bb || e.w > bb.e.w || (e.w === bb.e.w && e.r < bb.e.r)) bb = { e, m, team: inn._opp }; });
+  }));
+  const P = (n: string, d: any) => M.players.get(M.canonKey(n, d)) || null;
+  return { matches: ms.length, runs, wkts, s6, f4, fifty, hund, five, ducks, rr: balls ? runs / balls * 6 : 0,
+    hs: hs && { p: P(hs.e.name, hs.m.date), name: hs.e.name, r: hs.e.r, b: hs.e.b, out: hs.e.out, team: hs.team },
+    bb: bb && { p: P(bb.e.name, bb.m.date), name: bb.e.name, w: bb.e.w, r: bb.e.r, team: bb.team },
+    hiT: hiT && { team: hiT.inn._team, total: hiT.inn.total, wkts: hiT.inn.wkts, m: hiT.m }, loT: loT && { team: loT.inn._team, total: loT.inn.total, m: loT.m } };
+}

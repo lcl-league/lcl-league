@@ -11,6 +11,7 @@ import { hasMlVoice, tr, useLang, useT, voiceLines } from '../lib/auctioni18n';
 import { Empty, Loading, TeamBadge } from '../components/ui';
 import { R } from '../lib/root';
 import AuctionAdmin from '../components/AuctionAdmin';
+import PurseBoard from '../components/PurseBoard';
 
 // One auction: the live room (captains bid, members watch), the waiting room before it starts,
 // the TV screen (?tv=1), the leaderboard, players and full history, and the closing ceremony.
@@ -373,6 +374,7 @@ export default function AuctionRoom() {
   const setTarget = async (l: ALot) => { const cur = mine.targets[String(l.id)]; const v = prompt(`Your private top price for ${l.name} (only you see it). Leave empty to remove.`, cur != null ? String(cur) : '');
     if (v === null) return; const n = v.trim() === '' ? null : Number(v); if (n !== null && !(n > 0)) return; await auctionApi.target(id, l.id, n).catch(e => alert(nice(e.message))); loadMine(); };
   // the auctioneer's voice (TV screen)
+  const [purse, setPurse] = useState(false);
   const [voice, setVoice] = useState(false), spokeLot = useRef<number | null>(null), spokeRes = useRef<number | null>(null);
   useEffect(() => { if (!voice || !s?.lot || s.lot.status !== 'live' || spokeLot.current === s.lot.id) return; spokeLot.current = s.lot.id; setTimeout(() => say(voiceLines.next(s.lot!.name, s.lot!.base_price, s.auction.unit)), 1200); }, [voice, s?.lot?.id, s?.lot?.status]);
   useEffect(() => { const l = s?.last; if (!voice || !l || spokeRes.current === l.id) return; spokeRes.current = l.id; const t = s && team(s, l.team_id);
@@ -403,14 +405,15 @@ export default function AuctionRoom() {
   const banner = <>{a.paused && <div className="rounded-xl bg-gold/20 p-3 text-center font-extrabold uppercase tracking-wider text-gold">{toTeam ? `⏸ ${toTeam.code} timeout — ${toLeft}s` : tr('⏸ Auction paused', lang)}</div>}
     {a.announcement && <div className="rounded-xl border border-blue/40 bg-blue/10 p-3 text-[14px]"><b className="text-blue">📢 Admin: </b>{a.announcement}</div>}</>;
 
+  const showPurse = a.status === 'live' && (purse || ((!s.lot || !['live', 'rtm'].includes(s.lot.status)) && !(a.lot_closed_at && serverNow - Date.parse(a.lot_closed_at) < 10000)));
   if (tv) return createPortal(<div className="fixed inset-0 z-[120] overflow-y-auto bg-[#050b18] p-8 text-ink">
     <div className="flex items-center gap-4"><img src={R + "data/brand/lcl-icon.png"} alt="" className="h-16 w-16" /><div className="flex-1"><div className="text-[18px] font-bold uppercase tracking-[.3em] text-gold">LCL Auction</div><div className="font-disp text-[44px] font-extrabold uppercase leading-none">{a.name}</div></div>
       {langBtn}<button className={`btn-ghost ${voice ? 'text-gold' : ''}`} onClick={() => { const v = !voice; setVoice(v); if (v) { if (lang === 'ml' && !hasMlVoice()) alert('This device has no Malayalam voice, so the auctioneer will speak Malayalam with an English voice (or you can switch to EN).'); say(lang === 'ml' ? 'ലേലക്കാരന്റെ ശബ്ദം ഓൺ.' : 'Auctioneer voice on.'); } else try { speechSynthesis.cancel(); } catch { /* */ } }}>{voice ? <Mic size={18} /> : <MicOff size={18} />} Auctioneer voice</button>
-      <button className="btn-ghost" onClick={() => document.documentElement.requestFullscreen?.()}><Maximize size={18} /> Full screen</button><button className="btn-ghost" onClick={() => setSp({})}>Exit TV</button></div>
+      <button className={`btn-ghost ${purse ? 'text-gold' : ''}`} onClick={() => setPurse(!purse)} title="Show the purse board all the time (it also shows by itself between players)">💰 Purse board</button><button className="btn-ghost" onClick={() => document.documentElement.requestFullscreen?.()}><Maximize size={18} /> Full screen</button><button className="btn-ghost" onClick={() => setSp({})}>Exit TV</button></div>
     <div className="mt-6 space-y-6">{banner}
-      {a.status === 'completed' ? <Ceremony s={s} lots={lots} M={M} /> : a.status === 'live' ? <div className="grid gap-6 xl:grid-cols-[1fr_420px]"><LiveStage s={s} M={M} left={left} tv /><div className="rounded-3xl bg-card/60 p-5"><div className="mb-3 text-[20px] font-bold uppercase text-gold">Live bids</div><BidList s={s} max={9} tv /></div></div>
+      {a.status === 'completed' ? <Ceremony s={s} lots={lots} M={M} /> : showPurse ? <PurseBoard s={s} lots={lots} /> : a.status === 'live' ? <div className="grid gap-6 xl:grid-cols-[1fr_420px]"><LiveStage s={s} M={M} left={left} tv /><div className="rounded-3xl bg-card/60 p-5"><div className="mb-3 text-[20px] font-bold uppercase text-gold">Live bids</div><BidList s={s} max={9} tv /></div></div>
         : <Waiting s={s} serverNow={serverNow} />}
-      <TeamStrip s={s} tv /><SponsorStrip spot="auction" dark size={44} className="pt-2" /></div>
+      {!showPurse && <TeamStrip s={s} tv />}<SponsorStrip spot="auction" dark size={44} className="pt-2" /></div>
     <Result s={s} M={M} tv /><SetIntro s={s} tv voice={voice} /><Reactions reacts={reacts} bar={false} />
   </div>, document.body);
 

@@ -28,6 +28,7 @@ const ML: Record<string, string> = {
   'Notification preferences': 'അറിയിപ്പ് ക്രമീകരണങ്ങൾ', 'Edit profile': 'പ്രൊഫൈൽ മാറ്റുക', 'Appearance': 'രൂപം', 'Password': 'പാസ്‌വേഡ്', 'Your LCL games': 'നിങ്ങളുടെ LCL ഗെയിമുകൾ',
   'Spend your Gold': 'നിങ്ങളുടെ ഗോൾഡ് ചെലവഴിക്കൂ', 'Iconic moments': 'അവിസ്മരണീയ നിമിഷങ്ങൾ', 'Greatest captains': 'മികച്ച ക്യാപ്റ്റന്മാർ', 'Greatest rivalries': 'മികച്ച വൈരങ്ങൾ',
   'Dynasties': 'ആധിപത്യ കാലങ്ങൾ', 'Next in line': 'അടുത്തതായി', 'Badges': 'ബാഡ്ജുകൾ', 'How rankings work': 'റാങ്കിംഗ് എങ്ങനെ', 'LCL history': 'LCL ചരിത്രം', 'Language': 'ഭാഷ',
+  'Umpire duties': 'അമ്പയർ ഡ്യൂട്ടി', 'Captains': 'ക്യാപ്റ്റന്മാർ', 'Milestone watch': 'നാഴികക്കല്ല് നിരീക്ഷണം', 'Playoff picks': 'പ്ലേഓഫ് പ്രവചനം', 'Next 7 days': 'അടുത്ത 7 ദിവസം', 'Duties by team': 'ടീം തിരിച്ചുള്ള ഡ്യൂട്ടി', 'Career milestones': 'കരിയർ നാഴികക്കല്ലുകൾ', 'Within reach on the scorecards': 'കൈയെത്തും ദൂരത്ത്', "Everyone's picks": 'എല്ലാവരുടെയും പ്രവചനങ്ങൾ', 'Who got whom out': 'ആര് ആരെ പുറത്താക്കി', 'Batter v bowler': 'ബാറ്റർ v ബൗളർ', 'Season in numbers': 'സീസൺ കണക്കുകളിൽ', 'Champion squad': 'ചാമ്പ്യൻ ടീം', 'Games champions': 'ഗെയിം ചാമ്പ്യന്മാർ', 'Current rankings': 'നിലവിലെ റാങ്കിംഗ്', 'Last 20 matches': 'അവസാന 20 മത്സരങ്ങൾ', 'Honours': 'ബഹുമതികൾ', 'Career feats': 'കരിയർ നേട്ടങ്ങൾ',
 };
 export const tr = (s: any, l: Lang = getLang()): any => typeof s === 'string' && l === 'ml' && ML[s] ? ML[s] : s;
 export function useTr() { const l = useLangSetting(); return (s: any) => tr(s, l); }

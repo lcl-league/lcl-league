@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { Link, useParams } from 'react-router-dom';
 import { Search, MapPin, Shield, Trophy, Medal, Star, Calendar, Swords } from 'lucide-react';
-import { LCL, fieldingOf, profileOf, resultText, useData } from '../lib/data';
+import { LCL, profileOf, resultText, useData } from '../lib/data';
 import { cleanRole, dfmt, fx, n0 } from '../lib/format';
 import { Avatar, DataTable, Empty, Loading, PageHead, Pill, Section, Seg, Stat, TeamBadge, TeamLink } from '../components/ui';
 import { MiniBars } from '../components/charts';
@@ -93,7 +93,6 @@ export function PlayerProfile() {
     if (!M || !p) return null;
     const scopes = LCL.playerScopes(M, p);
     const card = LCL.playerCards(M).rows.find((r: any) => r.p === p) || null;
-    const field = fieldingOf(M, p);
     const cab = LCL.playerCabinet(M, p);
     const win = LCL.playerWinRecord(M, p);
     const miles = LCL.careerMilestones(M, p);
@@ -103,7 +102,7 @@ export function PlayerProfile() {
     const feats = M.milestones.filter((x: any) => x.p === p).slice().reverse();
     const awards: any[] = [];
     new Set(p.matches.map((x: any) => x.m._tour)).forEach((t: any) => LCL.awards(M, t).list.forEach((a: any) => { if (a.p === p) awards.push({ t, a }); }));
-    return { scopes, card, field, cab, win, miles, ranks, feats, awards };
+    return { scopes, card, cab, win, miles, ranks, feats, awards };
   }, [M, p]);
   if (!M) return <Loading />;
   if (!p || !data) return <Empty title="Player not found" />;
@@ -166,7 +165,6 @@ export function PlayerProfile() {
         </div>
         <div className="space-y-4">
           <PlayerAbout p={p} />
-          <div className="card card-pad"><div className="mb-3 text-[13px] font-bold uppercase tracking-wider">Fielding</div><div className="grid grid-cols-3 gap-2"><Stat label="Catches" value={data.field.c} /><Stat label="Stumpings" value={data.field.st} /><Stat label="Run outs" value={data.field.ro} /></div><p className="mt-2 text-[11.5px] text-mute">Counted from dismissals in uploaded scorecards.</p></div>
           {data.win[0] && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Win record</div>{data.win.slice(0, 6).map((w: any) => <div key={w.k} className="flex items-center justify-between py-1.5 text-[13px]"><span className="text-sub">{w.label}</span><span className="tabular-nums"><b>{w.w}</b>–{w.l} <span className="text-mute">({Math.round(w.pct * 100)}%)</span></span></div>)}</div>}
           {teamRows.length > 0 && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Teams</div>{teamRows.map((s: any) => { const t = [...M.teams.values()].find((x: any) => x.name === s.label); return <div key={s.id} className="flex items-center gap-2 py-1.5 text-[13px]">{t && <TeamBadge t={t} size={24} />}{t ? <TeamLink t={t} className="flex-1" /> : <span className="flex-1">{s.label}</span>}<span className="text-mute">{s.s.m} m · {n0(s.s.r)} r · {s.s.w} w</span></div>; })}</div>}
         </div>
