@@ -128,11 +128,13 @@ export type Col<R> = { k: string; h: ReactNode; l?: boolean; f: (r: R, i: number
 export function DataTable<R>({ cols, rows, initial, rank = false, limit = 50, empty = 'Nothing to show yet.', rowKey }: { cols: Col<R>[]; rows: R[]; initial?: string; rank?: boolean; limit?: number; empty?: string; rowKey?: (r: R, i: number) => string }) {
   const [sort, setSort] = useState<{ k: string; d: 1 | -1 } | null>(initial ? { k: initial, d: -1 } : null);
   const [n, setN] = useState(limit);
+  // a table reused for another board (e.g. Runs → Wickets) keeps its state: fall back to that board's own sort
+  const live = sort && cols.some(x => x.k === sort.k && x.v) ? sort : initial ? { k: initial, d: -1 as const } : null;
   const sorted = useMemo(() => {
-    if (!sort) return rows;
+    const sort = live; if (!sort) return rows;
     const c = cols.find(x => x.k === sort.k); if (!c || !c.v) return rows;
     return [...rows].sort((a, b) => { const x = c.v!(a), y = c.v!(b); const nx = x == null || x === '' || (typeof x === 'number' && !isFinite(x)), ny = y == null || y === '' || (typeof y === 'number' && !isFinite(y)); if (nx && ny) return 0; if (nx) return 1; if (ny) return -1; return (x > y ? 1 : x < y ? -1 : 0) * sort.d; });
-  }, [rows, sort, cols]);
+  }, [rows, live?.k, live?.d, cols]);
   if (!rows.length) return <Empty title={empty} />;
   return (
     <div className="card overflow-hidden">
@@ -141,7 +143,7 @@ export function DataTable<R>({ cols, rows, initial, rank = false, limit = 50, em
           <thead><tr>
             {rank && <th className="l w-10">#</th>}
             {cols.map(c => <th key={c.k} className={`${c.l ? 'l' : ''} ${c.hideSm ? 'hidden sm:table-cell' : ''}`}>
-              {c.v ? <button type="button" className={`inline-flex items-center gap-1 uppercase ${sort?.k === c.k ? 'text-gold' : ''}`} onClick={() => setSort(s => ({ k: c.k, d: s && s.k === c.k ? (s.d === 1 ? -1 : 1) : -1 }))}>{c.h}<ArrowUpDown size={11} className="opacity-60" /></button> : c.h}
+              {c.v ? <button type="button" className={`inline-flex items-center gap-1 uppercase ${live?.k === c.k ? 'text-gold' : ''}`} onClick={() => setSort({ k: c.k, d: live && live.k === c.k ? (live.d === 1 ? -1 : 1) : -1 })}>{c.h}<ArrowUpDown size={11} className="opacity-60" /></button> : c.h}
             </th>)}
           </tr></thead>
           <tbody>

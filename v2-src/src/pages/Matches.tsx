@@ -14,12 +14,17 @@ type F = { cat: string; fmt: string; tour: string; team: string };
 export function Filters({ f, set, show = ['cat', 'fmt', 'tour', 'team'] }: { f: F; set: (f: F) => void; show?: (keyof F)[] }) {
   const { M } = useData();
   const tours = useMemo(() => M ? toursByDate(M).filter((t: any) => (f.cat === 'all' || t.category === f.cat)) : [], [M, f.cat]);
-  const teams = useMemo(() => M ? [...M.teams.values()].filter((t: any) => f.cat === 'all' || t.category === f.cat).sort((a: any, b: any) => a.name.localeCompare(b.name)) : [], [M, f.cat]);
+  const teams = useMemo(() => {
+    if (!M) return [];
+    // with a tournament picked, only the teams that played in it
+    const inTour = f.tour === 'all' ? null : new Set(M.matches.filter((m: any) => m._tour?.key === f.tour).flatMap((m: any) => m._teams.map((t: any) => t.code)));
+    return [...M.teams.values()].filter((t: any) => (f.cat === 'all' || t.category === f.cat) && (!inTour || inTour.has(t.code))).sort((a: any, b: any) => a.name.localeCompare(b.name));
+  }, [M, f.cat, f.tour]);
   return (
     <div className="flex flex-wrap gap-2">
       {show.includes('cat') && <select aria-label="Category" className="select" value={f.cat} onChange={e => set({ ...f, cat: e.target.value, tour: 'all', team: 'all' })}><option value="all">All cricket</option><option value="International">International</option><option value="Domestic">Leagues (LCL, Hundred)</option></select>}
       {show.includes('fmt') && <select aria-label="Format" className="select" value={f.fmt} onChange={e => set({ ...f, fmt: e.target.value })}><option value="all">All formats</option>{FORMATS.map(x => <option key={x} value={x}>{fmtName(x)}</option>)}</select>}
-      {show.includes('tour') && <select aria-label="Tournament" className="select max-w-[240px]" value={f.tour} onChange={e => set({ ...f, tour: e.target.value })}><option value="all">All tournaments</option>{tours.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select>}
+      {show.includes('tour') && <select aria-label="Tournament" className="select max-w-[240px]" value={f.tour} onChange={e => set({ ...f, tour: e.target.value, team: 'all' })}><option value="all">All tournaments</option>{tours.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select>}
       {show.includes('team') && <select aria-label="Team" className="select max-w-[200px]" value={f.team} onChange={e => set({ ...f, team: e.target.value })}><option value="all">All teams</option>{teams.map((t: any) => <option key={t.code} value={t.code}>{t.name}</option>)}</select>}
       {Object.values(f).some(v => v !== 'all') && <button className="btn-ghost btn-sm" onClick={() => set({ cat: 'all', fmt: 'all', tour: 'all', team: 'all' })}>Clear</button>}
     </div>
