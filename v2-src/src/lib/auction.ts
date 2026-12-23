@@ -3,15 +3,19 @@ import { sb } from './supabase';
 
 // LCL Auction Center: every price, countdown and rule is decided by Supabase; phones only show it.
 // Live updates come by Supabase Realtime (instant) with polling as a backup, so a lost connection always recovers.
-export type ATeam = { id: number; code: string; name: string; budget: number; spent: number; left: number; players: number; captains: { user_id: string; name: string; online: boolean }[] };
-export type ALot = { id: number; ord: number; round: number; player_key: string | null; name: string; photo: string | null; note: string | null; base_price: number; status: string; price: number | null; team_id: number | null; opened_at?: string; ends_at: string | null; closed_at: string | null; next_bid?: number; bids?: number };
+export type ATeam = { id: number; code: string; name: string; budget: number; spent: number; left: number; players: number; rtm_left?: number; timeouts_left?: number; retained?: number; max_bid?: number; captains: { user_id: string; name: string; online: boolean }[] };
+export type ALot = { id: number; ord: number; round: number; player_key: string | null; name: string; photo: string | null; note: string | null; base_price: number; status: string; price: number | null; team_id: number | null; opened_at?: string; ends_at: string | null; closed_at: string | null; next_bid?: number; bids?: number;
+  set_no?: number; set_name?: string | null; prev_team?: string | null; prev_price?: number | null; prev_unit?: string | null; retained?: boolean; rtm_used?: boolean };
 export type ABid = { id: number; team_id: number; amount: number; at: string; cancelled: boolean; reason: string | null };
 export type AState = {
   server_now: string; rev: number;
   auction: { id: number; name: string; mode: 'real' | 'mock'; status: 'draft' | 'waiting' | 'live' | 'completed'; paused: boolean; paused_left_ms: number | null; starts_at: string | null; unit: string;
     countdown_secs: number; increment: number; base_price: number; budget: number; max_squad: number; min_squad: number; auto_next: boolean; announcement: string | null; announcement_at: string | null;
-    lot_closed_at: string | null; started_at: string | null; completed_at: string | null };
-  lot: ALot | null; leaves: number[]; bids: ABid[]; last: { id: number; name: string; player_key: string | null; photo: string | null; status: string; price: number | null; team_id: number | null; closed_at: string } | null;
+    lot_closed_at: string | null; started_at: string | null; completed_at: string | null;
+    sets?: { name: string; price: number }[]; retain_max?: number; rtm_cards?: number; rtm_secs?: number; timeouts_per_team?: number; timeout_secs?: number;
+    timeout_team?: number | null; timeout_until?: string | null; guess_gold?: number; guess_secs?: number };
+  lot: ALot | null; leaves: number[]; bids: ABid[]; guesses?: Record<string, number>;
+  last: { id: number; name: string; player_key: string | null; photo: string | null; status: string; price: number | null; team_id: number | null; closed_at: string; prev_price?: number | null; prev_unit?: string | null; rtm_used?: boolean; set_name?: string | null } | null;
   teams: ATeam[]; counts: { total: number; sold: number; unsold: number; pending: number; spent: number };
   upcoming: { id: number; name: string; base_price: number; player_key: string | null }[]; watching: number;
   me?: { team_id: number | null; admin: boolean };
@@ -32,6 +36,11 @@ export const auctionApi = {
   async ping(id: number) { await sb.rpc('auction_ping', { p_auction: id }); },
   async bid(id: number, lot: number, client: string) { return ok<any>(await sb.rpc('auction_bid', { p_auction: id, p_lot: lot, p_client: client })); },
   async leave(id: number, lot: number) { return ok<any>(await sb.rpc('auction_leave', { p_auction: id, p_lot: lot })); },
+  async rtm(id: number, lot: number, use: boolean) { return ok<any>(await sb.rpc('auction_rtm', { p_auction: id, p_lot: lot, p_use: use })); },
+  async timeout(id: number) { return ok<any>(await sb.rpc('auction_timeout', { p_auction: id })); },
+  async guess(id: number, lot: number, team: number) { return ok<any>(await sb.rpc('auction_guess', { p_auction: id, p_lot: lot, p_team: team })); },
+  async mine(id: number): Promise<{ guesses: Record<string, { team_id: number; paid: number | null }>; targets: Record<string, number> }> { if (TEST) return { guesses: {}, targets: {} }; const r = await sb.rpc('auction_mine', { p_auction: id }); return (r.data as any) || { guesses: {}, targets: {} }; },
+  async target(id: number, lot: number, max: number | null) { ok(await sb.rpc('auction_target', { p_auction: id, p_lot: lot, p_max: max })); },
   async lots(id: number): Promise<ALot[]> { return ok<ALot[]>(await sb.rpc('auction_lots', { p_auction: id })) || []; },
   async history(id: number): Promise<{ bids: any[]; log: any[] }> { return ok<any>(await sb.rpc('auction_history', { p_auction: id })); },
   // admins
@@ -40,6 +49,8 @@ export const auctionApi = {
   async members(q: string): Promise<{ user_id: string; name: string; mobile: string; player: string | null }[]> { return ok<any>(await sb.rpc('admin_auction_members', { q })) || []; },
   async act(id: number, action: string, p: any = {}) { return ok<any>(await sb.rpc('admin_auction_action', { p_auction: id, p_action: action, p })); },
 };
+
+export const REACTS = ['🔥', '👏', '😱', '😂', '💰', '❤️'];
 
 // one tap = one id, so a double tap or a retry after a lost connection can never place two bids
 export const clientId = () => (crypto as any).randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -58,11 +69,18 @@ export function useAuction(id: number) {
   const load = useCallback(async () => { const t0 = Date.now(); try { const s = await auctionApi.state(id); take(s, t0, Date.now()); setErr(''); } catch (e: any) { setErr(nice(e.message)); } }, [id, take]);
   useEffect(() => { rev.current = -1; setSt(null); load(); }, [id]);
   // instant updates (Realtime); polling keeps going slowly as a backup, faster if Realtime is down
+  // emoji reactions travel over the same live channel (nothing is saved)
+  const chRef = useRef<any>(null), [reacts, setReacts] = useState<{ k: number; e: string; x: number }[]>([]);
+  const addReact = useCallback((e: string) => { const k = Math.random(); setReacts(r => [...r.slice(-24), { k, e, x: 8 + Math.random() * 84 }]); setTimeout(() => setReacts(r => r.filter(z => z.k !== k)), 3200); }, []);
+  const lastReact = useRef(0);
+  const react = useCallback((e: string) => { if (Date.now() - lastReact.current < 900) return; lastReact.current = Date.now(); addReact(e); try { chRef.current?.send({ type: 'broadcast', event: 'react', payload: { e } }); } catch { /* */ } }, [addReact]);
   useEffect(() => {
     if (TEST) return;
     const ch = sb.channel('auction-' + id).on('postgres_changes' as any, { event: '*', schema: 'public', table: 'lcl_auction_live', filter: `auction_id=eq.${id}` }, (p: any) => { if (p?.new?.state) take(p.new.state); })
+      .on('broadcast' as any, { event: 'react' }, (p: any) => { const e = p?.payload?.e; if (typeof e === 'string' && REACTS.includes(e)) addReact(e); })
       .subscribe((s: string) => setRt(s === 'SUBSCRIBED'));
-    return () => { sb.removeChannel(ch); };
+    chRef.current = ch;
+    return () => { chRef.current = null; sb.removeChannel(ch); };
   }, [id, take]);
   useEffect(() => { const t = setInterval(load, rt ? 6000 : 1500); const v = () => { if (document.visibilityState === 'visible') load(); }; document.addEventListener('visibilitychange', v); window.addEventListener('online', load);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', v); window.removeEventListener('online', load); }; }, [rt, load]);
@@ -73,14 +91,18 @@ export function useAuction(id: number) {
   const ticking = useRef(0);
   const serverNow = now + off.current;
   useEffect(() => {
-    if (!st || st.auction.status !== 'live' || st.auction.paused) return;
-    const end = st.lot?.status === 'live' && st.lot.ends_at ? Date.parse(st.lot.ends_at) : null;
+    if (!st || st.auction.status !== 'live') return;
+    if (st.auction.paused) {   // a team's timeout ends by itself
+      if (st.auction.timeout_until && serverNow >= Date.parse(st.auction.timeout_until) + 150 && Date.now() - ticking.current > 1500) { ticking.current = Date.now(); auctionApi.tick(id).then(s => take(s)).catch(() => { }); }
+      return;
+    }
+    const end = (st.lot?.status === 'live' || st.lot?.status === 'rtm') && st.lot.ends_at ? Date.parse(st.lot.ends_at) : null;
     const nextDue = st.auction.auto_next && st.auction.lot_closed_at && st.lot?.status !== 'live' ? Date.parse(st.auction.lot_closed_at) + 7000 : null;
     const due = (end && serverNow >= end + 150) || (nextDue && serverNow >= nextDue + 150);
     if (due && Date.now() - ticking.current > 1500) { ticking.current = Date.now(); setTimeout(() => { const t0 = Date.now(); auctionApi.tick(id).then(s => take(s, t0, Date.now())).catch(() => { }); }, Math.random() * 400); }
   }, [serverNow, st]);
-  const left = st?.auction.paused ? (st.auction.paused_left_ms ?? 0) : st?.lot?.status === 'live' && st.lot.ends_at ? Math.max(0, Date.parse(st.lot.ends_at) - serverNow) : 0;
-  return { st, err, live: rt, reload: load, take, left, serverNow };
+  const left = st?.auction.paused ? (st.auction.paused_left_ms ?? 0) : (st?.lot?.status === 'live' || st?.lot?.status === 'rtm') && st.lot.ends_at ? Math.max(0, Date.parse(st.lot.ends_at) - serverNow) : 0;
+  return { st, err, live: rt, reload: load, take, left, serverNow, reacts, react };
 }
 
 // little sounds made in the browser: a bid "tick", a warning beep and the hammer
@@ -98,4 +120,11 @@ export function downloadCsv(name: string, rows: (string | number | null)[][]) {
   const esc = (v: any) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const blob = new Blob(['\ufeff' + rows.map(r => r.map(esc).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+// the auctioneer's voice on the TV screen (the browser's own speech, no files)
+export function say(text: string) { try { const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; u.pitch = 1; u.lang = 'en-IN'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* no voice */ } }
+// change from the last auction's price (only when both are in the same money)
+export function change(price: number | null | undefined, prev: number | null | undefined, unit: string, prevUnit?: string | null) {
+  if (!price || !prev || (prevUnit && prevUnit !== unit)) return null; const p = Math.round(100 * (price - prev) / prev); return (p > 0 ? '+' : '') + p + '%';
 }
