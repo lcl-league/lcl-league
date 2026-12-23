@@ -25,11 +25,11 @@ export function AdminTeam() {
     </div>
     {d.me_head ? <div className="card card-pad space-y-2">
       <div className="flex items-center gap-2 text-[13.5px] font-semibold"><UserPlus size={16} className="text-gold" />Add an admin</div>
-      <label className="relative block"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" /><input className="input pl-9" placeholder="Member name or mobile number" value={q} onChange={e => setQ(e.target.value)} /></label>
-      {hits.map(h => <div key={h.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-card2"><Avatar name={h.name || '?'} src={null} size={34} /><div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">{h.name}</div><div className="truncate text-[12px] text-mute">{h.mobile || ''}{h.role === 'team_owner' ? ' · team owner' : ''}</div></div>
+      <label className="relative block"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" /><input className="input pl-9" placeholder="Player name, member name or mobile" value={q} onChange={e => setQ(e.target.value)} /></label>
+      {hits.map(h => <div key={h.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-card2"><Avatar name={h.name || '?'} src={null} size={34} /><div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">{h.name}</div><div className="truncate text-[12px] text-mute">{h.player ? `🏏 ${h.player} · ` : ''}{h.mobile || ''}{h.role === 'team_owner' ? ' · team owner' : ''}</div></div>
         <button className="btn-gold btn-sm" disabled={!!busy} onClick={() => { if (confirm(`Make ${h.name} an LCL admin? They can approve requests, upload scorecards and use the admin tools. Everything they change is recorded for you.`)) act('a' + h.id, async () => { await api.adminTeamSet(h.id, true, h.name); setQ(''); }); }}>{busy === 'a' + h.id ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}Make admin</button></div>)}
-      {q.trim().length >= 2 && !hits.length && <p className="text-[12.5px] text-mute">No member found. They need an LCL account first.</p>}
-      <p className="text-[12px] text-mute">Admins can approve player links and profile updates, upload scorecards and use every admin tool. Only you can add or remove admins, and you can see everything they change below.</p>
+      {q.trim().length >= 2 && !hits.length && <p className="text-[12.5px] text-mute">No linked member found. Only members whose player profile link is approved can be admins — ask them to link their profile first (Profile page).</p>}
+      <p className="text-[12px] text-mute">Only members with an approved player link can be admins. Admins can approve player links and profile updates, upload scorecards and use every admin tool. Only you can add or remove admins, and you can see everything they change below.</p>
     </div> : <p className="text-[12.5px] text-mute">Only the head admin can add or remove admins.</p>}
     {err && <p className="rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-[13px]">{err}</p>}
   </Section>;
