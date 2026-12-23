@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyR } from '../lib/lazy';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { R } from '../lib/root';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search as SearchIcon, Bell, Check, Trash2, Camera, Loader2, LogOut, Moon, Sun, Shield, Trophy, Users, CalendarDays, BarChart3, ExternalLink } from 'lucide-react';
@@ -12,9 +13,9 @@ import { AdminLinks, PlayerLinkCard } from '../components/PlayerLink';
 import { AdminEdits, MyPlayerCard, useMyPlayer } from '../components/MyPlayer';
 import { AdminActivity, AdminTeam } from '../components/AdminTeam';
 import { MissingPhotos } from '../components/MissingPhotos';
-const AdminGames = lazy(() => import('../components/AdminGames'));
+const AdminGames = lazyR(() => import('../components/AdminGames'));
 import PushCard from '../components/PushCard';
-const TodayPosters = lazy(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
+const TodayPosters = lazyR(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
 
 // ---------------- global search ----------------
 export function SearchPage() {

@@ -1,4 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazyR } from './lib/lazy';
+import ErrorBoundary from './components/ErrorBoundary';
+import { Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import { DataProvider, useData } from './lib/data';
@@ -6,32 +8,32 @@ import Shell from './layout/Shell';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Matches, { Live, MatchDetail } from './pages/Matches';
-const Players = lazy(() => import('./pages/Players'));
-const PlayerProfile = lazy(() => import('./pages/Players').then(m => ({ default: m.PlayerProfile })));
-const Teams = lazy(() => import('./pages/Teams'));
-const TeamProfile = lazy(() => import('./pages/Teams').then(m => ({ default: m.TeamProfile })));
-const Tournaments = lazy(() => import('./pages/Tournaments'));
-const TournamentPage = lazy(() => import('./pages/Tournaments').then(m => ({ default: m.TournamentPage })));
-const Rankings = lazy(() => import('./pages/Rankings'));
-const Stats = lazy(() => import('./pages/Rankings').then(m => ({ default: m.Stats })));
-const Records = lazy(() => import('./pages/Rankings').then(m => ({ default: m.Records })));
+const Players = lazyR(() => import('./pages/Players'));
+const PlayerProfile = lazyR(() => import('./pages/Players').then(m => ({ default: m.PlayerProfile })));
+const Teams = lazyR(() => import('./pages/Teams'));
+const TeamProfile = lazyR(() => import('./pages/Teams').then(m => ({ default: m.TeamProfile })));
+const Tournaments = lazyR(() => import('./pages/Tournaments'));
+const TournamentPage = lazyR(() => import('./pages/Tournaments').then(m => ({ default: m.TournamentPage })));
+const Rankings = lazyR(() => import('./pages/Rankings'));
+const Stats = lazyR(() => import('./pages/Rankings').then(m => ({ default: m.Stats })));
+const Records = lazyR(() => import('./pages/Rankings').then(m => ({ default: m.Records })));
 import { Admin, Notifications, Profile, Rules, SearchPage, Settings } from './pages/Account';
-const News = lazy(() => import('./pages/News'));
-const Awards = lazy(() => import('./pages/Awards'));
-const Week = lazy(() => import('./pages/Week'));
-const Play = lazy(() => import('./pages/Play'));
-const Fantasy = lazy(() => import('./pages/Fantasy'));
-const Top4 = lazy(() => import('./pages/Top4'));
-const Family = lazy(() => import('./pages/Family'));
-const Quiz = lazy(() => import('./pages/Quiz'));
-const Feedback = lazy(() => import('./pages/Feedback'));
-const Manage = lazy(() => import('./pages/Manage'));
+const News = lazyR(() => import('./pages/News'));
+const Awards = lazyR(() => import('./pages/Awards'));
+const Week = lazyR(() => import('./pages/Week'));
+const Play = lazyR(() => import('./pages/Play'));
+const Fantasy = lazyR(() => import('./pages/Fantasy'));
+const Top4 = lazyR(() => import('./pages/Top4'));
+const Family = lazyR(() => import('./pages/Family'));
+const Quiz = lazyR(() => import('./pages/Quiz'));
+const Feedback = lazyR(() => import('./pages/Feedback'));
+const Manage = lazyR(() => import('./pages/Manage'));
 import Today from './pages/Today';
-const Finale = lazy(() => import('./pages/Finale'));
-const Compare = lazy(() => import('./pages/Compare'));
-const Values = lazy(() => import('./pages/Values'));
+const Finale = lazyR(() => import('./pages/Finale'));
+const Compare = lazyR(() => import('./pages/Compare'));
+const Values = lazyR(() => import('./pages/Values'));
 import { LOGO, Empty, Loading } from './components/ui';
-const Studio = lazy(() => import('./studio/Studio'));   // loaded only when someone opens the studio
+const Studio = lazyR(() => import('./studio/Studio'));   // loaded only when someone opens the studio
 
 function Splash({ text = 'Loading the league…' }: { text?: string }) {
   return <div className="grid min-h-[100dvh] place-items-center bg-[#071426] text-white"><div className="flex flex-col items-center gap-4"><img src={LOGO} alt="" className="h-20 w-20 animate-pulse rounded-2xl ring-2 ring-gold/50" /><div className="text-[13px] text-white/60">{text}</div></div></div>;
@@ -93,5 +95,5 @@ function Gate() {
 }
 
 export default function App() {
-  return <HashRouter><AuthProvider><Gate /></AuthProvider></HashRouter>;
+  return <ErrorBoundary full><HashRouter><AuthProvider><Gate /></AuthProvider></HashRouter></ErrorBoundary>;
 }

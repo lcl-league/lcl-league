@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-const AdminCommunity = lazy(() => import('./AdminCommunity'));
+import { lazyR } from '../lib/lazy';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+const AdminCommunity = lazyR(() => import('./AdminCommunity'));
 import { FileUp, Gift, Megaphone, MessageSquare, Trash2 } from 'lucide-react';
 import { useData } from '../lib/data';
 import { R } from '../lib/root';
