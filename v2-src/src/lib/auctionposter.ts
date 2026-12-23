@@ -59,3 +59,18 @@ export async function squadPoster(o: { auction: string; team: string; code: stri
   x.fillStyle = 'rgba(255,255,255,.5)'; x.font = '500 26px Inter, sans-serif'; center(x, 'lcl-league.github.io', 1318);
   return blob(c);
 }
+
+export async function awardsPoster(o: { auction: string; items: { title: string; who: string; detail: string; code?: string }[] }) {
+  const [c, x] = await base(o.auction);
+  x.fillStyle = '#f5b942'; x.font = '800 96px "Barlow Condensed", Inter, sans-serif'; center(x, 'AUCTION AWARDS', 290);
+  const rh = Math.min(200, (H - 400) / Math.max(1, o.items.length));
+  for (let i = 0; i < o.items.length; i++) { const it = o.items[i], y = 340 + i * rh;
+    x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.roundRect?.(80, y, W - 160, rh - 20, 30); x.fill();
+    const cr = it.code ? await crest(it.code) : null; if (cr) x.drawImage(cr, 110, y + (rh - 20 - 110) / 2, 110, 110);
+    const tx = cr ? 250 : 120;
+    x.fillStyle = '#f5b942'; x.font = '700 28px Inter, sans-serif'; x.fillText(it.title.toUpperCase(), tx, y + 52);
+    x.fillStyle = '#fff'; fit(x, it.who, W - tx - 120, 56); x.fillText(it.who, tx, y + 108);
+    x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '500 28px Inter, sans-serif'; x.fillText(it.detail.length > 52 ? it.detail.slice(0, 50) + '…' : it.detail, tx, y + 148); }
+  x.fillStyle = 'rgba(255,255,255,.5)'; x.font = '500 26px Inter, sans-serif'; center(x, 'lcl-league.github.io', 1318);
+  return blob(c);
+}

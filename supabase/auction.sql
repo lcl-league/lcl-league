@@ -176,12 +176,13 @@ begin
     'bids', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'team_id', b.team_id, 'amount', b.amount, 'at', b.at, 'cancelled', b.cancelled, 'reason', b.cancel_reason) order by b.id desc), '[]'::jsonb)
              from (select * from public.lcl_auction_bids where lot_id = l.id order by id desc limit 25) b),
     'last', case when last.id is null then null else jsonb_build_object('id', last.id, 'name', last.name, 'player_key', last.player_key, 'photo', last.photo, 'status', last.status, 'price', last.price, 'team_id', last.team_id, 'closed_at', last.closed_at,
-      'prev_price', last.prev_price, 'prev_unit', last.prev_unit, 'rtm_used', last.rtm_used, 'set_name', last.set_name) end,
+      'prev_price', last.prev_price, 'prev_unit', last.prev_unit, 'rtm_used', last.rtm_used, 'set_name', last.set_name, 'base_price', last.base_price, 'retained', last.retained) end,
     'teams', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'code', t.code, 'name', t.name, 'budget', t.budget, 'spent', t.spent, 'left', t.budget - t.spent, 'players', t.players,
         'rtm_left', t.rtm_left, 'timeouts_left', t.timeouts_left, 'retained', t.retained,
         'max_bid', case when t.players >= x.max_squad then 0 else greatest(0, t.budget - t.spent - public.lcl_auction_reserve(x, t)) end,
         'captains', (select coalesce(jsonb_agg(jsonb_build_object('user_id', c.user_id, 'name', coalesce(p.full_name, 'Captain'),
-              'online', exists (select 1 from public.lcl_auction_presence z where z.auction_id = a and z.user_id = c.user_id and z.last_seen > now() - interval '25 seconds'))), '[]'::jsonb)
+              'online', exists (select 1 from public.lcl_auction_presence z where z.auction_id = a and z.user_id = c.user_id and z.last_seen > now() - interval '25 seconds'),
+              'seen', exists (select 1 from public.lcl_auction_presence z where z.auction_id = a and z.user_id = c.user_id))), '[]'::jsonb)
             from public.lcl_auction_captains c left join public.profiles p on p.id = c.user_id where c.auction_id = a and c.team_id = t.id and not c.revoked)) order by t.id), '[]'::jsonb)
       from public.lcl_auction_teams t where t.auction_id = a),
     'counts', (select jsonb_build_object('total', count(*), 'sold', count(*) filter (where status = 'sold'), 'unsold', count(*) filter (where status = 'unsold'),
@@ -522,6 +523,15 @@ begin
     'log', (select coalesce(jsonb_agg(jsonb_build_object('at', g.at, 'kind', g.kind, 'detail', g.detail, 'by', coalesce(p.full_name, '')) order by g.id), '[]'::jsonb)
             from public.lcl_auction_log g left join public.profiles p on p.id = g.actor where g.auction_id = p_auction));
 end $$;
+
+-- a player's auction history (real, finished auctions) for his player page: who bought him, for how much, when
+create or replace function public.auction_player_info(p_key text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('auction', x.name, 'auction_id', x.id, 'at', coalesce(x.completed_at, x.started_at), 'status', l.status, 'price', l.price, 'unit', x.unit,
+      'team', t.name, 'code', t.code, 'retained', l.retained, 'rtm', l.rtm_used) order by coalesce(x.completed_at, x.started_at) desc), '[]'::jsonb)
+  from public.lcl_auction_lots l join public.lcl_auctions x on x.id = l.auction_id left join public.lcl_auction_teams t on t.id = l.team_id
+  where l.player_key = p_key and x.mode = 'real' and x.status = 'completed' and l.status in ('sold', 'unsold') $$;
+grant execute on function public.auction_player_info(text) to anon, authenticated;
 
 -- ------------------------------------------------------------------ admins: setting up
 -- p: {id?, name, mode, starts_at, unit, countdown_secs, increment, base_price, budget, max_squad, min_squad, auto_next,

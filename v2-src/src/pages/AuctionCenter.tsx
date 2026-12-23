@@ -38,6 +38,8 @@ export default function AuctionCenter() {
     {live.map(x => <Link key={x.id} to={`/auction-center/${x.id}`} className="block rounded-3xl border-2 border-red/60 bg-[linear-gradient(160deg,#3a1020,#0b1328)] p-5 text-center shadow-xl">
       <div className="text-[12px] font-bold uppercase tracking-[.3em] text-red">● Live now</div><div className="mt-1 font-disp text-[30px] font-extrabold uppercase">{x.name}</div>
       <span className="btn-gold mt-3 inline-flex">{x.my_team ? `Bid for ${x.my_team}` : 'Watch live auction'}</span></Link>)}
+    <Link to="/auction-center/training" className="card flex items-center gap-3 p-4 transition hover:border-gold/60"><span className="text-[28px]">🎯</span>
+      <span className="min-w-0 flex-1"><b className="block">Captain training</b><span className="block text-[12.5px] text-sub">Practise BID and LEAVE BID on your own phone against computer teams — any time, nothing is saved.</span></span><span className="btn-ghost btn-sm">Start</span></Link>
     {up.length > 0 && <section className="space-y-2"><div className="eyebrow">Upcoming</div>{up.map(x => <Row key={x.id} x={x} />)}</section>}
     {done.length > 0 && <section className="space-y-2"><div className="eyebrow">Results & history</div>{done.map(x => <Row key={x.id} x={x} />)}</section>}
     {!L.length && <Empty title="No auctions yet" icon="🔨">{isAdmin ? 'Create the first one with New auction. Try a practice auction first so captains learn BID and LEAVE BID.' : 'The next auction will appear here.'}</Empty>}

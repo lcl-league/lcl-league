@@ -1,3 +1,4 @@
+import { sb } from '../lib/supabase';
 import { quizPublic } from '../lib/quiz';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../lib/auth';
@@ -68,6 +69,17 @@ function QuizBadge({ k }: { k: string }) {
   return <span className="chip !bg-gold/20 !border-gold/40 !text-gold" title="LCL Quiz Night">🧠 {h.w ? `Quiz Champion${h.w > 1 ? ` ×${h.w}` : ''}` : `Quiz podium${h.pod > 1 ? ` ×${h.pod}` : ''}`}</span>;
 }
 
+// 🔨 bought at an LCL auction (real, finished auctions); and how he has played since
+function AuctionBadge({ k, M, p }: { k: string; M: any; p: any }) {
+  const [x, setX] = useState<any | null>(null);
+  useEffect(() => { sb.rpc('auction_player_info', { p_key: k }).then((r: any) => { const L = r.data || []; setX(L.find((z: any) => z.status === 'sold') || null); }, () => { }); }, [k]);
+  if (!x) return null;
+  const since = (p.matches || []).filter((m: any) => m.m?.date && x.at && new Date(m.m.date) > new Date(x.at));
+  const r = since.reduce((n: number, m: any) => n + m.bat.reduce((a: number, b: any) => a + (b.e.r || 0), 0), 0), w = since.reduce((n: number, m: any) => n + m.bowl.reduce((a: number, b: any) => a + (b.e.w || 0), 0), 0);
+  return <span className="chip !bg-white/10 !border-white/15 !text-white" title={since.length ? `Since the auction: ${since.length} matches, ${r} runs, ${w} wickets` : x.auction}>
+    🔨 {x.retained ? 'Retained by' : 'Bought by'} {x.code} · {Number(x.price).toLocaleString('en-IN')} {x.unit}{since.length ? ` · since: ${r} runs, ${w} wkts` : ''}</span>;
+}
+
 export function PlayerProfile() {
   const { slug = '' } = useParams();
   const { M, fixtures } = useData();
@@ -117,6 +129,7 @@ export function PlayerProfile() {
               {prof?.district && <span className="chip !bg-white/10 !border-white/15 !text-white"><MapPin size={12} />{prof.district}</span>}
               {prof?.natTeam && NAT[prof.natTeam] && !p.intl && <span className="chip !bg-white/10 !border-white/15 !text-white">{NAT[prof.natTeam]}</span>}
               <QuizBadge k={p.key} />
+              <AuctionBadge k={p.key} M={M} p={p} />
             </div>
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start"><ThisIsMe p={p} /><CareerCardButton M={M} p={p} C={C} card={data.card} tour={tourNow} /><Link to={`/compare?a=${p.slug}`} className="chip !h-9 !bg-white/10 !border-white/20 !text-white"><Swords size={15} />Compare</Link></div>
           </div>

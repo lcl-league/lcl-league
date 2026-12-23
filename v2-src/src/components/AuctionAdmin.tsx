@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Loader2, Plus, Search, Shuffle, Trash2, X } from 'lucide-react';
-import { useData } from '../lib/data';
+import { photoOf, useData, type Model } from '../lib/data';
 import { R } from '../lib/root';
 import { auctionApi, clientId, money, nice, type ALot, type AState } from '../lib/auction';
 import { TeamBadge } from './ui';
@@ -133,9 +133,50 @@ export function AuctionEditor({ id, onSaved }: { id?: number; onSaved?: (id: num
   </div>;
 }
 
+// before the start: everything that could go wrong on auction day, in one list
+function Readiness({ s, lots, M }: { s: AState; lots: ALot[] | null; M: Model | null }) {
+  if (!lots) return null;
+  const a = s.auction, caps = s.teams.flatMap(t => t.captains.map(c => ({ ...c, team: t.code })));
+  const noCap = s.teams.filter(t => !t.captains.length).map(t => t.code);
+  const never = caps.filter(c => !(c as any).seen).map(c => `${c.name} (${c.team})`);
+  const noPhoto = lots.filter(l => !l.photo && !(M && l.player_key && M.players.get(l.player_key) && photoOf(M, M.players.get(l.player_key)!))).map(l => l.name);
+  const zero = lots.filter(l => l.status === 'pending' && !(l.base_price > 0)).map(l => l.name);
+  const pool = lots.filter(l => l.status === 'pending').length, need = s.teams.reduce((n, t) => n + Math.max(0, a.min_squad - t.players), 0);
+  const poor = s.teams.filter(t => t.left < Math.max(0, a.min_squad - t.players) * a.base_price).map(t => t.code);
+  const names = lots.map(l => l.name.toLowerCase()), dup = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))];
+  const start = a.starts_at ? Date.parse(a.starts_at) : null;
+  const rows: [boolean, string, string[]?][] = [
+    [!noCap.length, noCap.length ? `${noCap.length} team(s) without a captain` : 'Every team has a captain', noCap],
+    [!never.length, never.length ? `${never.length} captain(s) have never opened this auction — send them the link` : 'Every captain has opened the auction', never],
+    [!!start && start > Date.now(), !start ? 'No start time set' : start > Date.now() ? `Starts ${new Date(start).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'The start time has passed'],
+    [!zero.length, zero.length ? `${zero.length} player(s) with no starting price` : 'Every player has a starting price', zero],
+    [pool >= need, pool >= need ? `${pool} players for ${need} minimum squad places` : `Only ${pool} players for ${need} minimum squad places`],
+    [!poor.length, poor.length ? `Budget too small for the minimum squad: ${poor.join(', ')}` : 'Every team can afford its minimum squad'],
+    [!dup.length, dup.length ? `Same name twice: ${dup.join(', ')}` : 'No duplicate players'],
+    [noPhoto.length === 0, noPhoto.length ? `${noPhoto.length} player(s) without a photo (they show initials)` : 'Every player has a photo', noPhoto],
+  ];
+  const bad = rows.filter(r => !r[0]).length;
+  return <div className="card card-pad space-y-1.5"><div className="flex items-center justify-between"><b>Ready for auction day?</b><span className={`text-[12.5px] font-bold ${bad ? 'text-gold' : 'text-pitch'}`}>{bad ? `${bad} to check` : 'All good ✓'}</span></div>
+    {rows.map(([ok, t, L], i) => <details key={i} className="text-[13px]"><summary className={`cursor-pointer list-none ${ok ? 'text-sub' : 'font-semibold text-gold'}`}>{ok ? '✓' : '⚠'} {t}</summary>{L && L.length > 0 && <p className="ml-5 mt-0.5 text-[12px] text-mute">{L.slice(0, 40).join(', ')}{L.length > 40 ? ' …' : ''}</p>}</details>)}
+    <p className="text-[11.5px] text-mute">Share the auction link with captains: {location.origin + location.pathname}#/auction-center/{a.id}</p>
+  </div>;
+}
+
+// live: the player now on auction — recent form, so an admin can commentate
+function FormPanel({ s, M }: { s: AState; M: Model | null }) {
+  const lot = s.lot; const p = M && lot?.player_key ? M.players.get(lot.player_key) : null;
+  if (!lot || !p) return lot ? <div className="card card-pad text-[13px] text-sub">{lot.name} has no LCL scorecards yet{lot.note ? ` · ${lot.note}` : ''}.</div> : null;
+  const last = [...(p as any).matches].slice(-10).reverse();
+  const r = last.reduce((n: number, x: any) => n + x.bat.reduce((a: number, b: any) => a + (b.e.r || 0), 0), 0), w = last.reduce((n: number, x: any) => n + x.bowl.reduce((a: number, b: any) => a + (b.e.w || 0), 0), 0);
+  return <div className="card card-pad space-y-2"><div className="flex items-center justify-between"><b>Commentary notes: {lot.name}</b><span className="text-[12px] text-sub">last {last.length}: {r} runs · {w} wickets</span></div>
+    <div className="flex flex-wrap gap-1.5">{last.map((x: any, i: number) => { const bt = x.bat[0]?.e, bw = x.bowl.reduce((a: number, b: any) => a + (b.e.w || 0), 0);
+      return <span key={i} className={`rounded-lg px-2 py-1 text-[12px] ${x.potm ? 'bg-gold/15' : 'bg-card2'}`} title={`${x.m.date?.slice(0, 10)} · ${x.m.title || ''}`}>{bt ? `${bt.r}${bt.out ? '' : '*'}(${bt.b})` : '–'}{bw ? ` · ${bw}w` : ''}{x.potm ? ' ★' : ''}</span>; })}</div>
+    <p className="text-[11.5px] text-mute">Latest first. ★ = Player of the Match. Only admins see this.</p></div>;
+}
+
 // the live controls
 export default function AuctionAdmin({ id, s, take, reload, lots }: { id: number; s: AState; take: (s: AState) => void; reload: () => void; lots: ALot[] | null }) {
-  const nav = useNavigate();
+  const nav = useNavigate(); const { M } = useData();
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [edit, setEdit] = useState(false);
   const [ann, setAnn] = useState(s.auction.announcement || ''), [pick, setPick] = useState(''), [reo, setReo] = useState(''), [gTeam, setGTeam] = useState('');
   const a = s.auction, lot = s.lot?.status === 'live' ? s.lot : null;
@@ -147,6 +188,7 @@ export default function AuctionAdmin({ id, s, take, reload, lots }: { id: number
   if (edit || a.status === 'draft') return <div className="space-y-3">
     {a.status !== 'draft' && <button className="btn-ghost btn-sm" onClick={() => setEdit(false)}>← Back to controls</button>}
     <AuctionEditor id={id} onSaved={() => { setEdit(false); reload(); }} />
+    {a.status === 'draft' && <Readiness s={s} lots={lots} M={M} />}
     {a.status === 'draft' && <div className="card card-pad space-y-2"><div className="font-semibold">When the setup is ready</div>
       <p className="text-[13px] text-sub">Open the waiting room: members see the auction, captains can join, and{a.mode === 'real' ? ' every member is notified (and reminded 10 minutes before the start).' : ' captains are notified.'}</p>
       <div className="flex flex-wrap gap-2"><B k="open_waiting" cls="btn-gold" ask="Open the waiting room?">Open the waiting room</B><B k="delete" cls="btn-ghost text-red" ask="Delete this auction?">Delete</B></div></div>}
@@ -161,6 +203,8 @@ export default function AuctionAdmin({ id, s, take, reload, lots }: { id: number
         <MemberPick placeholder="Give bidding access to a member" onPick={m => gTeam ? act('grant', { user_id: m.user_id, team_id: +gTeam }) : setMsg({ t: 'Choose the team first.', bad: true })} /></div>
     </div>
 
+    {a.status === 'waiting' && <Readiness s={s} lots={lots} M={M} />}
+    {a.status === 'live' && <FormPanel s={s} M={M} />}
     {(a.status === 'waiting') && <div className="card card-pad space-y-2"><b>Before the start</b>
       <p className="text-[13px] text-sub">Captains and members are in the waiting room. Press Start when everyone is ready — the first player opens at once.</p>
       <div className="flex flex-wrap gap-2"><B k="start" cls="btn-gold" ask="Start the auction now?">▶ Start the auction</B><button className="btn-ghost btn-sm" onClick={() => setEdit(true)}>Edit the setup</button>

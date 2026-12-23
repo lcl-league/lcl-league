@@ -5,7 +5,8 @@ import { Download, Gavel, Loader2, Maximize, Mic, MicOff, Pause, Printer, Settin
 import { LCL, photoOf, useData, type Model } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { auctionApi, change, clientId, downloadCsv, money, nice, REACTS, say, sounds, useAuction, type ALot, type AState } from '../lib/auction';
-import { sharePng, soldPoster, squadPoster } from '../lib/auctionposter';
+import { awardsPoster, sharePng, soldPoster, squadPoster } from '../lib/auctionposter';
+import { hasMlVoice, tr, useLang, useT, voiceLines } from '../lib/auctioni18n';
 import { Empty, Loading, TeamBadge } from '../components/ui';
 import { R } from '../lib/root';
 import AuctionAdmin from '../components/AuctionAdmin';
@@ -22,6 +23,12 @@ function stats(M: Model | null, key: string | null) {
 }
 const team = (s: AState, id: number | null | undefined) => s.teams.find(t => t.id === id) || null;
 const byCode = (s: AState, code: string | null | undefined) => s.teams.find(t => t.code === code) || null;
+// a bidding war: the last 4 bids came quickly from just two teams taking turns
+export function isWar(s: AState) { const b = s.bids.filter(x => !x.cancelled).slice(0, 4); if (b.length < 4) return false;
+  const teams = new Set(b.map(x => x.team_id)); return teams.size === 2 && Date.parse(b[0].at) - Date.parse(b[3].at) < 15000; }
+export function moment(price: number | null | undefined, base: number | null | undefined, inc: number) { if (!price || !base) return null; if (price <= base + inc) return 'Steal!'; if (price >= base * 3) return 'Big money!'; return null; }
+// career totals for a player (for squad strength and awards)
+export function careerOf(M: Model | null, key: string | null) { const p = pl(M, key); if (!M || !p) return null; try { return LCL.playerScopes(M, p).find((x: any) => x.kind === 'career')?.s || null; } catch { return null; } }
 // a team crest that posters can copy
 const Crest = ({ t, size }: { t: any; size: number }) => <span data-crest={t.code} className="inline-flex shrink-0"><TeamBadge t={t} size={size} /></span>;
 const photoSrc = (M: Model | null, lot: { player_key: string | null; photo?: string | null }) => { const p = pl(M, lot.player_key); return lot.photo || (p && M ? photoOf(M, p) : null); };
@@ -32,13 +39,13 @@ async function sharePlayer(s: AState, M: Model | null, l: { name: string; player
   await sharePng(b, `${l.name} - sold.png`, `🔨 ${l.name} → ${t.name} for ${money(l.price, s.auction.unit)}`);
 }
 
-function Photo({ M, lot, size }: { M: Model | null; lot: { player_key: string | null; name: string; photo?: string | null }; size: number }) {
+export function Photo({ M, lot, size }: { M: Model | null; lot: { player_key: string | null; name: string; photo?: string | null }; size: number }) {
   const p = pl(M, lot.player_key); const src = lot.photo || (p && M ? photoOf(M, p) : null);
   return src ? <img src={src} alt="" className="rounded-full object-cover ring-4 ring-gold/70 shadow-glow" style={{ width: size, height: size }} />
     : <span className="grid place-items-center rounded-full bg-card2 font-disp font-extrabold text-gold ring-4 ring-gold/50" style={{ width: size, height: size, fontSize: size / 3 }}>{lot.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}</span>;
 }
 
-function Timer({ left, total, paused, big }: { left: number; total: number; paused: boolean; big?: boolean }) {
+export function Timer({ left, total, paused, big }: { left: number; total: number; paused: boolean; big?: boolean }) {
   const s = secs(left), r = big ? 70 : 44, c = 2 * Math.PI * r, warn = !paused && s <= 5 && left > 0;
   return <div className={`relative grid place-items-center ${warn ? 'animate-pulse' : ''}`} style={{ width: r * 2 + 16, height: r * 2 + 16 }}>
     <svg width={r * 2 + 16} height={r * 2 + 16} className="-rotate-90"><circle cx={r + 8} cy={r + 8} r={r} stroke="rgb(255 255 255 / .1)" strokeWidth={big ? 12 : 8} fill="none" />
@@ -48,7 +55,8 @@ function Timer({ left, total, paused, big }: { left: number; total: number; paus
 }
 
 // SOLD / UNSOLD moment, shown to everyone for a few seconds
-function Result({ s, M, tv }: { s: AState; M: Model | null; tv?: boolean }) {
+export function Result({ s, M, tv }: { s: AState; M: Model | null; tv?: boolean }) {
+  const T = useT();
   const [show, setShow] = useState<AState['last']>(null), seen = useRef<number | null | undefined>(undefined);
   useEffect(() => { const l = s.last, lid = l?.id ?? null;
     if (seen.current === undefined) { seen.current = lid; return; }       // what was already finished when the page opened
@@ -57,7 +65,8 @@ function Result({ s, M, tv }: { s: AState; M: Model | null; tv?: boolean }) {
   const t = team(s, show.team_id), sold = show.status === 'sold';
   return createPortal(<div className="fixed inset-0 z-[130] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setShow(null)}>
     <div className={`auc-pop w-full max-w-md rounded-3xl border-2 p-6 text-center shadow-2xl ${sold ? 'border-gold bg-[linear-gradient(160deg,#1d2b4f,#0b1328)]' : 'border-line bg-card'} ${tv ? 'max-w-2xl p-10' : ''}`}>
-      <div className={`font-disp font-extrabold uppercase tracking-wider ${sold ? 'text-gold' : 'text-sub'} ${tv ? 'text-[110px]' : 'text-[64px]'} leading-none`}>{sold ? 'SOLD!' : 'UNSOLD'}</div>
+      <div className={`font-disp font-extrabold uppercase tracking-wider ${sold ? 'text-gold' : 'text-sub'} ${tv ? 'text-[110px]' : 'text-[64px]'} leading-none`}>{T(sold ? 'SOLD!' : 'UNSOLD')}</div>
+      {sold && !show.retained && moment(show.price, show.base_price, s.auction.increment) && <div className={`mt-1 inline-block rounded-full bg-gold/20 px-3 py-0.5 font-bold text-gold ${tv ? 'text-[28px]' : 'text-[14px]'}`}>{T(moment(show.price, show.base_price, s.auction.increment)!)}</div>}
       <div className="mt-4 flex justify-center"><Photo M={M} lot={show} size={tv ? 180 : 110} /></div>
       <div className={`mt-3 font-disp font-bold uppercase ${tv ? 'text-[48px]' : 'text-[28px]'}`}>{show.name}</div>
       {sold && t && <><div className="mt-3 flex items-center justify-center gap-3"><TeamBadge t={t as any} size={tv ? 90 : 56} /><span className={`font-bold ${tv ? 'text-[40px]' : 'text-[22px]'}`}>{t.name}</span></div>
@@ -65,12 +74,12 @@ function Result({ s, M, tv }: { s: AState; M: Model | null; tv?: boolean }) {
         {show.rtm_used && <div className="text-[13px] font-bold uppercase tracking-wider text-blue">Right to Match used</div>}
         {change(show.price, show.prev_price, s.auction.unit, show.prev_unit) && <div className={`${tv ? 'text-[24px]' : 'text-[13px]'} text-sub`}>Last auction {money(show.prev_price, show.prev_unit || '')} · <b className="text-ink">{change(show.price, show.prev_price, s.auction.unit, show.prev_unit)}</b></div>}
         {!tv && <button className="btn-ghost btn-sm mt-3" onClick={e => { e.stopPropagation(); sharePlayer(s, M, show); }}><Share2 size={14} /> Share poster</button>}</>}
-      {!sold && <p className="mt-2 text-sub">No team bid for this player.</p>}
+      {!sold && <p className="mt-2 text-sub">{T('No team bid for this player.')}</p>}
     </div>
   </div>, document.body);
 }
 
-function TeamStrip({ s, compact, tv }: { s: AState; compact?: boolean; tv?: boolean }) {
+export function TeamStrip({ s, compact, tv }: { s: AState; compact?: boolean; tv?: boolean }) {
   const lot = s.lot?.status === 'live' ? s.lot : null;
   return <div className={`grid gap-2 ${tv ? 'grid-cols-4 xl:grid-cols-5' : compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 lg:grid-cols-4'}`}>{s.teams.map(t => {
     const lead = lot?.team_id === t.id, out = !!lot && s.leaves.includes(t.id), full = t.players >= s.auction.max_squad, on = t.captains.some(c => c.online);
@@ -83,7 +92,7 @@ function TeamStrip({ s, compact, tv }: { s: AState; compact?: boolean; tv?: bool
     </div>; })}</div>;
 }
 
-function BidList({ s, max = 8, tv }: { s: AState; max?: number; tv?: boolean }) {
+export function BidList({ s, max = 8, tv }: { s: AState; max?: number; tv?: boolean }) {
   if (!s.bids.length) return <p className={`text-center ${tv ? 'text-[20px]' : 'text-[13px]'} text-mute`}>No bids yet.</p>;
   const top = s.bids.find(b => !b.cancelled)?.id;
   return <ol className="space-y-1">{s.bids.slice(0, max).map(b => { const t = team(s, b.team_id);
@@ -93,6 +102,7 @@ function BidList({ s, max = 8, tv }: { s: AState; max?: number; tv?: boolean }) 
 
 // the captain's two buttons
 function CaptainPanel({ s, id, take, targets }: { s: AState; id: number; take: (s: AState) => void; targets: Record<string, number> }) {
+  const T = useT();
   const my = team(s, s.me?.team_id), lot = s.lot?.status === 'live' ? s.lot : null;
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [ask, setAsk] = useState(false);
   useEffect(() => { setMsg(null); setAsk(false); }, [lot?.id]);
@@ -114,19 +124,19 @@ function CaptainPanel({ s, id, take, targets }: { s: AState; id: number; take: (
   return <div className="sticky bottom-[64px] z-30 -mx-3 border-t border-gold/40 bg-bg/95 px-3 pb-3 pt-2.5 backdrop-blur lg:bottom-0 lg:mx-0 lg:rounded-2xl lg:border">
     <div className="mb-2 flex items-center gap-2 text-[12.5px]"><TeamBadge t={my as any} size={24} /><b className="min-w-0 flex-1 truncate">You bid for {my.name}</b>
       <span className="text-sub">{money(my.left, s.auction.unit)} left · {my.players}/{s.auction.max_squad}</span></div>
-    {lot && <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]"><span className="text-sub">You can bid up to <b className="text-ink">{money(my.max_bid ?? my.left, '')}</b></span>
+    {lot && <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]"><span className="text-sub">{T('You can bid up to')} <b className="text-ink">{money(my.max_bid ?? my.left, '')}</b></span>
       {tgt != null && <span className={next > tgt ? 'font-bold text-red' : 'text-gold'}><Star size={11} className="mr-0.5 inline" />Your limit {money(tgt, '')}{next > tgt ? ' — next bid is over it!' : next + s.auction.increment > tgt ? ' — nearly there' : ''}</span>}
       {(my.timeouts_left ?? 0) > 0 && !s.auction.paused && <button className="ml-auto rounded-full border border-line px-2.5 py-0.5 text-[11.5px] text-sub" disabled={!!busy} onClick={timeout}>⏸ Timeout ({my.timeouts_left} left)</button>}</div>}
     {rtmLot ? (myRtm ? <div className="space-y-2"><p className="text-center text-[13.5px]"><b className="text-blue">Right to Match:</b> buy <b>{rtmLot.name}</b> for <b className="text-gold">{money(rtmLot.price, s.auction.unit)}</b>?</p>
         <div className="grid grid-cols-2 gap-2"><button className="h-14 rounded-2xl bg-blue text-[16px] font-extrabold uppercase text-white" disabled={!!busy} onClick={() => decide(true)}>Use RTM</button>
           <button className="h-14 rounded-2xl border-2 border-line text-[16px] font-extrabold uppercase text-sub" disabled={!!busy} onClick={() => decide(false)}>Pass</button></div></div>
       : <p className="rounded-xl bg-card2 p-3 text-center text-[14px] text-sub">Waiting for {byCode(s, rtmLot.prev_team)?.name || 'the former team'} to decide Right to Match…</p>)
-    : !lot ? <p className="rounded-xl bg-card2 p-3 text-center text-[14px] text-sub">{s.auction.status === 'live' ? 'Waiting for the next player…' : s.auction.status === 'completed' ? 'The auction is over.' : 'Bidding opens when the admin starts the auction.'}</p>
-      : out ? <div className="rounded-xl bg-red/15 p-3 text-center text-[17px] font-extrabold uppercase tracking-wide text-red">Out of bidding<span className="block text-[12px] font-normal normal-case text-sub">You can bid again on the next player.</span></div>
+    : !lot ? <p className="rounded-xl bg-card2 p-3 text-center text-[14px] text-sub">{s.auction.status === 'live' ? T('Waiting for the next player…') : s.auction.status === 'completed' ? 'The auction is over.' : 'Bidding opens when the admin starts the auction.'}</p>
+      : out ? <div className="rounded-xl bg-red/15 p-3 text-center text-[17px] font-extrabold uppercase tracking-wide text-red">{T('Out of bidding')}<span className="block text-[12px] font-normal normal-case text-sub">{T('You can bid again on the next player.')}</span></div>
       : <div className="grid grid-cols-[1fr_auto] gap-2">
         <button onClick={bid} disabled={!canBid} className={`h-16 rounded-2xl text-[20px] font-extrabold uppercase tracking-wide transition active:scale-[.97] ${canBid ? 'bg-pitch text-white shadow-[0_0_24px_rgb(34_197_94_/_.45)]' : 'bg-card2 text-mute'}`}>
-          {busy === 'bid' ? <Loader2 className="mx-auto animate-spin" /> : lead ? '★ You lead' : s.auction.paused ? 'Paused' : full ? 'Squad full' : !afford ? 'Not enough budget' : <>BID <span className="score ml-1">{money(next, '')}</span></>}</button>
-        <button onClick={() => setAsk(true)} disabled={lead || !!busy || s.auction.paused} className={`h-16 rounded-2xl border-2 px-4 text-[14px] font-extrabold uppercase leading-tight ${lead || s.auction.paused ? 'border-line text-mute' : 'border-red text-red active:scale-[.97]'}`}>Leave<br />bid</button>
+          {busy === 'bid' ? <Loader2 className="mx-auto animate-spin" /> : lead ? T('★ You lead') : s.auction.paused ? T('Paused') : full ? 'Squad full' : !afford ? 'Not enough budget' : <>{T('BID')} <span className="score ml-1">{money(next, '')}</span></>}</button>
+        <button onClick={() => setAsk(true)} disabled={lead || !!busy || s.auction.paused} className={`h-16 rounded-2xl border-2 px-4 text-[14px] font-extrabold uppercase leading-tight ${lead || s.auction.paused ? 'border-line text-mute' : 'border-red text-red active:scale-[.97]'}`}>{T('Leave bid')}</button>
       </div>}
     {lead && lot && <p className="mt-1.5 text-center text-[12px] text-gold">You have the highest bid. You can't leave while you lead.</p>}
     {msg && <p className={`mt-1.5 text-center text-[13px] font-semibold ${msg.bad ? 'text-red' : 'text-pitch'}`}>{msg.t}</p>}
@@ -146,7 +156,7 @@ function GuessBox({ s, id, mine, setMine }: { s: AState; id: number; mine: Recor
   if (!open && !my) return null;
   const pick = async (tid: number) => { setErr(''); try { await auctionApi.guess(id, lot.id, tid); setMine(m => ({ ...m, [String(lot.id)]: { team_id: tid, paid: null } })); } catch (e: any) { setErr(nice(e.message)); } };
   return <div className="card p-3">
-    <div className="flex items-center justify-between text-[13px]"><b>🔮 Who will buy {lot.name}?</b>{open && <span className="text-[11.5px] text-gold">{Math.ceil((end - Date.now()) / 1000)}s to guess</span>}</div>
+    <div className="flex items-center justify-between text-[13px]"><b>🔮 {tr('Who will buy')} {lot.name}?</b>{open && <span className="text-[11.5px] text-gold">{Math.ceil((end - Date.now()) / 1000)}s to guess</span>}</div>
     {s.auction.mode === 'real' && (s.auction.guess_gold || 0) > 0 && <p className="text-[11.5px] text-mute">Right guesses win {s.auction.guess_gold} Gold.</p>}
     <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-5">{s.teams.map(t => { const n = g[String(t.id)] || 0, mineT = my?.team_id === t.id;
       return <button key={t.id} disabled={!open} onClick={() => pick(t.id)} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[12px] ${mineT ? 'border-gold bg-gold/15 font-bold' : 'border-line'} disabled:cursor-default`}>
@@ -165,21 +175,23 @@ function Reactions({ reacts, react, bar = true }: { reacts: { k: number; e: stri
 function SetIntro({ s, tv, voice }: { s: AState; tv?: boolean; voice?: boolean }) {
   const [show, setShow] = useState<string | null>(null), prev = useRef<number | null | undefined>(undefined);
   useEffect(() => { const n = s.lot?.set_no ?? null; if (prev.current === undefined) { prev.current = n; return; }
-    if (n != null && n !== prev.current && s.lot?.set_name) { const t = `Set ${n}: ${s.lot.set_name}`; setShow(t); if (voice) say(t); const k = setTimeout(() => setShow(null), 3500); prev.current = n; return () => clearTimeout(k); } prev.current = n; }, [s.lot?.set_no]);
+    if (n != null && n !== prev.current && s.lot?.set_name) { const t = `Set ${n}: ${s.lot.set_name}`; setShow(t); if (voice) say(voiceLines.set(t)); const k = setTimeout(() => setShow(null), 3500); prev.current = n; return () => clearTimeout(k); } prev.current = n; }, [s.lot?.set_no]);
   if (!show) return null;
   return createPortal(<div className="pointer-events-none fixed inset-0 z-[128] grid place-items-center bg-black/50"><div className="auc-pop rounded-3xl border-2 border-gold bg-[#0b1328] px-10 py-6 text-center">
-    <div className="text-[12px] font-bold uppercase tracking-[.3em] text-gold">Next set</div><div className={`font-disp font-extrabold uppercase ${tv ? 'text-[90px]' : 'text-[44px]'}`}>{show}</div></div></div>, document.body);
+    <div className="text-[12px] font-bold uppercase tracking-[.3em] text-gold">{tr('Next set')}</div><div className={`font-disp font-extrabold uppercase ${tv ? 'text-[90px]' : 'text-[44px]'}`}>{show}</div></div></div>, document.body);
 }
 
-function LiveStage({ s, M, left, tv }: { s: AState; M: Model | null; left: number; tv?: boolean }) {
+export function LiveStage({ s, M, left, tv }: { s: AState; M: Model | null; left: number; tv?: boolean }) {
+  const T = useT();
   const lot = s.lot, live = lot?.status === 'live', lead = team(s, lot?.team_id), st = stats(M, lot?.player_key || null);
   const [bump, setBump] = useState(0); const prevPrice = useRef<number | null>(null);
   useEffect(() => { if (lot?.price != null && prevPrice.current !== null && lot.price !== prevPrice.current) setBump(b => b + 1); prevPrice.current = lot?.price ?? null; }, [lot?.price]);
   if (!lot) return <div className="card p-8 text-center"><Gavel className="mx-auto text-gold" size={40} /><p className="mt-2 text-sub">The next player appears here.</p></div>;
   const rtm = lot.status === 'rtm', former = byCode(s, lot.prev_team);
-  const label = live ? 'Player on auction' : rtm ? 'Right to Match' : lot.status === 'sold' ? 'Sold' : lot.status === 'unsold' ? 'Unsold' : 'Next up';
+  const label = T(live ? 'Player on auction' : rtm ? 'Right to Match' : lot.status === 'sold' ? 'Sold' : lot.status === 'unsold' ? 'Unsold' : 'Next up');
+  const war = live && isWar(s) ? <span className={`auc-pulse rounded-full bg-red px-3 py-0.5 font-extrabold uppercase text-white ${tv ? 'text-[22px]' : 'text-[11px]'}`}>🔥 {T('Bidding war!')}</span> : null;
   const setChip = lot.set_name ? <span className={`rounded-full bg-gold/15 px-2.5 py-0.5 font-bold uppercase tracking-wider text-gold ${tv ? 'text-[18px]' : 'text-[10.5px]'}`}>{lot.set_no ? `Set ${lot.set_no} · ` : ''}{lot.set_name}</span> : null;
-  const prevLine = lot.prev_price ? <span>Last auction <b className="text-ink">{money(lot.prev_price, lot.prev_unit || '')}</b>{former ? ` (${former.code})` : lot.prev_team ? ` (${lot.prev_team})` : ''}</span> : null;
+  const prevLine = lot.prev_price ? <span>{T('Last auction')} <b className="text-ink">{money(lot.prev_price, lot.prev_unit || '')}</b>{former ? ` (${former.code})` : lot.prev_team ? ` (${lot.prev_team})` : ''}</span> : null;
   const rtmBox = rtm && former ? <div className={`mt-3 rounded-2xl border-2 border-blue bg-blue/15 text-center ${tv ? 'p-5 text-[28px]' : 'p-3 text-[14px]'}`}><b className="text-blue">RIGHT TO MATCH</b> — {former.name} can take {lot.name} for <b>{money(lot.price, s.auction.unit)}</b>. Waiting for their decision…</div> : null;
   const price = <div key={bump} className={`score auc-bump text-gold leading-none ${tv ? 'text-[110px]' : 'text-[42px]'}`}>{money(lot.price ?? lot.base_price, '')}</div>;
   if (tv) return <div className="relative overflow-hidden rounded-3xl border border-gold/30 bg-[radial-gradient(900px_400px_at_20%_0%,rgb(245_185_66_/_.18),transparent_60%),linear-gradient(160deg,#13213f,#070d1c)] p-10">
@@ -190,18 +202,18 @@ function LiveStage({ s, M, left, tv }: { s: AState; M: Model | null; left: numbe
         <div className="mt-2 text-[22px] text-sub">Starting price <b className="text-ink">{money(lot.base_price, s.auction.unit)}</b>{prevLine ? <> · {prevLine}</> : null}</div>{setChip && <div className="mt-3">{setChip}</div>}</div>
       {(live || rtm) && <Timer left={left} total={rtm ? (s.auction.rtm_secs || 20) : s.auction.countdown_secs} paused={s.auction.paused} big />}</div>
     {rtmBox}
-    <div className="mt-6 grid grid-cols-2 items-center gap-4 rounded-2xl bg-black/25 p-6"><div><div className="text-[18px] uppercase text-mute">{lot.price == null ? 'Starting price' : 'Current bid'}</div>{price}<div className="text-[18px] text-mute">{s.auction.unit}</div></div>
-      <div className="flex items-center justify-end gap-4">{lead ? <><TeamBadge t={lead as any} size={110} /><span><span className="block text-[18px] uppercase text-mute">Leading</span><b className="block text-[40px]">{lead.name}</b></span></> : <span className="text-[26px] text-sub">{live ? 'Waiting for the first bid' : '–'}</span>}</div></div>
+    <div className="mt-6 grid grid-cols-2 items-center gap-4 rounded-2xl bg-black/25 p-6"><div><div className="flex items-center gap-3 text-[18px] uppercase text-mute">{T(lot.price == null ? 'Starting price' : 'Current bid')}{war}</div>{price}<div className="text-[18px] text-mute">{s.auction.unit}</div></div>
+      <div className="flex items-center justify-end gap-4">{lead ? <><TeamBadge t={lead as any} size={110} /><span><span className="block text-[18px] uppercase text-mute">{T('Leading')}</span><b className="block text-[40px]">{lead.name}</b></span></> : <span className="text-[26px] text-sub">{live ? T('No bids yet') : '–'}</span>}</div></div>
   </div>;
   // phones: who, how much, how long, who leads — all at the top
   return <div className="relative overflow-hidden rounded-3xl border border-gold/30 bg-[radial-gradient(600px_300px_at_20%_0%,rgb(245_185_66_/_.18),transparent_60%),linear-gradient(160deg,#13213f,#070d1c)] p-3.5 sm:p-5">
     <div className="flex items-center justify-center gap-2 text-center text-[11px] font-bold uppercase tracking-[.25em] text-gold">{label}{lot.round > 1 ? ` · round ${lot.round}` : ''}{setChip}</div>
     <div className="mt-2 flex items-center gap-3"><Photo M={M} lot={lot} size={84} />
       <div className="min-w-0 flex-1"><div className="font-disp text-[28px] font-extrabold uppercase leading-none">{lot.name}</div>{lot.note && <div className="mt-0.5 text-[12.5px] text-sub">{lot.note}</div>}
-        <div className="mt-1 text-[12px] text-sub">Starts at <b className="text-ink">{money(lot.base_price, '')}</b> · +{money(s.auction.increment, '')} a bid</div>{prevLine && <div className="text-[12px] text-sub">{prevLine}</div>}</div></div>
+        <div className="mt-1 text-[12px] text-sub">{T('Starts at')} <b className="text-ink">{money(lot.base_price, '')}</b> · +{money(s.auction.increment, '')} a bid</div>{prevLine && <div className="text-[12px] text-sub">{prevLine}</div>}</div></div>
     <div className="mt-3 grid grid-cols-[1fr_auto] items-center gap-2 rounded-2xl bg-black/30 p-3">
-      <div className="min-w-0"><div className="text-[11px] uppercase text-mute">{lot.price == null ? 'Starting price' : 'Current bid'} · {s.auction.unit}</div>{price}
-        <div className="mt-1.5 flex items-center gap-2">{lead ? <><TeamBadge t={lead as any} size={28} /><span className="min-w-0 truncate text-[14px]"><span className="text-mute">Leading: </span><b>{lead.name}</b></span></> : <span className="text-[13px] text-sub">{live ? 'No bids yet' : '–'}</span>}</div></div>
+      <div className="min-w-0"><div className="flex items-center gap-2 text-[11px] uppercase text-mute">{T(lot.price == null ? 'Starting price' : 'Current bid')} · {s.auction.unit}{war}</div>{price}
+        <div className="mt-1.5 flex items-center gap-2">{lead ? <><TeamBadge t={lead as any} size={28} /><span className="min-w-0 truncate text-[14px]"><span className="text-mute">{T('Leading')}: </span><b>{lead.name}</b></span></> : <span className="text-[13px] text-sub">{live ? T('No bids yet') : '–'}</span>}</div></div>
       {(live || rtm) && <Timer left={left} total={rtm ? (s.auction.rtm_secs || 20) : s.auction.countdown_secs} paused={s.auction.paused} />}
     </div>
     {rtmBox}
@@ -241,7 +253,7 @@ function Rules({ s }: { s: AState }) {
   </ul></div>;
 }
 
-function Board({ s, lots }: { s: AState; lots: ALot[] | null }) {
+function Board({ s, lots, M }: { s: AState; lots: ALot[] | null; M: Model | null }) {
   const sold = (lots || []).filter(l => l.status === 'sold'), top = [...sold].sort((a, b) => (b.price || 0) - (a.price || 0))[0];
   const bySpend = [...s.teams].sort((a, b) => b.spent - a.spent), byCount = [...s.teams].sort((a, b) => b.players - a.players);
   const u = s.auction.unit;
@@ -250,6 +262,7 @@ function Board({ s, lots }: { s: AState; lots: ALot[] | null }) {
       ['Most expensive', top ? `${top.name} · ${money(top.price, '')}` : '–'], ['Top spender', bySpend[0]?.spent ? bySpend[0].code : '–']].map(([k, v]) => <div key={k as string} className="card p-3"><div className="text-[11px] font-bold uppercase text-mute">{k}</div><div className="mt-0.5 truncate text-[17px] font-bold">{v}</div></div>)}</div>
     <div className="card overflow-x-auto"><table className="w-full text-[13.5px]"><thead><tr className="text-left text-[11px] uppercase text-mute"><th className="p-3">Team</th><th>Bought</th><th>Spent</th><th className="pr-3">Left</th></tr></thead>
       <tbody>{bySpend.map(t => <tr key={t.id} className="border-t border-line/60"><td className="p-3"><span className="flex items-center gap-2"><TeamBadge t={t as any} size={26} /><b>{t.name}</b></span></td><td>{t.players}</td><td className="text-gold">{money(t.spent, '')}</td><td className="pr-3">{money(t.left, '')}</td></tr>)}</tbody></table></div>
+    <Strength s={s} lots={lots} M={M} />
     <p className="text-[12px] text-mute">All amounts in {u}. Most players bought: {byCount[0]?.players ? `${byCount[0].name} (${byCount[0].players})` : '–'}.</p>
   </div>;
 }
@@ -296,8 +309,37 @@ function History({ s, id }: { s: AState; id: number }) {
   </div>;
 }
 
+// team strength: what the players each team bought have done in their LCL careers (no role labels, just numbers)
+function strength(s: AState, lots: ALot[] | null, M: Model | null) {
+  return s.teams.map(t => { const mine = (lots || []).filter(l => l.status === 'sold' && l.team_id === t.id); const tot = { r: 0, w: 0, potm: 0, m: 0 };
+    mine.forEach(l => { const c = careerOf(M, l.player_key); if (c) { tot.r += c.r || 0; tot.w += c.w || 0; tot.potm += c.potm || 0; tot.m += c.m || 0; } }); return { t, n: mine.length, ...tot }; });
+}
+function Strength({ s, lots, M }: { s: AState; lots: ALot[] | null; M: Model | null }) {
+  const L = strength(s, lots, M); if (!L.some(x => x.n)) return null;
+  const mx = { r: Math.max(1, ...L.map(x => x.r)), w: Math.max(1, ...L.map(x => x.w)), potm: Math.max(1, ...L.map(x => x.potm)), m: Math.max(1, ...L.map(x => x.m)) };
+  const bars: [keyof typeof mx, string, string][] = [['r', 'Runs', 'bg-gold'], ['w', 'Wickets', 'bg-blue'], ['potm', 'Player of the Match', 'bg-pitch'], ['m', 'Matches played', 'bg-sub']];
+  return <div className="card card-pad"><div className="eyebrow">Squad strength</div><p className="mb-2 text-[12px] text-mute">LCL career totals of the players each team has bought — where a team is strong, and what it still needs.</p>
+    <div className="space-y-3">{L.map(x => <div key={x.t.id}><div className="mb-1 flex items-center gap-2 text-[13px]"><TeamBadge t={x.t as any} size={22} /><b className="flex-1">{x.t.code}</b><span className="text-mute">{x.n} players</span></div>
+      <div className="grid gap-1">{bars.map(([k, l, c]) => <div key={k} className="flex items-center gap-2 text-[11.5px]"><span className="w-32 shrink-0 text-sub">{l}</span><span className="h-2.5 flex-1 overflow-hidden rounded-full bg-card2"><span className={`block h-full rounded-full ${c}`} style={{ width: `${100 * x[k] / mx[k]}%` }} /></span><span className="w-12 text-right">{x[k].toLocaleString()}</span></div>)}</div></div>)}</div></div>;
+}
+function awards(s: AState, lots: ALot[] | null, M: Model | null) {
+  const sold = (lots || []).filter(l => l.status === 'sold' && !l.retained && l.price), u = s.auction.unit, out: { title: string; who: string; detail: string; code?: string }[] = [];
+  const top = [...sold].sort((a, b) => (b.price || 0) - (a.price || 0))[0]; const tm = (l: ALot) => team(s, l.team_id);
+  if (top) out.push({ title: 'Most expensive', who: top.name, detail: `${money(top.price, u)} · ${tm(top)?.name || ''}`, code: tm(top)?.code });
+  const val = sold.map(l => { const c = careerOf(M, l.player_key); return { l, c, v: c ? ((c.r || 0) + 25 * (c.w || 0) + 10 * (c.potm || 0)) / (l.price || 1) : 0 }; }).filter(x => x.c && x.c.m >= 5).sort((a, b) => b.v - a.v)[0];
+  if (val) out.push({ title: 'Best buy', who: val.l.name, detail: `${val.c.r} runs, ${val.c.w} wickets for ${money(val.l.price, u)}`, code: tm(val.l)?.code });
+  const jump = sold.map(l => ({ l, ch: l.prev_price && (!l.prev_unit || l.prev_unit === u) ? ((l.price || 0) - l.prev_price) / l.prev_price : null })).filter(x => x.ch != null).sort((a, b) => b.ch! - a.ch!)[0];
+  if (jump && jump.ch! > 0) out.push({ title: 'Biggest jump from last auction', who: jump.l.name, detail: `${money(jump.l.prev_price, u)} → ${money(jump.l.price, u)} (+${Math.round(100 * jump.ch!)}%)`, code: tm(jump.l)?.code });
+  else { const hot = [...sold].sort((a, b) => (b.bids || 0) - (a.bids || 0))[0]; if (hot?.bids) out.push({ title: 'Hottest bidding', who: hot.name, detail: `${hot.bids} bids · ${money(hot.price, u)}`, code: tm(hot)?.code }); }
+  const st = strength(s, lots, M).filter(x => x.n >= 2), R = st.reduce((a, x) => a + x.r, 0) || 1, Wk = st.reduce((a, x) => a + x.w, 0) || 1;
+  const bal = st.map(x => { const a = x.r / R, b = x.w / Wk; return { x, b: Math.min(a, b) / Math.max(a, b, 1e-9) * Math.min(1, (a + b) * st.length / 2) }; }).sort((a, b) => b.b - a.b)[0];
+  if (bal) out.push({ title: 'Best-balanced squad', who: bal.x.t.name, detail: `${bal.x.r.toLocaleString()} career runs · ${bal.x.w} wickets`, code: bal.x.t.code });
+  const spend = [...s.teams].sort((a, b) => b.spent - a.spent)[0]; if (spend?.spent) out.push({ title: 'Biggest spender', who: spend.name, detail: `${money(spend.spent, u)} on ${spend.players} players`, code: spend.code });
+  return out;
+}
+
 function Ceremony({ s, lots, M }: { s: AState; lots: ALot[] | null; M: Model | null }) {
-  const sold = (lots || []).filter(l => l.status === 'sold').sort((a, b) => (b.price || 0) - (a.price || 0));
+  const sold = (lots || []).filter(l => l.status === 'sold' && !l.retained).sort((a, b) => (b.price || 0) - (a.price || 0));
   return <div className="rounded-3xl border border-gold/40 bg-[radial-gradient(800px_400px_at_50%_0%,rgb(245_185_66_/_.25),transparent_60%),linear-gradient(160deg,#13213f,#070d1c)] p-6 text-center">
     <div className="text-[12px] font-bold uppercase tracking-[.3em] text-gold">LCL auction completed</div>
     <h2 className="mt-1 font-disp text-[36px] font-extrabold uppercase leading-tight">{s.auction.name}</h2>
@@ -305,6 +347,10 @@ function Ceremony({ s, lots, M }: { s: AState; lots: ALot[] | null; M: Model | n
     {sold[0] && <div className="mt-5"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Highest price</div><div className="mt-2 flex items-center justify-center gap-3"><Photo M={M} lot={sold[0]} size={70} />
       <span className="text-left"><b className="block text-[20px]">{sold[0].name}</b><span className="text-gold">{money(sold[0].price, s.auction.unit)} · {team(s, sold[0].team_id)?.name}</span></span></div></div>}
     {sold.length > 1 && <div className="mt-4 flex flex-wrap justify-center gap-1.5">{sold.slice(1, 6).map(l => <span key={l.id} className="rounded-full bg-black/25 px-3 py-1 text-[12.5px]">{l.name} · <b className="text-gold">{money(l.price, '')}</b></span>)}</div>}
+    {(() => { const A = awards(s, lots, M); if (!A.length) return null; return <div className="mt-6 text-left"><div className="mb-2 text-center text-[12px] font-bold uppercase tracking-[.3em] text-gold">Auction awards</div>
+      <div className="grid gap-2 sm:grid-cols-2">{A.map(a => <div key={a.title} className="flex items-center gap-3 rounded-xl bg-black/25 p-3">{a.code && <Crest t={s.teams.find(t => t.code === a.code)} size={36} />}
+        <span className="min-w-0"><span className="block text-[11px] font-bold uppercase text-gold">{a.title}</span><b className="block truncate">{a.who}</b><span className="block truncate text-[12px] text-sub">{a.detail}</span></span></div>)}</div>
+      <div className="mt-3 text-center"><button className="btn-gold btn-sm" onClick={async () => { const b = await awardsPoster({ auction: s.auction.name, items: A }); await sharePng(b, `${s.auction.name} - awards.png`, `🏆 ${s.auction.name} — auction awards`); }}><Share2 size={14} /> Share awards poster</button></div></div>; })()}
   </div>;
 }
 
@@ -313,6 +359,8 @@ export default function AuctionRoom() {
   const [sp, setSp] = useSearchParams(); const tv = sp.get('tv') === '1';
   const { M } = useData(); const { session, isAdmin } = useAuth();
   const { st: s, err, live, take, left, serverNow, reload, reacts, react } = useAuction(id);
+  const [lang, setLang] = useLang();
+  const langBtn = <button className="rounded-full border border-line px-2.5 py-1 text-[12px] font-bold text-sub" onClick={() => setLang(lang === 'en' ? 'ml' : 'en')} title="English / മലയാളം">{lang === 'en' ? 'മല' : 'EN'}</button>;
   // my guesses and private targets
   const [mine, setMine] = useState<{ guesses: Record<string, { team_id: number; paid: number | null }>; targets: Record<string, number> }>({ guesses: {}, targets: {} });
   const loadMine = () => auctionApi.mine(id).then(setMine).catch(() => { });
@@ -325,10 +373,12 @@ export default function AuctionRoom() {
     if (v === null) return; const n = v.trim() === '' ? null : Number(v); if (n !== null && !(n > 0)) return; await auctionApi.target(id, l.id, n).catch(e => alert(nice(e.message))); loadMine(); };
   // the auctioneer's voice (TV screen)
   const [voice, setVoice] = useState(false), spokeLot = useRef<number | null>(null), spokeRes = useRef<number | null>(null);
-  useEffect(() => { if (!voice || !s?.lot || s.lot.status !== 'live' || spokeLot.current === s.lot.id) return; spokeLot.current = s.lot.id; setTimeout(() => say(`Next up: ${s.lot!.name}. Starting at ${s.lot!.base_price} ${s.auction.unit}.`), 1200); }, [voice, s?.lot?.id, s?.lot?.status]);
+  useEffect(() => { if (!voice || !s?.lot || s.lot.status !== 'live' || spokeLot.current === s.lot.id) return; spokeLot.current = s.lot.id; setTimeout(() => say(voiceLines.next(s.lot!.name, s.lot!.base_price, s.auction.unit)), 1200); }, [voice, s?.lot?.id, s?.lot?.status]);
   useEffect(() => { const l = s?.last; if (!voice || !l || spokeRes.current === l.id) return; spokeRes.current = l.id; const t = s && team(s, l.team_id);
-    say(l.status === 'sold' && t ? `Sold! ${l.name} goes to ${t.name} for ${l.price} ${s!.auction.unit}${l.rtm_used ? ', with the Right to Match' : ''}!` : `${l.name} is unsold.`); }, [voice, s?.last?.id]);
-  useEffect(() => { if (voice && s?.lot?.status === 'rtm') { const f = s.teams.find(t => t.code === s.lot!.prev_team); if (f) say(`Right to Match. ${f.name} can take ${s.lot.name} for ${s.lot.price} ${s.auction.unit}.`); } }, [voice, s?.lot?.status]);
+    say(l.status === 'sold' && t ? voiceLines.sold(l.name, t.name, l.price || 0, s!.auction.unit, l.rtm_used) : voiceLines.unsold(l.name)); }, [voice, s?.last?.id]);
+  const warSaid = useRef<number | null>(null);
+  useEffect(() => { if (voice && s && s.lot && isWar(s) && warSaid.current !== s.lot.id) { warSaid.current = s.lot.id; say(voiceLines.war()); } }, [voice, s?.bids[0]?.id]);
+  useEffect(() => { if (voice && s?.lot?.status === 'rtm') { const f = s.teams.find(t => t.code === s.lot!.prev_team); if (f) say(voiceLines.rtm(f.name, s.lot.name, s.lot.price || 0, s.auction.unit)); } }, [voice, s?.lot?.status]);
   const [tab, setTab] = useState(sp.get('tab') || 'live'), [lots, setLots] = useState<ALot[] | null>(null);
   const [sound, setSound] = useState(() => { try { return localStorage.getItem('lcl.auc.sound') !== '0'; } catch { return true; } });
   useEffect(() => { if (!s) return; auctionApi.lots(id).then(setLots).catch(() => { }); }, [id, s?.counts.sold, s?.counts.unsold, s?.counts.pending, s?.auction.status]);
@@ -346,15 +396,15 @@ export default function AuctionRoom() {
       <b className="block truncate font-disp text-[24px] uppercase leading-tight">{a.name}</b></span>
     <span title={live ? 'Live connection' : 'Reconnecting — updates every 1.5 s'} className={live ? 'text-pitch' : 'text-gold'}>{live ? <Wifi size={17} /> : <WifiOff size={17} />}</span>
     <button className="grid h-9 w-9 place-items-center rounded-full text-sub hover:bg-card2" aria-label={sound ? 'Sound off' : 'Sound on'} onClick={() => { const v = !sound; setSound(v); try { localStorage.setItem('lcl.auc.sound', v ? '1' : '0'); } catch { /* */ } }}>{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
-    <Link to={`/auction-center/${id}?tv=1`} className="btn-ghost btn-sm"><Tv size={14} /> TV</Link>
+    {langBtn}<Link to={`/auction-center/${id}?tv=1`} className="btn-ghost btn-sm"><Tv size={14} /> TV</Link>
   </div>;
   const toTeam = a.timeout_team ? team(s, a.timeout_team) : null, toLeft = a.timeout_until ? Math.max(0, Math.ceil((Date.parse(a.timeout_until) - serverNow) / 1000)) : 0;
-  const banner = <>{a.paused && <div className="rounded-xl bg-gold/20 p-3 text-center font-extrabold uppercase tracking-wider text-gold">{toTeam ? `⏸ ${toTeam.code} timeout — ${toLeft}s` : '⏸ Auction paused'}</div>}
+  const banner = <>{a.paused && <div className="rounded-xl bg-gold/20 p-3 text-center font-extrabold uppercase tracking-wider text-gold">{toTeam ? `⏸ ${toTeam.code} timeout — ${toLeft}s` : tr('⏸ Auction paused', lang)}</div>}
     {a.announcement && <div className="rounded-xl border border-blue/40 bg-blue/10 p-3 text-[14px]"><b className="text-blue">📢 Admin: </b>{a.announcement}</div>}</>;
 
   if (tv) return createPortal(<div className="fixed inset-0 z-[120] overflow-y-auto bg-[#050b18] p-8 text-ink">
     <div className="flex items-center gap-4"><img src={R + "data/brand/lcl-icon.png"} alt="" className="h-16 w-16" /><div className="flex-1"><div className="text-[18px] font-bold uppercase tracking-[.3em] text-gold">LCL Auction</div><div className="font-disp text-[44px] font-extrabold uppercase leading-none">{a.name}</div></div>
-      <button className={`btn-ghost ${voice ? 'text-gold' : ''}`} onClick={() => { const v = !voice; setVoice(v); if (v) say('Auctioneer voice on.'); else try { speechSynthesis.cancel(); } catch { /* */ } }}>{voice ? <Mic size={18} /> : <MicOff size={18} />} Auctioneer voice</button>
+      {langBtn}<button className={`btn-ghost ${voice ? 'text-gold' : ''}`} onClick={() => { const v = !voice; setVoice(v); if (v) { if (lang === 'ml' && !hasMlVoice()) alert('This device has no Malayalam voice, so the auctioneer will speak Malayalam with an English voice (or you can switch to EN).'); say(lang === 'ml' ? 'ലേലക്കാരന്റെ ശബ്ദം ഓൺ.' : 'Auctioneer voice on.'); } else try { speechSynthesis.cancel(); } catch { /* */ } }}>{voice ? <Mic size={18} /> : <MicOff size={18} />} Auctioneer voice</button>
       <button className="btn-ghost" onClick={() => document.documentElement.requestFullscreen?.()}><Maximize size={18} /> Full screen</button><button className="btn-ghost" onClick={() => setSp({})}>Exit TV</button></div>
     <div className="mt-6 space-y-6">{banner}
       {a.status === 'completed' ? <Ceremony s={s} lots={lots} M={M} /> : a.status === 'live' ? <div className="grid gap-6 xl:grid-cols-[1fr_420px]"><LiveStage s={s} M={M} left={left} tv /><div className="rounded-3xl bg-card/60 p-5"><div className="mb-3 text-[20px] font-bold uppercase text-gold">Live bids</div><BidList s={s} max={9} tv /></div></div>
@@ -374,7 +424,7 @@ export default function AuctionRoom() {
         {s.upcoming.length > 0 && <div className="text-[12.5px] text-sub"><b className="text-ink">Coming up: </b>{s.upcoming.slice(0, 5).map(u => u.name).join(' · ')}</div>}
         {!captain && <p className="text-center text-[12px] text-mute">You are watching live{s.watching ? ` with ${s.watching - 1} others` : ''}. Only the captains chosen by the admins can bid.</p>}</>
       : <Waiting s={s} serverNow={serverNow} />)}
-    {tab === 'board' && <Board s={s} lots={lots} />}
+    {tab === 'board' && <Board s={s} lots={lots} M={M} />}
     {tab === 'squads' && <Squads s={s} lots={lots} M={M} captain={captain} targets={mine.targets} setTarget={setTarget} />}
     {tab === 'history' && <History s={s} id={id} />}
     {tab === 'admin' && admin && <AuctionAdmin id={id} s={s} take={take} reload={reload} lots={lots} />}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sb } from './supabase';
+import { voiceLang } from './auctioni18n';
 
 // LCL Auction Center: every price, countdown and rule is decided by Supabase; phones only show it.
 // Live updates come by Supabase Realtime (instant) with polling as a backup, so a lost connection always recovers.
-export type ATeam = { id: number; code: string; name: string; budget: number; spent: number; left: number; players: number; rtm_left?: number; timeouts_left?: number; retained?: number; max_bid?: number; captains: { user_id: string; name: string; online: boolean }[] };
+export type ATeam = { id: number; code: string; name: string; budget: number; spent: number; left: number; players: number; rtm_left?: number; timeouts_left?: number; retained?: number; max_bid?: number; captains: { user_id: string; name: string; online: boolean; seen?: boolean }[] };
 export type ALot = { id: number; ord: number; round: number; player_key: string | null; name: string; photo: string | null; note: string | null; base_price: number; status: string; price: number | null; team_id: number | null; opened_at?: string; ends_at: string | null; closed_at: string | null; next_bid?: number; bids?: number;
   set_no?: number; set_name?: string | null; prev_team?: string | null; prev_price?: number | null; prev_unit?: string | null; retained?: boolean; rtm_used?: boolean };
 export type ABid = { id: number; team_id: number; amount: number; at: string; cancelled: boolean; reason: string | null };
@@ -15,7 +16,7 @@ export type AState = {
     sets?: { name: string; price: number }[]; retain_max?: number; rtm_cards?: number; rtm_secs?: number; timeouts_per_team?: number; timeout_secs?: number;
     timeout_team?: number | null; timeout_until?: string | null; guess_gold?: number; guess_secs?: number };
   lot: ALot | null; leaves: number[]; bids: ABid[]; guesses?: Record<string, number>;
-  last: { id: number; name: string; player_key: string | null; photo: string | null; status: string; price: number | null; team_id: number | null; closed_at: string; prev_price?: number | null; prev_unit?: string | null; rtm_used?: boolean; set_name?: string | null } | null;
+  last: { id: number; name: string; player_key: string | null; photo: string | null; status: string; price: number | null; team_id: number | null; closed_at: string; prev_price?: number | null; prev_unit?: string | null; rtm_used?: boolean; set_name?: string | null; base_price?: number; retained?: boolean } | null;
   teams: ATeam[]; counts: { total: number; sold: number; unsold: number; pending: number; spent: number };
   upcoming: { id: number; name: string; base_price: number; player_key: string | null }[]; watching: number;
   me?: { team_id: number | null; admin: boolean };
@@ -123,7 +124,7 @@ export function downloadCsv(name: string, rows: (string | number | null)[][]) {
 }
 
 // the auctioneer's voice on the TV screen (the browser's own speech, no files)
-export function say(text: string) { try { const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; u.pitch = 1; u.lang = 'en-IN'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* no voice */ } }
+export function say(text: string) { try { const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; u.pitch = 1; u.lang = voiceLang(); const v = speechSynthesis.getVoices().find(x => x.lang?.toLowerCase().startsWith(u.lang.slice(0, 2))); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* no voice */ } }
 // change from the last auction's price (only when both are in the same money)
 export function change(price: number | null | undefined, prev: number | null | undefined, unit: string, prevUnit?: string | null) {
   if (!price || !prev || (prevUnit && prevUnit !== unit)) return null; const p = Math.round(100 * (price - prev) / prev); return (p > 0 ? '+' : '') + p + '%';

@@ -37,6 +37,7 @@ const Values = lazyR(() => import('./pages/Values'));
 const AuctionCenter = lazyR(() => import('./pages/AuctionCenter'));
 const AuctionNew = lazyR(() => import('./pages/AuctionCenter').then(m => ({ default: m.AuctionNew })));
 const AuctionRoom = lazyR(() => import('./pages/AuctionRoom'));
+const AuctionTraining = lazyR(() => import('./pages/AuctionTraining'));
 import { LOGO, Empty, Loading } from './components/ui';
 const Studio = lazyR(() => import('./studio/Studio'));   // loaded only when someone opens the studio
 
@@ -93,6 +94,7 @@ function Gate() {
           <Route path="auction" element={<Values />} />
           <Route path="auction-center" element={<AuctionCenter />} />
           <Route path="auction-center/new" element={<AuctionNew />} />
+          <Route path="auction-center/training" element={<AuctionTraining />} />
           <Route path="auction-center/:id" element={<AuctionRoom />} />
           <Route path="compare" element={<Compare />} />
           <Route path="studio" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />

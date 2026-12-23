@@ -119,3 +119,5 @@ html, body { overflow-x: clip; }
 @media print { header, nav, footer, .no-print, .cp-fab { display: none !important; } }
 @keyframes auc-float { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { opacity: 1; transform: translateY(-40px) scale(1.1); } 100% { transform: translateY(-62vh) scale(1); opacity: 0; } }
 .auc-float { animation: auc-float 3.1s ease-out forwards; }
+@keyframes auc-pulse { 50% { transform: scale(1.08); } }
+.auc-pulse { display: inline-block; animation: auc-pulse .8s ease-in-out infinite; }
