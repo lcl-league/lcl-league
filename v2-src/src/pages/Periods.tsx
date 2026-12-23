@@ -8,8 +8,10 @@ import { Avatar, Empty, Loading, PageHead, Section, Seg } from '../components/ui
 // for each international format (T10, T20, ODI, Test) and for domestic cricket.
 type Scope = 'T10' | 'T20' | 'ODI' | 'Test' | 'Domestic';
 const SCOPES: [Scope, string][] = [['T10', 'T10'], ['T20', 'T20I'], ['ODI', 'ODI'], ['Test', 'Test'], ['Domestic', 'Domestic']];
-// team size: T10 and domestic = playing X + 3 subs; T20, ODI, Test = playing XI + 5 subs
-const SIZE: Record<Scope, [number, number]> = { T10: [10, 3], Domestic: [10, 3], T20: [11, 5], ODI: [11, 5], Test: [11, 5] };
+// team size: T10 = playing X + 3 subs; T20, ODI, Test = playing XI + 5 subs;
+// domestic = as many players as those matches were played with (LCL: 6 a side, 8 overs), + 2 subs
+const SIZE: Record<Scope, [number, number]> = { T10: [10, 3], Domestic: [6, 2], T20: [11, 5], ODI: [11, 5], Test: [11, 5] };
+const subsFor = (n: number): number => n >= 11 ? 5 : n >= 10 ? 3 : 2;
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 type Row = { p: any; m: number; r: number; b: number; w: number; balls: number; rc: number; potm: number; s6: number; f4: number; f30: number; f50: number; f100: number; w3: number; w5: number; hs: number; bb: [number, number]; bat: number; bowl: number; pts: number };
@@ -68,6 +70,14 @@ export default function Periods() {
     M.matches.forEach((m: any) => { if (m.lite || !m.date?.startsWith(key)) return; const k = m._cat === 'Domestic' ? 'Domestic' : m.format; c[k] = (c[k] || 0) + 1; });
     return c;
   }, [M, key]);
+  // domestic team size: the usual players-per-side in this period's domestic matches (from the scorecards)
+  const domSize = useMemo<[number, number]>(() => {
+    const c: Record<number, number> = {}; if (!M || !key) return SIZE.Domestic;
+    M.matches.forEach((m: any) => { if (m.lite || m._cat !== 'Domestic' || !m.date?.startsWith(key)) return; const n = Math.max(0, ...m.innings.map((i: any) => Math.max(i.batting.length, i.wkts + 1 > 11 ? 0 : i.wkts))); if (n >= 4 && n <= 11) c[n] = (c[n] || 0) + 1; });
+    const best = Object.entries(c).sort((a, b) => b[1] - a[1] || +b[0] - +a[0])[0]; const n = best ? +best[0] : 6;
+    return [n, subsFor(n)];
+  }, [M, key]);
+  const size = (s: Scope): [number, number] => s === 'Domestic' ? domSize : SIZE[s];
   // open a format that actually has matches in the chosen period
   useEffect(() => { if (key && !counts[scope]) { const f = SCOPES.find(([k]) => counts[k]); if (f) setScope(f[0]); } }, [key, counts]);
   // yearly: Player of the Tournament awards for tournaments that finished in that year (finished tournaments only)
@@ -91,7 +101,7 @@ export default function Periods() {
   if (!M) return <Loading />;
   const label = mode === 'month' ? (key ? `${MON[+key.slice(5, 7) - 1]} ${key.slice(0, 4)}` : '') : key;
   const pop = rows.slice().sort((a, b) => b.pts - a.pts || b.potm - a.potm)[0];
-  const T = rows.length ? team(rows, SIZE[scope]) : null;
+  const T = rows.length ? team(rows, size(scope)) : null;
   const word = mode === 'month' ? 'Month' : 'Year', sn = SCOPES.find(s => s[0] === scope)![1];
   return <div className="space-y-5">
     <PageHead eyebrow="Admins only" title={`${word}ly stats & awards`} sub="Leaderboards, Player of the Month/Year and Team of the Month/Year for each format and for domestic cricket, from uploaded scorecards." />
@@ -111,7 +121,7 @@ export default function Periods() {
             <div className="text-[13px] text-sub">{pop.m} matches · {pop.r} runs{pop.hs >= 0 ? ` (best ${pop.hs})` : ''} · {pop.w} wickets{pop.w ? ` (best ${pop.bb[0]}/${pop.bb[1]})` : ''}{pop.potm ? ` · ${pop.potm}× POTM` : ''}</div>
             <div className="mt-1 text-[12px] text-mute">{pop.pts} MVP points</div></div>
         </Link></Section>}
-      {T && <Section title={`${sn} Team of the ${word}`} eyebrow={`Playing ${SIZE[scope][0] === 11 ? 'XI' : 'X'} + ${SIZE[scope][1]} subs · ${label}`}>
+      {T && <Section title={`${sn} Team of the ${word}`} eyebrow={`Playing ${size(scope)[0] === 11 ? 'XI' : size(scope)[0] === 10 ? 'X' : size(scope)[0]} + ${size(scope)[1]} subs · ${label}`}>
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <div className="card divide-y divide-line/60">{T.playing.map((r, i) => <Link key={r.p.key} to={`/players/${r.p.slug}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-card2">
             <span className="w-5 text-center text-[13px] font-bold text-mute">{i + 1}</span><Avatar p={r.p} size={38} />
