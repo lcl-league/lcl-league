@@ -1192,6 +1192,10 @@ const LCL = (() => {
         if (s.bowl) { const x = s.bowl; bowl.inn += x.inn; bowl.balls += x.balls; bowl.r += x.r; bowl.w += x.w; bowl.m += x.m; bowl.dots += x.dots; bowl.w3 += x.w3; bowl.w5 += x.w5; if (x.bw > bowl.bw || (x.bw === bowl.bw && x.br < bowl.br)) { bowl.bw = x.bw; bowl.br = x.br; } }
       });
       if (!mat) return;
+      // all formats: use the same up-to-date Career totals as the player page (STUMPS totals + every scorecard since)
+      if (allScope) { const c = playerScopes(model, p).find(o => o.kind === 'career'); if (c) { const s = c.s; mat = s.m;
+        Object.assign(bat, { inn: s.inn, no: s.no, r: s.r, b: s.b, f4: s.f4, s6: s.s6, f50: s.f50, f100: s.f100 }); if (s.hs > bat.hs || (s.hs === bat.hs && s.hsNo)) { bat.hs = s.hs; bat.hsNo = s.hsNo; }
+        Object.assign(bowl, { inn: s.winn, balls: s.balls, r: s.rc, w: s.w, w5: s.w5 }); if (s.bw > bowl.bw || (s.bw === bowl.bw && s.br < bowl.br)) { bowl.bw = s.bw; bowl.br = s.br; } } }
       bat.m = mat;
       bat.avg = bat.inn - bat.no > 0 ? bat.r / (bat.inn - bat.no) : null;
       bat.sr = bat.b ? bat.r / bat.b * 100 : null;
