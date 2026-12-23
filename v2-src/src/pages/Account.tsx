@@ -12,6 +12,7 @@ import { AdminLinks, PlayerLinkCard } from '../components/PlayerLink';
 import { AdminEdits, MyPlayerCard, useMyPlayer } from '../components/MyPlayer';
 import { AdminActivity, AdminTeam } from '../components/AdminTeam';
 import { MissingPhotos } from '../components/MissingPhotos';
+const AdminGames = lazy(() => import('../components/AdminGames'));
 const TodayPosters = lazy(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
 
 // ---------------- global search ----------------
@@ -67,7 +68,7 @@ export function Notifications() {
       {!list ? <Loading /> : shown.length ? <div className="card divide-y divide-line/70">{shown.map(n => (
         <div key={n.id} className={`flex gap-3 px-4 py-3.5 ${n.read ? '' : 'bg-gold/[.06]'}`}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card2 text-[20px]" aria-hidden="true">{CAT[n.category] || '🔔'}</span>
-          <button className="min-w-0 flex-1 text-left" onClick={async () => { if (!n.read) await mark([n.id], 'read'); if (n.url) { if (/^https?:/.test(n.url) && !n.url.includes('lcl-league.github.io')) window.open(n.url, '_blank'); else if (n.url.includes('account.html')) location.href = R + 'account.html' + (n.url.split('account.html')[1] || ''); else if (n.url.includes('#/')) nav(n.url.split('#')[1]); else nav('/'); } }}>
+          <button className="min-w-0 flex-1 text-left" onClick={async () => { if (!n.read) await mark([n.id], 'read'); if (n.url) { if (/^https?:/.test(n.url) && !n.url.includes('lcl-league.github.io')) window.open(n.url, '_blank'); else if (n.url.includes('account.html')) nav(oldToNew(n.url)); else if (n.url.includes('#/')) nav(n.url.split('#')[1]); else nav('/'); } }}>
             <div className="flex items-center gap-2"><span className={`truncate text-[14px] ${n.read ? 'font-medium' : 'font-bold'}`}>{n.title}</span>{!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-gold" />}</div>
             <p className="mt-0.5 line-clamp-2 text-[13px] text-sub">{n.body}</p><div className="mt-1 text-[11.5px] text-mute">{ago(n.created_at)}</div>
           </button>
@@ -182,6 +183,11 @@ export function Rules() {
   );
 }
 
+// links written for the old games page open the matching new page
+export function oldToNew(url: string) { const t = (/[?&]tab=(\w+)/.exec(url) || [])[1] || '', j = (/join=([A-Z0-9]+)/i.exec(url) || [])[1];
+  if (j) return '/fantasy?join=' + j.toUpperCase();
+  return ({ predict: '/play', board: '/play?tab=board', fantasy: '/fantasy', rewards: '/fantasy?tab=gold', top4: '/top4', alerts: '/settings', profile: '/profile', security: '/settings', scorecards: '/admin', notify: '/admin' } as Record<string, string>)[t] || '/'; }
+
 // ---------------- admin ----------------
 export function Admin() {
   const { isAdmin } = useAuth();
@@ -194,9 +200,9 @@ export function Admin() {
   const awaiting = fixtures.filter(f => f.status === 'awaiting');
   const send = async () => { setSending(true); setNmsg(''); try { await api.notifySend(nt); setNmsg('Sent to everyone.'); setNt({ title: '', body: '', category: 'website', url: '' }); } catch (e: any) { setNmsg(e.message); } finally { setSending(false); } };
   const tools: [string, string, string, any][] = [
-    ['Match management', 'Prediction matches, results and settling', 'matches', CalendarDays], ['Scorecard management', 'Upload match report PDFs', 'scorecards', BarChart3],
+    ['Match management', 'Prediction matches, results and settling', 'matches', CalendarDays],
     ['User management', 'Accounts, roles and approvals', 'users', Users], ['Team & player management', 'Team lists and player approvals', 'approvals', Shield],
-    ['Notification management', 'Send, schedule and track alerts', 'notify', Bell], ['Activity log', 'Sign-ins and actions', 'activity', Trophy]
+    ['Notification management', 'Send, schedule and track alerts', 'notify', Bell], ['Activity log', 'Sign-ins and actions', 'log', Trophy]
   ];
   return (
     <div className="space-y-5">
@@ -214,6 +220,7 @@ export function Admin() {
       <MissingPhotos />
       <AdminTeam />
       <AdminActivity />
+      <Suspense fallback={null}><AdminGames /></Suspense>
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`${R}account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">
@@ -223,7 +230,6 @@ export function Admin() {
           {nmsg && <p className="text-[13px] text-sub">{nmsg}</p>}
           <button className="btn-gold" disabled={sending || nt.title.trim().length < 2 || nt.body.trim().length < 2} onClick={() => { if (confirm(`Send “${nt.title}” to every member now?`)) send(); }}>{sending && <Loader2 size={16} className="animate-spin" />}Send to everyone</button>
         </div></Section>
-        <Section title="Scorecard queue"><div className="card divide-y divide-line/70">{queue == null ? <div className="p-4"><Loader2 className="animate-spin" /></div> : queue.length ? queue.slice(0, 8).map((s: any, i: number) => <div key={i} className="flex items-center justify-between px-4 py-3 text-[13px]"><span className="truncate">{s.file_name || s.path}</span><span className="text-mute">{s.status}</span></div>) : <div className="p-4 text-[13px] text-mute">No uploads waiting. Upload PDFs from the Scorecards tool.</div>}</div></Section>
       </div>
     </div>
   );

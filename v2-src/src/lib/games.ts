@@ -217,3 +217,47 @@ export const rewards = {
   async claim(): Promise<number> { if (TEST) return 0; const { data, error } = await sb.rpc('claim_pools'); return error ? 0 : +(data as any) || 0; },
   async fans(id: string): Promise<{ name: string; entries: number; paid: number | null }[]> { if (TEST) return [{ name: 'Vipin', entries: 3, paid: null }]; return ok(await sb.rpc('pool_fans', { p_id: id })) || []; }
 };
+
+// ---------------- Top 4 pick ----------------
+export type T4Settings = { open?: boolean; season?: string; teams?: string[]; lock_at?: string; result?: string[] };
+export const top4 = {
+  async settings(): Promise<T4Settings> { if (TEST) return { open: true, season: 'S09', teams: ['CHENNAI SUPER KINGS', 'DELHI CAPITALS', 'GUJARAT TITANS', 'KOLKATA KNIGHT RIDERS', 'LUCKNOW SUPER GAINTS', 'MUMBAI INDIANS', 'PUNJAB KINGS', 'RAJASTHAN ROYALS', 'ROYAL CHALLENGERS BANGALORE', 'SUNRISERS HYDERABAD'], lock_at: '2026-12-14T18:00:00+05:30', result: [] }; return (ok(await sb.from('app_settings').select('value').eq('key', 'top4').maybeSingle()) as any)?.value || { open: false }; },
+  async mine(season: string): Promise<{ picks: string[] } | null> { if (TEST) return { picks: ['GUJARAT TITANS', 'DELHI CAPITALS', 'MUMBAI INDIANS', 'SUNRISERS HYDERABAD'] }; const s = await sb.auth.getSession(); return ok(await sb.from('top4_picks').select('*').eq('user_id', s.data.session?.user?.id || '').eq('season', season).maybeSingle()); },
+  async board(season: string): Promise<{ name: string; is_me: boolean; picks: string[]; correct?: number; exact?: number; score?: number }[]> { if (TEST) return [{ name: 'Vipin', is_me: true, picks: ['GUJARAT TITANS', 'DELHI CAPITALS', 'MUMBAI INDIANS', 'SUNRISERS HYDERABAD'] }, { name: 'Fasal', is_me: false, picks: ['MUMBAI INDIANS', 'GUJARAT TITANS', 'CHENNAI SUPER KINGS', 'DELHI CAPITALS'] }]; return ok(await sb.rpc('top4_board', { p_season: season })) || []; },
+  async tally(season: string): Promise<{ team: string; n: number; members: number }[]> { if (TEST) return []; return ok(await sb.rpc('top4_tally', { p_season: season })) || []; },
+  async save(season: string, picks: string[]) { if (TEST) return; const s = await sb.auth.getSession(); ok(await sb.from('top4_picks').upsert({ user_id: s.data.session?.user?.id, season, picks, updated_at: new Date().toISOString() })); }
+};
+
+// ---------------- feedback & survey ----------------
+export const SURVEY_Q: [string, string][] = [['overall', 'Overall website rating'], ['fantasy', 'Fantasy experience'], ['prediction', 'Prediction experience'], ['auction', 'Auction experience'], ['performance', 'Website speed & performance']];
+export type FB = { id: number; kind: string; rating: number | null; message: string; status: string; reply: string | null; created_at: string; name?: string };
+export const feedback = {
+  async send(kind: string, message: string, rating: number | null) { if (TEST) { tstore('t.fb', [{ id: Date.now(), kind, message, rating, status: 'new', reply: null, created_at: new Date().toISOString() }, ...(tstore('t.fb') || [])]); return; } ok(await sb.rpc('feedback_submit', { p_kind: kind, p_message: message, p_rating: rating })); },
+  async mine(): Promise<FB[] | null> { if (TEST) return tstore('t.fb') || []; const { data, error } = await sb.rpc('my_feedback'); if (error) return /function|schema cache|does not exist/i.test(error.message) ? null : []; return (data as any) || []; },
+  async all(): Promise<FB[] | null> { if (TEST) return [{ id: 1, name: 'Fasal', kind: 'idea', rating: 5, message: 'Please add live ball-by-ball for our matches', status: 'new', reply: null, created_at: new Date().toISOString() }]; const { data, error } = await sb.rpc('admin_feedback'); if (error) return /function|schema cache|does not exist/i.test(error.message) ? null : []; return (data as any) || []; },
+  async set(id: number, status: string, reply?: string) { if (TEST) return; ok(await sb.rpc('admin_feedback_set', { p_id: id, p_status: status, p_reply: reply || null })); },
+  async surveyMine(): Promise<any> { if (TEST) return {}; const { data, error } = await sb.rpc('survey_mine'); return error ? {} : (data || {}); },
+  async surveySend(a: any) { if (TEST) return; ok(await sb.rpc('survey_submit', { p_answers: a })); },
+  async surveyAll(): Promise<{ name: string; answers: any }[]> { if (TEST) return [{ name: 'Fasal', answers: { overall: 9, fantasy: 8, comments: 'Great site!' } }]; return ok(await sb.rpc('admin_survey')) || []; }
+};
+
+// ---------------- admin tools ----------------
+export const admin = {
+  async scQueue(): Promise<any[]> { if (TEST) return [{ id: 1, file_name: 'Match Report RR v LSG.pdf', created_at: new Date().toISOString(), removed: false }]; return ok(await sb.rpc('scorecard_queue')) || []; },
+  async scUpload(file: File) { if (TEST) return; const path = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.pdf'; const up = await sb.storage.from('scorecards').upload(path, file, { contentType: 'application/pdf', upsert: false }); if (up.error) throw new Error(up.error.message); return ok(await sb.rpc('admin_scorecard_add', { p_path: path, p_name: file.name })); },
+  async scRemove(id: number) { if (TEST) return; ok(await sb.rpc('admin_scorecard_remove', { p_id: id })); },
+  async poolSet(id: string, amount: number, enabled: boolean) { if (TEST) return; ok(await sb.rpc('admin_pool_set', { p_id: id, p_amount: amount, p_enabled: enabled })); },
+  async poolAdd(o: { title: string; amount: number; start: string; end: string; pay: string; weighted: boolean; note: string }) { if (TEST) return; ok(await sb.rpc('admin_pool_add', { p_title: o.title, p_kind: 'event', p_amount: o.amount, p_start: o.start, p_end: o.end, p_pay: o.pay, p_weighted: o.weighted, p_note: o.note })); },
+  async paySeason(id: string, whos: string[]): Promise<number> { if (TEST) return whos.length; return +(ok(await sb.rpc('admin_pay_season', { p_id: id, p_whos: whos })) || 0); },
+  async noticeAdd(title: string, body: string, ends: string | null) { if (TEST) return; ok(await sb.rpc('admin_notice_add', { p_kind: 'update', p_title: title, p_body: body, p_ends: ends })); },
+  async gift(user: string, coins: number, kind: string, msg: string) { if (TEST) return; ok(await sb.rpc('admin_gift', { p_user: user, p_coins: coins, p_kind: kind, p_message: msg })); }
+};
+
+// ---------------- on sign-in: celebration pools, pool shares, gifts, notices ----------------
+export const visit = {
+  async celebrate() { if (TEST) return 0; const r = await sb.rpc('celebrate_today'); return r.error ? 0 : +(r.data as any) || 0; },
+  async gifts(): Promise<{ id: number; kind: string; coins: number; message: string | null }[]> { if (TEST) return []; const r = await sb.rpc('my_gifts'); return r.error ? [] : (r.data as any) || []; },
+  async giftsSeen(ids: number[]) { if (TEST) return; await sb.rpc('gifts_seen', { p_ids: ids }); },
+  async notices(): Promise<{ id: number; title: string; body: string; starts_at: string; show: boolean; unread: boolean }[]> { if (TEST) return []; const r = await sb.rpc('my_notices'); return r.error ? [] : (r.data as any) || []; },
+  async noticeMark(ids: number[], state: string) { if (TEST) return; await sb.rpc('notice_mark', { p_ids: ids, p_state: state }); }
+};

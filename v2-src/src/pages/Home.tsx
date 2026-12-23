@@ -43,6 +43,9 @@ export default function Home() {
   return (
     <div className="space-y-8">
       <InstallBanner />
+      {/* games: one tap from the home page */}
+      <div className="grid grid-cols-4 gap-2">{([['/fantasy?tab=gold', '🪙', 'Gold'], ['/fantasy', '⭐', 'Fantasy'], ['/play', '🎯', 'Predict'], ['/play?tab=board', '🏆', 'Leaders']] as const).map(([to, i, l], k) =>
+        <Link key={to} to={to} className={`card flex flex-col items-center gap-0.5 py-2.5 text-center transition hover:border-gold/60 ${k === 0 ? 'border-gold/50 bg-gold/10' : ''}`}><span className="text-[22px] leading-none">{i}</span><b className="text-[12px]">{l}</b></Link>)}</div>
       {/* featured banner */}
       <section className="relative overflow-hidden rounded-3xl hero-navy p-5 sm:p-8 shadow-glass">
         <Pitchlines />
