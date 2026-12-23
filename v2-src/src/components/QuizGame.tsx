@@ -62,7 +62,7 @@ export default function QuizGame({ a, who, onExit }: { a: Adapter; who: string; 
     body = <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
       <div className="text-[56px]">🧠🏏</div><div className="eyebrow mt-2">{a.demo ? 'Demo' : 'Get ready'}</div>
       <h2 className="font-disp text-[34px] font-extrabold uppercase leading-tight">{a.ev.title}</h2>
-      <p className="mt-2 text-[14px] text-sub">Session 1 · {sessName(1)} &nbsp;→&nbsp; Session 2 · {sessName(2)}</p>
+      <p className="mt-2 text-[14px] text-sub">{[...new Set(S.map(s => s.session))].map(n => `Session ${n} · ${sessName(n)}`).join('  →  ')}</p>
       <div className="score mt-6 text-[64px] text-gold">{fmt(S[0].read - now)}</div>
       <ul className="mt-5 max-w-sm space-y-1.5 text-left text-[13.5px] text-sub">
         <li>📖 A few seconds to read each question, then <b className="text-ink">8 seconds</b> to answer — you can change your answer until time is up.</li>
