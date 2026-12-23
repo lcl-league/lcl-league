@@ -51,7 +51,7 @@ export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
     demo: true, eligible: true, slots,
     ev: { id: 0, title: 'Demo — LCL Quiz Night', starts: slots[0]?.read ?? Date.now(), ends: nextEnd, audience: 'demo', sessions: [{ no: 1, name: 'LCL' }, { no: 2, name: 'Real cricket' }] },
     question: async idx => { const s = slots[idx]; if (Date.now() < s.read - 300) throw new Error('not yet'); const q = qs[idx]; return { idx, q: q.q, image: q.image, options: q.options.slice().sort(() => Math.random() - 0.5) }; },
-    answer: async (idx, c) => { const s = slots[idx]; if (Date.now() < s.open || Date.now() > s.close + 1500 || ans[idx]) return; const right = c === qs[idx].answer; ans[idx] = { c, away: false, pts: right ? 100 + Math.round(100 * Math.max(0, s.close - Date.now()) / (s.close - s.open)) : 0 }; },
+    answer: async (idx, c) => { const s = slots[idx]; if (Date.now() < s.open || Date.now() > s.close + 1500 || ans[idx]?.away) return; const right = c === qs[idx].answer; ans[idx] = { c, away: false, pts: right ? 100 + Math.round(100 * Math.max(0, s.close - Date.now()) / (s.close - s.open)) : 0 }; },
     away: async idx => { ans[idx] = { c: ans[idx]?.c ?? null, pts: 0, away: true }; },
     reveal: async idx => { const a = ans[idx]; return { answer: qs[idx].answer, choice: a?.c ?? null, correct: !!a && !a.away && a.c === qs[idx].answer, points: a?.pts || 0, away: !!a?.away, right: 0, answered: 0, top: top().slice(0, 5), me: mine() }; },
     board: async () => top().map(r => ({ name: r.name, player: null, points: r.points, correct: 0, avg_ms: 0, away: 0, me: r.me })),

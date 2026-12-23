@@ -82,9 +82,11 @@ begin
   ok := p_choice = x.answer;
   left_ms := greatest(0, (extract(epoch from (x.t_close - now())) * 1000)::int);
   if ok then pts := 100 + round(100.0 * left_ms / greatest(1, extract(epoch from (x.t_close - x.t_open)) * 1000))::int; end if;
+  -- players may change their answer until time is up: the last answer counts (and its speed); not after leaving the screen
   insert into public.lcl_quiz_answers (event_id, idx, user_id, choice, at, ms, correct, points)
   values (p_event, p_idx, auth.uid(), p_choice, now(), (extract(epoch from (now() - x.t_open)) * 1000)::int, ok, pts)
-  on conflict (event_id, idx, user_id) do nothing;
+  on conflict (event_id, idx, user_id) do update set choice = excluded.choice, at = excluded.at, ms = excluded.ms, correct = excluded.correct, points = excluded.points
+    where not public.lcl_quiz_answers.away;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -133,7 +135,7 @@ language sql stable security definer set search_path = public as $$
 create or replace function public.admin_quiz_create(p jsonb) returns bigint
 language plpgsql security definer set search_path = public as $$
 declare v bigint; t timestamptz := (p ->> 'starts_at')::timestamptz; q jsonb; i int := 0; prev int := null; rd numeric;
-  ans numeric := coalesce((p ->> 'answer_secs')::numeric, 10); rev numeric := coalesce((p ->> 'reveal_secs')::numeric, 4); brk numeric := coalesce((p ->> 'break_secs')::numeric, 45);
+  ans numeric := coalesce((p ->> 'answer_secs')::numeric, 8); rev numeric := coalesce((p ->> 'reveal_secs')::numeric, 4); brk numeric := coalesce((p ->> 'break_secs')::numeric, 45);
 begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
   if t < now() + interval '1 minute' then raise exception 'Start the quiz at least 1 minute from now.'; end if;

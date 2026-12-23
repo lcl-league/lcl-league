@@ -62,7 +62,7 @@ export default function Quiz() {
     <div className="card card-pad">
       <div className="eyebrow">Rules</div>
       <ul className="mt-2 grid gap-2 text-[13.5px] text-sub sm:grid-cols-2">
-        <li>📖 A few seconds to read each question, then <b className="text-ink">10 seconds</b> to answer.</li>
+        <li>📖 A few seconds to read each question, then <b className="text-ink">8 seconds</b> to answer — you can change your answer until time is up.</li>
         <li>🔢 Every question has 3 to 5 options — one is right.</li>
         <li>⚡ Right answers score 100–200 points: the faster, the more.</li>
         <li>⏱️ Two sessions with a short break — all done within 15 minutes.</li>

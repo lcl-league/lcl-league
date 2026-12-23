@@ -58,8 +58,8 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
     const kind = i % 6;
     if (kind === 0) { const four = [p, ...others.slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.r - S.get(a)!.r), best = srt[0]; if (S.get(srt[0])!.r > S.get(srt[1])!.r) push(make(`Who has scored the most LCL runs: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career'); }
     if (kind === 1 && s.w > 0) { const four = [p, ...others.filter(x => S.get(x)!.w > 0).slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.w - S.get(a)!.w), best = srt[0]; if (S.get(srt[0])!.w > S.get(srt[1])!.w) push(make(`Who has taken the most LCL wickets: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career'); }
-    if (kind === 2 && s.m >= 10) { const step = Math.max(3, Math.round(s.m * 0.12)); push(make(`How many LCL matches has ${p.name} played (scorecards uploaded)?`, String(s.m), [s.m - 2 * step, s.m - step, s.m + step, s.m + 2 * step].filter(x => x > 0).map(String), {}, 4), 'num'); }
-    if (kind === 3 && s.s6 >= 5) { const step = Math.max(2, Math.round(s.s6 * 0.2)); push(make(`How many sixes has ${p.name} hit in LCL?`, String(s.s6), [s.s6 - step, s.s6 + step, s.s6 + 2 * step].filter(x => x > 0).map(String), {}, 4), 'num'); }
+    if (kind === 2 && s.s6 > 0) { const four = [p, ...others.filter(x => S.get(x)!.s6 > 0).slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.s6 - S.get(a)!.s6), best = srt[0]; if (S.get(srt[0])!.s6 > S.get(srt[1])!.s6) push(make(`Who has hit the most sixes in LCL: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career6'); }
+    if (kind === 3) { const pot = others.filter(x => S.get(x)!.potm !== s.potm); const four = [p, ...pot.slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.potm - S.get(a)!.potm), best = srt[0]; if (S.get(srt[0])!.potm > S.get(srt[1])!.potm) push(make(`Who has won the most LCL Player of the Match awards: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'careerPotm'); }
     if (kind === 4) { const t = teamOf(p); if (t) push(make(`Which team does ${p.name} play for in Season 9?`, tc(t), teams, {}, 4), 'team'); }
     if (kind === 5) { const ph = photoOf(M, p); if (ph) push(make('Who is this LCL player?', p.name, others.filter(x => photoOf(M, x)).map(x => x.name), { image: abs(ph) }, 4), 'photo'); }
   });
@@ -76,5 +76,5 @@ export function fromBank(rows: { q: string; options: { id: string; t: string }[]
 }
 
 // timing of a quiz, in seconds (same rules as the server)
-export const ANSWER = 10, REVEAL = 4, BREAK = 45;
+export const ANSWER = 8, REVEAL = 4, BREAK = 45;
 export const durationOf = (qs: QQ[]) => qs.reduce((s, q, i) => s + q.read_secs + ANSWER + REVEAL + (i && qs[i - 1].session !== q.session ? BREAK : 0), 0);

@@ -5,7 +5,7 @@ import type { Adapter, BoardRow, QView, Reveal } from '../lib/quiz';
 import { REVEAL } from '../lib/quizgen';
 
 // The live quiz screen. Everyone sees the same question at the same moment: a few seconds to read it,
-// then 10 seconds to answer. Leaving the screen during a question scores 0 for that question.
+// then 8 seconds to answer. Leaving the screen during a question scores 0 for that question.
 type Phase = { k: 'lobby' } | { k: 'read' | 'answer' | 'reveal'; i: number } | { k: 'break'; i: number } | { k: 'final' };
 const fmt = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
 
@@ -39,7 +39,7 @@ export default function QuizGame({ a, who, onExit }: { a: Adapter; who: string; 
 
   // answers
   const [chosen, setChosen] = useState<Record<number, string>>({}), [err, setErr] = useState('');
-  const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] || awayAt.current[idx]) return; setChosen(c => ({ ...c, [idx]: id })); a.answer(idx, id).catch(e => setErr(e.message)); };
+  const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] === id || awayAt.current[idx]) return; setChosen(c => ({ ...c, [idx]: id })); a.answer(idx, id).catch(e => setErr(e.message)); };
 
   // leaving the screen (another app, tab or window) during a question: that question scores 0
   const awayAt = useRef<Record<number, boolean>>({}), [awayMsg, setAwayMsg] = useState(false), ph = useRef(phase); ph.current = phase;
@@ -65,7 +65,7 @@ export default function QuizGame({ a, who, onExit }: { a: Adapter; who: string; 
       <p className="mt-2 text-[14px] text-sub">Session 1 · {sessName(1)} &nbsp;→&nbsp; Session 2 · {sessName(2)}</p>
       <div className="score mt-6 text-[64px] text-gold">{fmt(S[0].read - now)}</div>
       <ul className="mt-5 max-w-sm space-y-1.5 text-left text-[13.5px] text-sub">
-        <li>📖 A few seconds to read each question, then <b className="text-ink">10 seconds</b> to answer.</li>
+        <li>📖 A few seconds to read each question, then <b className="text-ink">8 seconds</b> to answer — you can change your answer until time is up.</li>
         <li>⚡ Right answers score 100–200 points — faster is more.</li>
         <li>🚫 Don’t leave this screen: switching apps or tabs scores <b className="text-ink">0</b> for that question.</li>
         <li>🔒 Your name is printed on every question.</li>
@@ -104,9 +104,9 @@ export default function QuizGame({ a, who, onExit }: { a: Adapter; who: string; 
       {(answering || revealing) && q && <div className="mt-4 grid gap-2.5">{q.options.map(o => {
         const isAns = revealing && r && r.answer === o.id, isMine = mine === o.id;
         const cls = revealing && r ? (isAns ? 'border-pitch bg-pitch/20' : isMine ? 'border-red bg-red/15' : 'border-line opacity-60') : isMine ? 'border-gold bg-gold/20' : 'border-line bg-card hover:border-gold/60 active:scale-[.98]';
-        return <button key={o.id} disabled={!answering || !!mine || wasAway} onClick={() => pick(o.id)} className={`flex min-h-[52px] items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-[15.5px] font-semibold transition ${cls}`}>
+        return <button key={o.id} disabled={!answering || wasAway} onClick={() => pick(o.id)} className={`flex min-h-[52px] items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-[15.5px] font-semibold transition ${cls}`}>
           <span className="min-w-0 flex-1">{o.t}</span>{revealing && r && isAns && <Check className="shrink-0 text-pitch" size={20} />}{revealing && r && isMine && !isAns && <X className="shrink-0 text-red" size={20} />}</button>; })}</div>}
-      {answering && <div className="mt-3 text-center text-[13px] font-semibold">{wasAway ? <span className="text-red">You left the screen — this question scores 0.</span> : mine ? <span className="text-gold">Locked in ✓ wait for the answer…</span> : <span className={left < 3000 ? 'text-red' : 'text-sub'}>{fmt(left)} left</span>}</div>}
+      {answering && <div className="mt-3 text-center text-[13px] font-semibold">{wasAway ? <span className="text-red">You left the screen — this question scores 0.</span> : mine ? <span className="text-gold">Answer saved ✓ — tap another option to change it ({fmt(left)} left)</span> : <span className={left < 3000 ? 'text-red' : 'text-sub'}>{fmt(left)} left</span>}</div>}
       {revealing && <div className="mt-4 text-center">{!r ? <p className="text-[13px] text-sub">Checking answers…</p> : <>
         <p className={`text-[17px] font-bold ${r.correct ? 'text-pitch' : 'text-red'}`}>{r.away ? 'Left the screen — 0 points' : r.correct ? `Correct! +${r.points}` : r.choice ? 'Wrong answer' : 'No answer'}</p>
         <p className="text-[12.5px] text-mute">Your score: {r.me}{!a.demo && r.answered ? ` · ${r.right} of ${r.answered} got it right` : ''}</p>
