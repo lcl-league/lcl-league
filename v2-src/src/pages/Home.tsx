@@ -14,7 +14,7 @@ import { isOpen, lockAt } from '../lib/games';
 
 export default function Home() {
   const { M, fixtures, news, celebrations } = { ...useData(), news: useData().M?.data.news || [] } as any;
-  const { profile } = useAuth();
+  const { profile, isAdmin } = useAuth();
   const tour = useMemo(() => M ? currentTour(M, fixtures) : null, [M, fixtures]);
   const L = useSeasonLeaders(tour);
   const table = useMemo(() => M && tour ? LCL.pointsTable(M, tour) : [], [M, tour]);
@@ -140,11 +140,11 @@ export default function Home() {
 
       {/* bottom */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="Player milestones" eyebrow="Latest feats" action={<More to="/records" />}>
+        {isAdmin && <Section title="Player milestones" eyebrow="Latest feats" action={<More to="/records" />}>
           <div className="card divide-y divide-line/70">{feats.map((x: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(x.m.id)}`} className="flex items-center gap-3 p-3 hover:bg-card2">
             <Avatar p={x.p} size={38} /><div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">{x.p.name} <span className="text-gold">· {x.label}</span></div><div className="truncate text-[12px] text-mute">{x.detail} v {x.m._teams.find((t: any) => t !== (x.p.byMatch.get(x.m.id) || {}).team)?.name} · {dfmt(x.m.date)}</div></div><Star size={16} className="text-gold shrink-0" />
           </Link>)}</div>
-        </Section>
+        </Section>}
         <Section title="Cricket records" eyebrow="All-time LCL" action={<More to="/records" />}>
           {recs && <div className="grid gap-3 sm:grid-cols-2">
             <RecTile label="Highest score" x={recs.highestScore[0]} v={(x: any) => `${x.e.r}${x.e.out ? '' : '*'}`} who={(x: any) => P(M, x.e.name, x.m.date)} sub={(x: any) => `${x.e.b} balls · ${dfmt(x.m.date)}`} />

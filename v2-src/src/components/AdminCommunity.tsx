@@ -11,7 +11,7 @@ export default function AdminCommunity() { return <div className="grid gap-5 xl:
 const toLocal = (iso?: string | null) => { if (!iso) return ''; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const fromLocal = (v: string) => v ? new Date(v).toISOString() : '';
 const SQL_NOTE = <p className="rounded-xl bg-card2 p-3 text-[12.5px] text-sub">To save changes, run <b className="text-ink">supabase/community.sql</b> once in Supabase → SQL Editor. Until then the site shows the current Nazriya campaign and the Family Corner starter list.</p>;
-const BLANK: Partial<Campaign> = { title: '', body: '', lang: 'en', theme: 'pink', icon: '❤️', button_text: 'Subscribe & support ❤️', url: '', share_text: 'Share with friends', later_text: 'Maybe later', fab_label: '', popup: true, daily: true, active: true, sort: 0, starts_at: '', ends_at: '' };
+const BLANK: Partial<Campaign> = { show_days: null, title: '', body: '', lang: 'en', theme: 'pink', icon: '❤️', button_text: 'Subscribe & support ❤️', url: '', share_text: 'Share with friends', later_text: 'Maybe later', fab_label: '', popup: true, daily: true, active: true, sort: 0, starts_at: '', ends_at: '' };
 
 function CampaignsAdmin() {
   const [rows, setRows] = useState<Campaign[] | null | undefined>(null), [n, setN] = useState(0), [f, setF] = useState<Partial<Campaign> | null>(null), [prev, setPrev] = useState<Campaign | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
@@ -49,6 +49,7 @@ function CampaignsAdmin() {
           <label><span className="label">Start (optional)</span><input type="datetime-local" className="input h-11" value={toLocal(f.starts_at)} onChange={e => set('starts_at', fromLocal(e.target.value))} /></label>
           <label><span className="label">End (optional)</span><input type="datetime-local" className="input h-11" value={toLocal(f.ends_at)} onChange={e => set('ends_at', fromLocal(e.target.value))} /></label>
         </div>
+        <label className="block"><span className="label">Days for each member (blank = no limit) — counted from the day they first see it</span><input className="input h-11 w-32" type="number" min={1} max={365} value={f.show_days ?? ''} onChange={e => set('show_days', e.target.value ? +e.target.value : null)} placeholder="e.g. 7" /></label>
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13.5px]">
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!f.popup} onChange={e => set('popup', e.target.checked)} /> Pop up after sign-in</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!f.daily} onChange={e => set('daily', e.target.checked)} /> Once a day (off = only once)</label>
@@ -63,7 +64,7 @@ function CampaignsAdmin() {
         <div className="space-y-2">{rows.map(c => { const [s, col] = state(c); return <div key={c.id} className="rounded-xl bg-card2 p-3">
           <div className="flex items-start gap-3"><span className="text-[22px] leading-none">{c.icon}</span>
             <div className="min-w-0 flex-1"><div className={`truncate font-semibold ${c.lang === 'ml' ? 'font-ml' : ''}`}>{c.title.replace(/\n/g, ' ')}</div>
-              <div className="mt-0.5 text-[11.5px] text-mute"><b className={col}>{s}</b> · {c.popup ? (c.daily ? 'pop-up daily' : 'pop-up once') : 'no pop-up'}{c.fab_label ? ' · floating button' : ''}{c.ends_at ? ` · until ${new Date(c.ends_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : ''}</div>
+              <div className="mt-0.5 text-[11.5px] text-mute"><b className={col}>{s}</b> · {c.popup ? (c.daily ? 'pop-up daily' : 'pop-up once') : 'no pop-up'}{c.fab_label ? ' · floating button' : ''}{c.show_days ? ` · ${c.show_days} days per member` : ''}{c.ends_at ? ` · until ${new Date(c.ends_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : ''}</div>
               <div className="mt-1 text-[12px] text-sub">👀 {c.views ?? 0} opened · 👉 {c.clicks ?? 0} tapped the link · 📤 {c.shares ?? 0} shared</div></div></div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button className="btn-ghost btn-sm" onClick={() => setPrev(c)}><Eye size={14} /> Preview</button>

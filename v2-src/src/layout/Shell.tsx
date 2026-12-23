@@ -2,6 +2,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import GoldChip from '../components/GoldChip';
 import Welcome from '../components/Welcome';
 import Campaigns from '../components/Campaigns';
+import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -86,6 +87,7 @@ export default function Shell() {
     <div className="min-h-[100dvh]">
       <Welcome />
       <Campaigns />
+      <LinkNudge />
       {/* top bar */}
       <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-3 sm:px-5">

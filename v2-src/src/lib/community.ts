@@ -6,7 +6,7 @@ const Z = '\u200c';
 
 export type Campaign = {
   id: number; title: string; body: string; lang: 'en' | 'ml'; theme: Theme; icon: string; button_text: string; url: string;
-  share_text: string; later_text: string; fab_label: string; popup: boolean; daily: boolean; sort: number; updated_at?: string;
+  share_text: string; later_text: string; fab_label: string; popup: boolean; daily: boolean; sort: number; updated_at?: string; show_days?: number | null;
   active?: boolean; starts_at?: string; ends_at?: string | null; views?: number; clicks?: number; shares?: number;
 };
 export type Channel = { id: number; name: string; relation: 'player' | 'friend' | 'family'; player_name: string; team: string; note: string; about: string; url: string; sort: number; active?: boolean };
@@ -15,7 +15,7 @@ export type Theme = 'pink' | 'gold' | 'blue' | 'green';
 // shown until community.sql has been run, so nothing disappears in between
 const NAZRIYA_URL = 'https://youtube.com/@noufinesriscreationzz7206';
 export const FALLBACK_CAMPAIGNS: Campaign[] = [{
-  id: -1, lang: 'ml', theme: 'pink', icon: '❤️', url: NAZRIYA_URL, popup: true, daily: true, sort: 1,
+  id: -1, lang: 'ml', theme: 'pink', icon: '❤️', url: NAZRIYA_URL, popup: true, daily: true, sort: 1, show_days: 7,
   title: 'ഒരു ചെറിയ സഹായം...\nവലിയൊരു പ്രതീക്ഷ!',
   body: `# പ്രിയപ്പെട്ട LCL കുടുംബാംഗങ്ങളേ, ❤️
 
@@ -64,7 +64,8 @@ export const community = {
   },
   // admin
   async adminCampaigns(): Promise<Campaign[] | undefined> { if (TEST) return tGet('t.cp', FALLBACK_CAMPAIGNS.map(c => ({ ...c, id: 1, active: true, views: 120, clicks: 34, shares: 9 }))); const r = await sb.rpc('admin_campaigns'); if (r.error && missing(r.error.message)) return undefined; return okv(r) || []; },
-  async saveCampaign(c: Partial<Campaign>) { if (TEST) { const all = await community.adminCampaigns() || []; const id = c.id || Date.now(); tSet('t.cp', c.id ? all.map(x => x.id === c.id ? { ...x, ...c } : x) : [...all, { ...c, id, views: 0, clicks: 0, shares: 0 }]); return id; } return okv(await sb.rpc('admin_campaign_save', { p: c })) as number; },
+  async saveCampaign(c: Partial<Campaign>) { const id = await community.saveCampaign0(c); if (!TEST && id && 'show_days' in c) { const r = await sb.rpc('admin_campaign_days', { p_id: id, p_days: c.show_days || null }); if (r.error && !missing(r.error.message)) throw new Error(r.error.message); } return id; },
+  async saveCampaign0(c: Partial<Campaign>) { if (TEST) { const all = await community.adminCampaigns() || []; const id = c.id || Date.now(); tSet('t.cp', c.id ? all.map(x => x.id === c.id ? { ...x, ...c } : x) : [...all, { ...c, id, views: 0, clicks: 0, shares: 0 }]); return id; } return okv(await sb.rpc('admin_campaign_save', { p: c })) as number; },
   async deleteCampaign(id: number) { if (TEST) { tSet('t.cp', (await community.adminCampaigns() || []).filter(x => x.id !== id)); return; } okv(await sb.rpc('admin_campaign_delete', { p_id: id })); },
   async adminChannels(): Promise<Channel[] | undefined> { if (TEST) return tGet('t.ch', FALLBACK_CHANNELS.map((c, i) => ({ ...c, id: i + 1, active: true }))); const r = await sb.rpc('admin_channels'); if (r.error && missing(r.error.message)) return undefined; return okv(r) || []; },
   async saveChannel(c: Partial<Channel>) { if (TEST) { const all = await community.adminChannels() || []; const id = c.id || Date.now(); tSet('t.ch', c.id ? all.map(x => x.id === c.id ? { ...x, ...c } : x) : [...all, { ...c, id }]); return id; } return okv(await sb.rpc('admin_channel_save', { p: c })) as number; },

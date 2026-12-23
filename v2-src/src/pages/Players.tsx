@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useAuth } from '../lib/auth';
 import { Link, useParams } from 'react-router-dom';
 import { Search, MapPin, Shield, Trophy, Medal, Star, Calendar, Swords } from 'lucide-react';
 import { LCL, fieldingOf, profileOf, resultText, useData } from '../lib/data';
@@ -60,6 +61,7 @@ const sc = (s: any) => ({
 export function PlayerProfile() {
   const { slug = '' } = useParams();
   const { M, fixtures } = useData();
+  const { isAdmin } = useAuth();
   const [tab, setTab] = useState<'overview' | 'batting' | 'bowling' | 'history' | 'tournaments' | 'achievements'>('overview');
   const p = M ? M.playerBySlug.get(slug) : null;
   const data = useMemo(() => {
@@ -173,9 +175,9 @@ export function PlayerProfile() {
           {data.awards.map((x: any, i: number) => <div key={'a' + i} className="flex items-center gap-2 text-[13.5px]"><Medal size={15} className="text-blue" />{x.a.name} <span className="text-mute">· {x.t.name}{x.a.value ? ` · ${x.a.value}` : ''}</span></div>)}
           {!data.cab.titles.length && !data.awards.length && <p className="text-[13px] text-mute">No titles or tournament awards yet.</p>}
         </div></Section>
-        <Section title="Milestones"><div className="card divide-y divide-line/70">
+        {isAdmin && <Section title="Milestones" eyebrow="Admins only"><div className="card divide-y divide-line/70">
           {data.miles.filter((x: any) => x.scope.kind === 'career').map((x: any, i: number) => <div key={i} className="px-4 py-3"><div className="flex justify-between text-[13.5px]"><b>{x.title}</b><span className="tabular-nums">{n0(x.value)} <span className="text-mute">/ {n0(x.next)}</span></span></div><div className="mt-1.5 h-1.5 rounded-full bg-card2"><div className="h-1.5 rounded-full bg-gold" style={{ width: `${Math.min(100, (x.value - x.reached) / (x.next - x.reached) * 100)}%` }} /></div><div className="mt-1 text-[11.5px] text-mute">{n0(x.need)} more to reach {n0(x.next)}</div></div>)}
-        </div></Section>
+        </div></Section>}
         <Section title="Career feats" className="lg:col-span-2"><div className="grid gap-2 sm:grid-cols-2">{data.feats.slice(0, 30).map((x: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(x.m.id)}`} className="card flex items-center gap-3 px-4 py-2.5 hover:border-gold/50"><Star size={15} className="text-gold" /><span className="flex-1 text-[13.5px]"><b>{x.label}</b> {x.detail}</span><span className="text-[11.5px] text-mute"><Calendar size={11} className="inline" /> {dfmt(x.m.date)}</span></Link>)}{!data.feats.length && <p className="text-[13px] text-mute">No fifties, hundreds or five-wicket hauls in scorecards yet.</p>}</div></Section>
       </div>}
     </div>

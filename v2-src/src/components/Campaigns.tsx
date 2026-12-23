@@ -10,12 +10,23 @@ const key = (c: Campaign) => `lcl.cp.${c.id}.${c.updated_at || ''}`;
 const seen = (c: Campaign) => { try { const v = localStorage.getItem(key(c)); return !!v && (!c.daily || v === today()); } catch { return false; } };
 const mark = (c: Campaign) => { try { localStorage.setItem(key(c), today()); } catch { /* private mode */ } };
 // older one-off key from the first Nazriya pop-up, so members who saw it today aren't shown it twice
+// "N days per member": counted from the first visit (signed in) on which this member could see the campaign
+const firstKey = (c: Campaign, uid: string) => `lcl.cp.first.${c.id}.${uid}`;
+const dayMs = 864e5;
+function withinDays(c: Campaign, uid: string | null) {
+  if (!c.show_days) return true; if (!uid) return true;
+  let first = 0; try { first = +(localStorage.getItem(firstKey(c, uid)) || 0); if (!first) { first = Date.now(); localStorage.setItem(firstKey(c, uid), String(first)); } } catch { return true; }
+  return Date.now() - first < c.show_days * dayMs;
+}
 const legacySeen = (c: Campaign) => { try { return /noufinesri/.test(c.url) && localStorage.getItem('lcl.support.nazriya.day') === today(); } catch { return false; } };
 
 export default function Campaigns() {
   const { session } = useAuth();
   const [list, setList] = useState<Campaign[]>([]), [open, setOpen] = useState<Campaign | null>(null);
-  useEffect(() => { community.campaigns().then(setList).catch(() => { }); }, []);
+  const [all, setAll] = useState<Campaign[]>([]);
+  useEffect(() => { community.campaigns().then(setAll).catch(() => { }); }, []);
+  const uid = session?.user?.id || null;
+  useEffect(() => { setList(all.filter(c => withinDays(c, uid))); }, [all, uid]);
   useEffect(() => {
     if (!session || !list.length || sessionStorage.getItem('lcl.cp.shown')) return;
     const c = list.find(x => x.popup && !seen(x) && !legacySeen(x)); if (!c) return;

@@ -27,7 +27,7 @@ function usePlayoffs(M: Model | null, s09: any, tour: any) {
       const w = /(.+?)\s+(winner|loser)$/i.exec(name); if (w) { const m = played(w[1]); if (m && m._winner) return { t: w[2].toLowerCase() === 'winner' ? m._winner : m._teams.find((x: any) => x !== m._winner), projected: false, label: name }; return { t: null, projected: true, label: name }; }
       return { t: teamOf(M, name), projected: false, label: name };
     };
-    const games = ko.map((f: any) => { const m = played(f.title); return { f, m, a: m ? { t: m._teams[0], projected: false, label: '' } : side(f.a), b: m ? { t: m._teams[1], projected: false, label: '' } : side(f.b) }; });
+    const games = ko.map((f: any) => { const m = played(f.title); return { f, m, a: m ? { t: m._teams[0], projected: false, label: '' } : side(f.label_a || f.a), b: m ? { t: m._teams[1], projected: false, label: '' } : side(f.label_b || f.b) }; });
     return { table, games, leagueLeft, final: games.find((g: any) => /^final$/i.test(g.f.title)) };
   }, [M, s09, tour]);
 }

@@ -55,6 +55,7 @@ def main():
     d['updated'] = now.strftime('%Y-%m-%dT%H:%M:%S.000Z'); d['version'] = str(int(now.timestamp() * 1000))
     json.dump(d, open(LEAGUE, 'w'), ensure_ascii=False, separators=(',', ':'))
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 's09_results.py'), ROOT], check=True)
+    subprocess.run(['node', os.path.join(ROOT, 'tools', 's09_playoffs.mjs')], check=False)   # fill in playoff teams once certain
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'status_json.py')], check=True)
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'players_json.mjs')], check=False)   # player list for profile links
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'milestones_json.mjs')], check=False)  # admin milestones + alerts
