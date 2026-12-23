@@ -18,10 +18,13 @@ export default function Home() {
   const tour = useMemo(() => M ? currentTour(M, fixtures) : null, [M, fixtures]);
   const L = useSeasonLeaders(tour);
   const table = useMemo(() => M && tour ? LCL.pointsTable(M, tour) : [], [M, tour]);
-  const cards = useMemo(() => M ? LCL.playerCards(M) : null, [M]);
+  // heavy history stats wait until the top of the page is on screen (keeps phones quick)
+  const [late, setLate] = useState(false);
+  useEffect(() => { if (!M || late) return; const w = window as any; const id = w.requestIdleCallback ? w.requestIdleCallback(() => setLate(true), { timeout: 900 }) : setTimeout(() => setLate(true), 150); return () => { w.cancelIdleCallback ? w.cancelIdleCallback(id) : clearTimeout(id); }; }, [M, late]);
+  const cards = useMemo(() => M && late ? LCL.playerCards(M) : null, [M, late]);
   const feats = useMemo(() => M ? [...M.milestones].filter((x: any) => x.m && x.p).sort((a: any, b: any) => (b.m.date || '').localeCompare(a.m.date || '')).slice(0, 8) : [], [M]);
-  const recs = useMemo(() => M ? LCL.records(M, {}) : null, [M]);
-  const hats = useMemo(() => M ? LCL.hatTricks(M).slice(-3).reverse() : [], [M]);
+  const recs = useMemo(() => M && late ? LCL.records(M, {}) : null, [M, late]);
+  const hats = useMemo(() => M && late ? LCL.hatTricks(M).slice(-3).reverse() : [], [M, late]);
   const md = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(5, 10);   // India date
   const [extra, setExtra] = useState<any[]>([]);
   useEffect(() => { api.celebrationsToday().then(r => setExtra(r.map(x => ({ md, t: x.kind, n: x.name })))).catch(() => { }); }, [md]);
