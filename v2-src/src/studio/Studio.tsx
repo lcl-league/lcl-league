@@ -52,12 +52,17 @@ function Home({ M }: { M: Model }) {
   const potmKey = m?.potm ? M.canonKey(m.potm, m.date) : '';
   const mPlayers = useMemo(() => { if (!m) return []; const s = new Map<string, string>(); m.innings.forEach((i: any) => { i.batting.forEach((e: any) => !e.placeholder && s.set(M.canonKey(e.name, m.date), e.name)); i.bowling.forEach((e: any) => s.set(M.canonKey(e.name, m.date), e.name)); }); return [...s.entries()]; }, [m, M]);
   useEffect(() => { setPp(potmKey || mPlayers[0]?.[0] || ''); setUpP(''); }, [potmKey, mPlayers]);
+  const allSquad = useMemo(() => { const out: any[] = []; (s09?.teams || []).forEach((t: any) => t.players.forEach((p: any) => out.push({ key: M.canonKey(p.keys?.[0] || p.name), name: p.name, team: t.name, photo: p.photo }))); return out.sort((a, b) => a.name.localeCompare(b.name)); }, [s09, M]);
+  const [bp, setBp] = useState(''), [upB2, setUpB2] = useState('');
+  useEffect(() => { if (!bp && allSquad.length) setBp((allSquad.find(x => x.photo) || allSquad[0]).key); }, [allSquad]);
   const [style, setStyle] = useState(() => favs.get()[0] || 'broadcast');
   const [venue, setVenue] = useState(() => lastUsed.get('venue', 'LCL Stadium'));
   const [matchNo, setMatchNo] = useState(''), [time, setTime] = useState(''), [ump, setUmp] = useState('');
   useEffect(() => { if (needs === 'fixture' && f) { setMatchNo(matchNumber(M, fixtures, f)); setTime(fmtTime(f)); setUmp(f.umpire || ''); } if (needs === 'match' && m) { setMatchNo(matchNumberOf(M, m)); setTime(''); setUmp(''); } }, [f, m, needs]);
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const meta: Meta | null = (needs === 'fixture' ? f : m) ? {
+  const meta: Meta | null = needs === 'tour' ? (T ? { cat, style, seed: 7, tour, mode: 'cut' } : null)
+    : needs === 'player' ? (bp ? { cat, style, seed: 7, tour, pp: bp, photoP: upB2 || undefined, mode: 'cut' } : null)
+    : (needs === 'fixture' ? f : m) ? {
     cat, style, seed: 7, tour, fixture: needs === 'fixture' ? fid : undefined, match: needs === 'match' ? mid : undefined,
     pa: cat === 'potm' ? undefined : pa, pb: cat === 'potm' ? undefined : pb, pp: cat === 'potm' ? pp : undefined,
     photoA: upA || undefined, photoB: upB || undefined, photoP: upP || undefined,
@@ -69,7 +74,8 @@ function Home({ M }: { M: Model }) {
     try {
       lastUsed.set('venue', venue);
       const layers = buildPoster(M, s09, fixtures, meta);
-      const title = `${A?.code || ''} v ${B?.code || ''} · ${CATEGORIES.find(c => c.id === cat)!.name.split(' (')[0]}`;
+      const cname = CATEGORIES.find(c => c.id === cat)!.name.split(' (')[0];
+      const title = needs === 'tour' ? `${cname} · ${T?.name || ''}` : needs === 'player' ? `${cname} · ${allSquad.find(x => x.key === bp)?.name || ''}` : `${A?.code || ''} v ${B?.code || ''} · ${cname}`;
       const p: Project = { id: uid(), name: title, w: W, h: H, layers, meta, updated: Date.now() };
       p.thumb = await renderProject(p, .28, 'image/jpeg', .8);
       await store.put(p); nav('/studio/' + p.id);
@@ -87,7 +93,10 @@ function Home({ M }: { M: Model }) {
       <Section title="Generate poster" eyebrow="Step by step"><div className="card card-pad space-y-4">
         <label className="block"><span className="label">1 · Poster type</span><select className="select h-11 w-full" value={cat} onChange={e => setCat(e.target.value as Category)}>{CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.group} — {c.name}</option>)}</select></label>
         <label className="block"><span className="label">2 · Tournament</span><select className="select h-11 w-full" value={tour} onChange={e => setTour(e.target.value)}>{tours.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
-        <label className="block"><span className="label">3 · Match</span>
+        {needs === 'player' && <label className="block"><span className="label">3 · Player</span><div className="flex gap-2"><select className="select h-11 min-w-0 flex-1" value={bp} onChange={e => { setBp(e.target.value); setUpB2(''); }}>{allSquad.map(x => <option key={x.key} value={x.key}>{x.name} · {x.team}{x.photo ? '' : ' (no photo)'}</option>)}</select>
+          <button type="button" className="btn-ghost btn-sm shrink-0" onClick={() => pick(setUpB2)} title="Upload a photo">{upB2 ? <img src={upB2} alt="" className="h-6 w-6 rounded object-cover" /> : <ImagePlus size={15} />}</button></div>
+          <span className="mt-1 block text-[12px] text-mute">No date or age is shown on the poster.</span></label>}
+        {(needs === 'fixture' || needs === 'match') && <><label className="block"><span className="label">3 · Match</span>
           {needs === 'fixture' ? (fxList.length ? <select className="select h-11 w-full" value={fid} onChange={e => setFid(e.target.value)}>{fxList.map((x: any) => <option key={x.id} value={x.id}>{dfmt(x.date)} · {x.A.name} v {x.B.name}{x.status === 'done' ? ' (played)' : ''}</option>)}</select> : <p className="text-[13px] text-mute">No upcoming matches in this tournament.</p>)
             : (mList.length ? <select className="select h-11 w-full" value={mid} onChange={e => setMid(e.target.value)}>{mList.map((x: any) => <option key={x.id} value={x.id}>{dfmt(x.date)} · {x._teams.map((t: any) => t.code).join(' v ')} · {x.resultText}</option>)}</select> : <p className="text-[13px] text-mute">No scorecards in this tournament yet.</p>)}</label>
         {cat !== 'potm' ? <div className="grid gap-3 sm:grid-cols-2">{A && playerSel(`4 · ${A.name} player`, sqA, pa, setPa, upA, setUpA)}{B && playerSel(`${B.name} player`, sqB, pb, setPb, upB, setUpB)}</div>
@@ -98,6 +107,7 @@ function Home({ M }: { M: Model }) {
           {cat === 'matchday' && <label className="block"><span className="label">Umpire duty</span><input className="input" value={ump} onChange={e => setUmp(e.target.value)} placeholder="Team code" /></label>}
           <label className="block"><span className="label">Venue</span><input className="input" value={venue} onChange={e => setVenue(e.target.value)} /></label>
         </div>
+        </>}
         <p className="flex gap-1.5 text-[12px] text-mute"><Info size={14} className="shrink-0" />Filled in from the fixture list and scorecards. Anything missing stays empty for you to type — nothing is made up.</p>
       </div></Section>
       <Section title="5 · Design style" eyebrow="Live preview"><StylePicker M={M} meta={meta} style={style} setStyle={setStyle} /></Section>

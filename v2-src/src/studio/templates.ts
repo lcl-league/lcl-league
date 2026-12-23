@@ -26,11 +26,14 @@ export const STYLES: Style[] = [
 ];
 export const styleOf = (id: string) => STYLES.find(s => s.id === id) || STYLES[0];
 
-export type Category = 'matchday' | 'result' | 'potm';
-export const CATEGORIES: { id: Category; name: string; group: string; needs: 'fixture' | 'match' }[] = [
+export type Category = 'matchday' | 'result' | 'potm' | 'table' | 'leaders' | 'birthday';
+export const CATEGORIES: { id: Category; name: string; group: string; needs: 'fixture' | 'match' | 'tour' | 'player' }[] = [
   { id: 'matchday', name: 'Match Day (Team vs Team)', group: 'Match posters', needs: 'fixture' },
   { id: 'result', name: 'Match Result', group: 'Match posters', needs: 'match' },
-  { id: 'potm', name: 'Player of the Match', group: 'Player posters', needs: 'match' }
+  { id: 'potm', name: 'Player of the Match', group: 'Player posters', needs: 'match' },
+  { id: 'leaders', name: 'Season Leaders (Orange & Purple Cap)', group: 'Player posters', needs: 'tour' },
+  { id: 'birthday', name: 'Birthday Wish', group: 'Player posters', needs: 'player' },
+  { id: 'table', name: 'Points Table', group: 'Tournament posters', needs: 'tour' }
 ];
 
 export type Meta = {
@@ -85,6 +88,7 @@ export const ICON = {
 };
 
 export function buildPoster(M: Model, s09: any, fixtures: any[], meta: Meta): Layer[] {
+  if (meta.cat === 'table' || meta.cat === 'leaders' || meta.cat === 'birthday') return buildExtra(M, s09, meta);
   const st = styleOf(meta.style), L: Layer[] = [], seed = meta.seed || 7;
   const fx = meta.fixture ? fixtures.find((f: any) => f.id === meta.fixture) : null;
   const m = meta.match ? M.byId.get(meta.match) : null;
@@ -208,6 +212,82 @@ export function buildPoster(M: Model, s09: any, fixtures: any[], meta: Meta): La
   if (lay === 'movie') {
     L.push(I({ name: 'LCL logo', src: 'data/brand/lcl-icon.png', mode: 'round', x: W / 2 - 80, y: 1030, w: 160, h: 160, fit: 'contain', role: 'logo' }));
     L.push(T({ name: 'Season', text: season, x: W / 2 - 300, y: 1185, w: 600, size: 64, spacing: 8, fill: st.accent, role: 'season' }));
+  }
+  return L;
+}
+
+// ---------- points table, season leaders, birthday ----------
+function header(L: Layer[], st: Style, season: string, title: string, top = 28) {
+  L.push(I({ name: 'LCL logo', src: 'data/brand/lcl-icon.png', mode: 'round', x: 40, y: top, w: 150, h: 150, fit: 'contain', role: 'logo', glow: 'rgba(255,200,80,.5)', glowBlur: 24 }));
+  L.push(T({ name: 'Season', text: season, x: 205, y: top + 22, w: 820, size: 54, align: 'left', skew: -0.14, grad: [st.accent, st.accent2], stroke: '#1a1203', strokeW: 2, role: 'season' }));
+  L.push(T({ name: 'Title', text: title, x: 205, y: top + 78, w: 840, size: 92, align: 'left', skew: -0.14, fill: '#ffffff', glow: 'rgba(0,0,0,.7)', glowBlur: 16, role: 'title' }));
+}
+function buildExtra(M: Model, s09: any, meta: Meta): Layer[] {
+  const st = styleOf(meta.style), L: Layer[] = [], seed = meta.seed || 7;
+  const tour: any = meta.tour ? M.tours.get(meta.tour) : null;
+  const sn = tour?.name.match(/season\s*(\d+)/i)?.[1];
+  const season = meta.season ?? (sn ? `LCL SEASON ${sn.padStart(2, '0')}` : (tour?.name || 'LCL').toUpperCase());
+  const bg = (a: string, b: string) => L.push(P({ name: 'Background', proc: 'bg', x: 0, y: 0, w: W, h: H, locked: true, role: 'bg', p: { look: st.look, a, b, seed, split: st.split } }));
+  if (meta.cat === 'table' && tour) {
+    const rows: any[] = (LCL.pointsTable(M, tour) as any[]).slice(0, 10);
+    bg('#1c3f9e', '#7a1fa2'); header(L, st, season, 'POINTS TABLE');
+    const y0 = 230, rh = Math.min(92, Math.floor(880 / Math.max(rows.length, 1)));
+    L.push(Rc({ name: 'Table panel', x: 40, y: y0, w: W - 80, h: 70 + rows.length * rh + 20, radius: 26, fill: 'rgba(5,10,25,.72)', stroke: 'rgba(255,255,255,.14)', strokeW: 2, role: 'panel' }));
+    const cols: [string, number, number][] = [['P', 640, 70], ['W', 720, 70], ['L', 800, 70], ['NRR', 860, 110], ['PTS', 960, 80]];
+    L.push(T({ name: 'Head team', text: 'TEAM', x: 170, y: y0 + 22, w: 300, size: 30, align: 'left', fill: 'rgba(255,255,255,.6)', role: 'th' }));
+    cols.forEach(([t, x, w]) => L.push(T({ name: 'Head ' + t, text: t, x, y: y0 + 22, w, size: 30, fill: 'rgba(255,255,255,.6)', role: 'th-' + t })));
+    rows.forEach((r, i) => {
+      const y = y0 + 70 + i * rh, q = i < 4, b = brandOf(M, r.t);
+      if (q) L.push(Rc({ name: `Row ${i + 1} highlight`, x: 52, y: y + 4, w: W - 104, h: rh - 8, radius: 16, fill: 'rgba(245,200,66,.12)', stroke: 'rgba(245,200,66,.45)', strokeW: 1.5, role: 'hl' + i }));
+      L.push(T({ name: `Rank ${i + 1}`, text: String(i + 1), x: 62, y: y + rh / 2 - 22, w: 50, size: 44, fill: q ? st.accent : 'rgba(255,255,255,.7)', role: 'rk' + i }));
+      L.push(I({ name: `${r.t.code} crest`, src: crestSrc(M, r.t), x: 112, y: y + (rh - Math.min(rh - 14, 70)) / 2, w: Math.min(rh - 14, 70), h: Math.min(rh - 14, 70), fit: 'contain', role: 'cr' + i }));
+      L.push(T({ name: `${r.t.code} name`, text: r.t.name.toUpperCase(), x: 196, y: y + rh / 2 - (r.t.name.length > 22 ? 17 : 21), w: 440, size: r.t.name.length > 22 ? 32 : 40, align: 'left', fill: '#ffffff', role: 'tn' + i }));
+      const v = [r.p, r.w, r.l, (r.nrr >= 0 ? '+' : '') + Number(r.nrr || 0).toFixed(2), r.pts];
+      cols.forEach(([t, x, w], k) => L.push(T({ name: `${r.t.code} ${t}`, text: String(v[k]), x, y: y + rh / 2 - (k === 4 ? 24 : 20), w, size: k === 4 ? 48 : 38, weight: k === 4 ? '800' : '700', fill: k === 4 ? st.accent : '#ffffff', role: `c${k}-${i}` })));
+      void b;
+    });
+    const played = tour.matches.length;
+    L.push(Rc({ name: 'Info bar', x: 40, y: 1240, w: W - 80, h: 80, radius: 16, grad: ['#151a26', '#05070c'], stroke: st.accent, strokeW: 2, role: 'bar' }));
+    L.push(T({ name: 'Info', text: `AFTER ${played} MATCHES  ·  TOP 4 QUALIFY`, x: 40, y: 1258, w: W - 80, size: 44, fill: '#ffffff', spacing: 1, role: 'info' }));
+    return L;
+  }
+  if (meta.cat === 'leaders' && tour) {
+    const agg: any[] = LCL.aggregate(M, { tour: tour.key });
+    const runs = agg.filter(r => r.bat.r > 0).sort((a, b) => b.bat.r - a.bat.r || (b.bat.sr || 0) - (a.bat.sr || 0));
+    const wk = agg.filter(r => r.bowl.w > 0).sort((a, b) => b.bowl.w - a.bowl.w || (a.bowl.econ || 99) - (b.bowl.econ || 99));
+    const teamOf = (p: any) => { let t: any = null; p.matches.forEach((x: any) => { if (x.m._tour === tour && x.team) t = x.team; }); return t; };
+    bg('#ff7a00', '#7b2cbf'); header(L, st, season, 'SEASON LEADERS');
+    const card = (r: any, x: number, lab: string, val: string, unit: string, col: string, side: 'a' | 'b', list: any[], lv: (r: any) => string) => {
+      if (!r) return;
+      const ph = playerPhoto(M, s09, r.p.key), t = teamOf(r.p);
+      L.push(Rc({ name: lab + ' panel', x, y: 230, w: 480, h: 1000, radius: 30, fill: 'rgba(5,10,25,.55)', stroke: col, strokeW: 3, role: 'pan-' + side }));
+      L.push(T({ name: lab, text: lab, x, y: 256, w: 480, size: 62, skew: -0.12, fill: col, glow: 'rgba(0,0,0,.6)', glowBlur: 10, role: 'lab-' + side }));
+      if (ph) L.push(I({ name: r.p.name, src: ph, mode: meta.mode || 'cut', x: x + 20, y: 330, w: 440, h: 470, glow: col, glowBlur: 26, fadeBottom: .18, role: 'player-' + side }));
+      if (t) L.push(I({ name: 'Crest', src: crestSrc(M, t), x: x + 360, y: 340, w: 100, h: 100, fit: 'contain', role: 'crest-' + side }));
+      L.push(T({ name: 'Name', text: r.p.name.toUpperCase(), x, y: 790, w: 480, size: 60, skew: -0.1, fill: '#ffffff', role: 'name-' + side }));
+      L.push(T({ name: 'Value', text: val, x, y: 856, w: 480, size: 130, skew: -0.08, grad: [st.accent, st.accent2], stroke: '#1a1203', strokeW: 3, role: 'val-' + side }));
+      L.push(T({ name: 'Unit', text: unit, x, y: 984, w: 480, size: 34, weight: '700', fill: 'rgba(255,255,255,.8)', role: 'unit-' + side }));
+      list.slice(1, 3).forEach((o, k) => L.push(T({ name: 'Chaser ' + (k + 2), text: `${k + 2}. ${o.p.name}  ${lv(o)}`, x: x + 30, y: 1060 + k * 62, w: 420, size: 38, weight: '700', align: 'left', fill: 'rgba(255,255,255,.85)', role: `ch-${side}${k}` })));
+    };
+    card(runs[0], 40, 'ORANGE CAP', String(runs[0]?.bat.r ?? ''), `RUNS · SR ${runs[0]?.bat.sr ? runs[0].bat.sr.toFixed(0) : '–'}`, '#ff9a1f', 'a', runs, (o: any) => `${o.bat.r}`);
+    card(wk[0], W - 520, 'PURPLE CAP', String(wk[0]?.bowl.w ?? ''), `WICKETS · BEST ${wk[0]?.bowl.bw}/${wk[0]?.bowl.br}`, '#b46cff', 'b', wk, (o: any) => `${o.bowl.w}`);
+    L.push(T({ name: 'Footer', text: `AFTER ${tour.matches.length} MATCHES`, x: 40, y: 1262, w: W - 80, size: 40, spacing: 3, fill: 'rgba(255,255,255,.75)', role: 'foot' }));
+    return L;
+  }
+  if (meta.cat === 'birthday') {
+    const p: any = meta.pp ? M.players.get(meta.pp) : null; const ph = meta.photoP || playerPhoto(M, s09, meta.pp);
+    let t: any = null; if (p) p.matches.forEach((x: any) => { if (x.team) t = x.team; });
+    const b = t ? brandOf(M, t) : { c1: '#f5b942', c3: '#7a1fa2' } as any;
+    L.push(P({ name: 'Background', proc: 'bg', x: 0, y: 0, w: W, h: H, locked: true, role: 'bg', p: { look: st.look === 'minimal' ? 'minimal' : 'trophy', a: b.c1, b: b.c3 || '#7a1fa2', seed } }));
+    L.push(I({ name: 'LCL logo', src: 'data/brand/lcl-icon.png', mode: 'round', x: W / 2 - 80, y: 34, w: 160, h: 160, fit: 'contain', role: 'logo', glow: 'rgba(255,200,80,.5)', glowBlur: 24 }));
+    L.push(T({ name: 'Happy', text: 'HAPPY', x: 40, y: 200, w: W - 80, size: 110, skew: -0.12, fill: '#ffffff', glow: 'rgba(0,0,0,.6)', glowBlur: 14, role: 'h1' }));
+    L.push(T({ name: 'Birthday', text: 'BIRTHDAY', x: 40, y: 300, w: W - 80, size: 170, skew: -0.12, grad: [st.accent, st.accent2], stroke: '#1a1203', strokeW: 4, glow: 'rgba(255,180,40,.6)', glowBlur: 30, role: 'h2' }));
+    if (ph) L.push(I({ name: 'Player', src: ph, mode: meta.mode || 'cut', x: W / 2 - 380, y: 470, w: 760, h: 640, glow: st.accent, glowBlur: 36, fadeBottom: .16, role: 'player-p' }));
+    L.push(P({ name: 'Name banner', proc: 'brush', x: 90, y: 1040, w: 900, h: 170, p: { color: b.c1, seed: seed + 5 }, role: 'brush-a' }));
+    if (t) L.push(I({ name: 'Team crest', src: crestSrc(M, t), x: 110, y: 1055, w: 140, h: 140, fit: 'contain', role: 'crest-a' }));
+    L.push(T({ name: 'Player name', text: (p?.name || '').toUpperCase(), x: 250, y: 1080, w: 720, size: 92, skew: -0.12, align: 'left', glow: 'rgba(0,0,0,.6)', glowBlur: 10, role: 'pname' }));
+    L.push(T({ name: 'Message', text: 'Wishing you a fantastic year ahead — from the whole LCL family', x: 60, y: 1235, w: W - 120, size: 38, weight: '700', fill: '#ffffff', lineH: 1.2, role: 'msg' }));
+    return L;
   }
   return L;
 }
