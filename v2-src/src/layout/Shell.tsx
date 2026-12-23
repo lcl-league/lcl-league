@@ -14,7 +14,7 @@ import { photoOf, useData } from '../lib/data';
 export const NAV: [string, string, any][] = [
   ['/', 'Home', Home], ['/live', 'Live Scores', Radio], ['/matches', 'Matches', CalendarDays], ['/tournaments', 'Tournaments', Trophy],
   ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
-  ['/records', 'Records', Activity], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/finale', 'Season Finale', Trophy], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/rules', 'Rule Book', ScrollText], ['/studio', 'Creative Studio', Wand2]
+  ['/records', 'Records', Activity], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/finale', 'Season Finale', Trophy], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/values', 'Season 10 Values', Medal], ['/rules', 'Rule Book', ScrollText], ['/studio', 'Creative Studio', Wand2]
 ];
 const GAMES: [string, string, any][] = [['/today', 'Match Day', CalendarCheck], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/top4', 'Top 4 Pick', ListOrdered]];
 const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/notifications', 'Notifications', Bell], ['/profile', 'Profile', UserRound], ['/settings', 'Settings', Settings]];

@@ -8,6 +8,8 @@ import { MiniBars } from '../components/charts';
 import { ThisIsMe } from '../components/PlayerLink';
 import { PlayerAbout } from '../components/MyPlayer';
 import PlayerBalls from '../components/PlayerBalls';
+import CareerCardButton from '../components/CareerCard';
+import { currentTour } from '../lib/hooks';
 
 const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 'Australia', ENG: 'England', NZ: 'New Zealand', RSA: 'South Africa', SL: 'Sri Lanka' };
 
@@ -57,7 +59,7 @@ const sc = (s: any) => ({
 
 export function PlayerProfile() {
   const { slug = '' } = useParams();
-  const { M } = useData();
+  const { M, fixtures } = useData();
   const [tab, setTab] = useState<'overview' | 'batting' | 'bowling' | 'history' | 'tournaments' | 'achievements'>('overview');
   const p = M ? M.playerBySlug.get(slug) : null;
   const data = useMemo(() => {
@@ -81,6 +83,7 @@ export function PlayerProfile() {
   const prof = profileOf(M, p);
   const career = data.scopes.find((s: any) => s.kind === 'career');
   const C = career ? sc(career.s) : null;
+  const tourNow = currentTour(M, fixtures);
   const last20 = p.matches.slice(-20);
   const fmtRows = data.scopes.filter((s: any) => s.kind === 'fmt' || s.kind === 'comp');
   const tourRows = data.scopes.filter((s: any) => s.kind === 'tour');
@@ -102,7 +105,7 @@ export function PlayerProfile() {
               {prof?.district && <span className="chip !bg-white/10 !border-white/15 !text-white"><MapPin size={12} />{prof.district}</span>}
               {prof?.natTeam && NAT[prof.natTeam] && !p.intl && <span className="chip !bg-white/10 !border-white/15 !text-white">{NAT[prof.natTeam]}</span>}
             </div>
-            <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start"><ThisIsMe p={p} /><Link to={`/compare?a=${p.slug}`} className="chip !h-9 !bg-white/10 !border-white/20 !text-white"><Swords size={15} />Compare</Link></div>
+            <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start"><ThisIsMe p={p} /><CareerCardButton M={M} p={p} C={C} card={data.card} tour={tourNow} /><Link to={`/compare?a=${p.slug}`} className="chip !h-9 !bg-white/10 !border-white/20 !text-white"><Swords size={15} />Compare</Link></div>
           </div>
           {data.card && <div className="text-center"><div className="score text-[64px] leading-none text-gold">{data.card.ovr}</div><div className="text-[11px] font-bold uppercase tracking-widest text-white/60">Player rating</div></div>}
         </div>
