@@ -7,13 +7,16 @@ export type QView = { idx: number; q: string; image?: string | null; options: { 
 export type Reveal = { answer: string; choice: string | null; correct: boolean; points: number; away: boolean; right: number; answered: number; top: { name: string; points: number; me: boolean; gain?: number }[]; me: number };
 export type Live = { online: number; joined: number; answered: number; names: string[] };
 export type BoardRow = { name: string; player: string | null; points: number; correct: number; avg_ms: number; away: number; me: boolean };
-export type QuizEvent = { id: number; title: string; starts: number; ends: number; audience: string; sessions: { no: number; name: string }[] };
+export type QuizEvent = { id: number; title: string; starts: number; ends: number; audience: string; sessions: { no: number; name: string }[]; prizes: number[] };
+export type ReviewQ = { idx: number; session: number; kind: string; q: string; image?: string | null; options: { id: string; t: string }[]; answer: string; mine: string | null; away: boolean; points: number; right: number; answered: number };
 export interface Adapter {
   ev: QuizEvent; slots: Slot[]; eligible: boolean; demo?: boolean;
   question(idx: number): Promise<QView>; answer(idx: number, id: string): Promise<void>; away(idx: number): Promise<void>;
   reveal(idx: number): Promise<Reveal>; board(): Promise<BoardRow[]>;
-  join(): Promise<void>; live(idx: number | null): Promise<Live>;
+  join(take?: boolean): Promise<{ mine: boolean }>; live(idx: number | null): Promise<Live>; review(): Promise<ReviewQ[]>;
 }
+// one phone per player: each phone has its own id; the newest phone to join plays
+export const DEVICE = (() => { try { let d = localStorage.getItem('lcl.quiz.device'); if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('lcl.quiz.device', d); } return d; } catch { return 'x' + Math.random().toString(36).slice(2); } })();
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Error(r.error.message); return r.data as T; };
 
@@ -27,15 +30,16 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
   const L = (iso: string) => Date.parse(iso) - off;
   const id = d.event.id;
   return {
-    ev: { id, title: d.event.title, starts: L(d.event.starts_at), ends: L(d.event.ends_at), audience: d.event.audience, sessions: d.event.sessions || [] },
+    ev: { id, title: d.event.title, starts: L(d.event.starts_at), ends: L(d.event.ends_at), audience: d.event.audience, sessions: d.event.sessions || [], prizes: (d.event.prizes || []).map(Number) },
     slots: (d.schedule || []).map((s: any) => ({ idx: s.idx, session: s.session, kind: s.kind, read: L(s.t_read), open: L(s.t_open), close: L(s.t_close) })),
     eligible: !!d.eligible,
     question: async idx => ok<QView>(await sb.rpc('quiz_question', { p_event: id, p_idx: idx })),
-    answer: async (idx, c) => { ok(await sb.rpc('quiz_answer', { p_event: id, p_idx: idx, p_choice: c })); },
+    answer: async (idx, c) => { ok(await sb.rpc('quiz_answer', { p_event: id, p_idx: idx, p_choice: c, p_device: DEVICE })); },
     away: async idx => { await sb.rpc('quiz_away', { p_event: id, p_idx: idx }); },
     reveal: async idx => ok<Reveal>(await sb.rpc('quiz_reveal', { p_event: id, p_idx: idx })),
     board: async () => ok<BoardRow[]>(await sb.rpc('quiz_board', { p_event: id })) || [],
-    join: async () => { await sb.rpc('quiz_join', { p_event: id }); },
+    join: async (take = false) => { const r = await sb.rpc('quiz_join', { p_event: id, p_device: DEVICE, p_take: take }); return { mine: (r.data as any)?.mine !== false }; },
+    review: async () => ok<ReviewQ[]>(await sb.rpc('quiz_review', { p_event: id })) || [],
     live: async idx => { const r = await sb.rpc('quiz_live', { p_event: id, p_idx: idx }); return (r.data as any) || { online: 0, joined: 0, answered: 0, names: [] }; },
   };
 }
@@ -54,13 +58,14 @@ export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
   const nextEnd = slots.length ? slots[slots.length - 1].close + REVEAL * 1000 : Date.now();
   return {
     demo: true, eligible: true, slots,
-    ev: { id: 0, title: 'Demo — LCL Quiz Night', starts: slots[0]?.read ?? Date.now(), ends: nextEnd, audience: 'demo', sessions: [{ no: 1, name: 'LCL' }, { no: 2, name: 'Real cricket' }] },
+    ev: { id: 0, title: 'Demo — LCL Quiz Night', starts: slots[0]?.read ?? Date.now(), ends: nextEnd, audience: 'demo', sessions: [{ no: 1, name: 'LCL' }, { no: 2, name: 'Real cricket' }], prizes: [50, 30, 20] },
     question: async idx => { const s = slots[idx]; if (Date.now() < s.read - 300) throw new Error('not yet'); const q = qs[idx]; return { idx, q: q.q, image: q.image, options: q.options.slice().sort(() => Math.random() - 0.5) }; },
     answer: async (idx, c) => { const s = slots[idx]; if (Date.now() < s.open || Date.now() > s.close + 1500 || ans[idx]?.away) return; const right = c === qs[idx].answer; ans[idx] = { c, away: false, pts: right ? 100 + Math.round(100 * Math.max(0, s.close - Date.now()) / (s.close - s.open)) : 0 }; },
     away: async idx => { ans[idx] = { c: ans[idx]?.c ?? null, pts: 0, away: true }; },
     reveal: async idx => { const a = ans[idx]; const T = top(); return { answer: qs[idx].answer, choice: a?.c ?? null, correct: !!a && !a.away && a.c === qs[idx].answer, points: a?.pts || 0, away: !!a?.away, right: [...bots.map(b => (b as any)['q' + idx] > 0), !!a && !a.away && a.c === qs[idx].answer].filter(Boolean).length, answered: 5, top: T, me: mine() }; },
     board: async () => top().map(r => ({ name: r.name, player: null, points: r.points, correct: 0, avg_ms: 0, away: 0, me: r.me })),
-    join: async () => { },
+    join: async () => ({ mine: true }),
+    review: async () => qs.map((q, i) => ({ idx: i, session: q.session, kind: q.kind, q: q.q, image: q.image, options: q.options, answer: q.answer, mine: ans[i]?.c ?? null, away: !!ans[i]?.away, points: ans[i]?.pts || 0, right: 3, answered: 5 })),
     live: async idx => { const s = idx == null ? null : slots[idx]; const frac = s ? Math.min(1, Math.max(0, (Date.now() - s.open) / (s.close - s.open))) : 0; return { online: 5, joined: 5, answered: Math.round(frac * 4) + (ans[idx ?? -1] ? 1 : 0), names: [me, ...bots.map(b => b.name)] }; },
   };
 }
@@ -74,6 +79,10 @@ export const quizAdmin = {
   async create(p: any): Promise<number> { return ok<number>(await sb.rpc('admin_quiz_create', { p })); },
   async remove(id: number) { ok(await sb.rpc('admin_quiz_delete', { p_id: id })); },
   async results(id: number): Promise<BoardRow[]> { return ok<BoardRow[]>(await sb.rpc('quiz_board', { p_event: id })) || []; },
+};
+export const quizPublic = {
+  async season(): Promise<{ name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean }[]> { if (TEST) return []; const r = await sb.rpc('quiz_season'); return r.error ? [] : (r.data as any) || []; },
+  async honours(): Promise<{ player_key: string; title: string; at: string; rnk: number }[]> { if (TEST) return []; const r = await sb.rpc('quiz_honours'); return r.error ? [] : (r.data as any) || []; },
 };
 
 // a few sample real-cricket questions for the demo only (the real ones live in Supabase)

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { quizPublic } from '../lib/quiz';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { Link, useParams } from 'react-router-dom';
 import { Search, MapPin, Shield, Trophy, Medal, Star, Calendar, Swords } from 'lucide-react';
@@ -58,6 +59,15 @@ const sc = (s: any) => ({
   f50: s.f50, f100: s.f100, f4: s.f4, s6: s.s6, w: s.w, winn: s.winn, bb: s.bw >= 0 ? `${s.bw}/${s.br}` : '–', bavg: s.w ? s.rc / s.w : null, econ: s.balls ? s.rc / (s.balls / 6) : null, bsr: s.w ? s.balls / s.w : null, w5: s.w5, potm: s.potm
 });
 
+// 🧠 Quiz Night honours: wins and podiums for linked players (shared, loaded once)
+let honoursP: Promise<{ player_key: string; rnk: number }[]> | null = null;
+function QuizBadge({ k }: { k: string }) {
+  const [h, setH] = useState<{ w: number; pod: number } | null>(null);
+  useEffect(() => { (honoursP ||= quizPublic.honours()).then(rows => { const m = rows.filter(r => r.player_key === k); if (m.length) setH({ w: m.filter(r => r.rnk === 1).length, pod: m.length }); }).catch(() => { }); }, [k]);
+  if (!h) return null;
+  return <span className="chip !bg-gold/20 !border-gold/40 !text-gold" title="LCL Quiz Night">🧠 {h.w ? `Quiz Champion${h.w > 1 ? ` ×${h.w}` : ''}` : `Quiz podium${h.pod > 1 ? ` ×${h.pod}` : ''}`}</span>;
+}
+
 export function PlayerProfile() {
   const { slug = '' } = useParams();
   const { M, fixtures } = useData();
@@ -106,6 +116,7 @@ export function PlayerProfile() {
               {p.dom && <span className="chip !bg-white/10 !border-white/15 !text-white"><TeamBadge t={p.dom} size={18} className="!rounded-md" />{p.dom.name}</span>}
               {prof?.district && <span className="chip !bg-white/10 !border-white/15 !text-white"><MapPin size={12} />{prof.district}</span>}
               {prof?.natTeam && NAT[prof.natTeam] && !p.intl && <span className="chip !bg-white/10 !border-white/15 !text-white">{NAT[prof.natTeam]}</span>}
+              <QuizBadge k={p.key} />
             </div>
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start"><ThisIsMe p={p} /><CareerCardButton M={M} p={p} C={C} card={data.card} tour={tourNow} /><Link to={`/compare?a=${p.slug}`} className="chip !h-9 !bg-white/10 !border-white/20 !text-white"><Swords size={15} />Compare</Link></div>
           </div>

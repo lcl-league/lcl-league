@@ -33,6 +33,9 @@ create table if not exists public.lcl_quiz_players (
   primary key (event_id, user_id)
 );
 alter table public.lcl_quiz_players enable row level security;
+alter table public.lcl_quiz_players add column if not exists device text;                       -- one phone per player
+alter table public.lcl_quiz_events add column if not exists prizes jsonb not null default '[50, 30, 20]'::jsonb;   -- Gold for 1st, 2nd, 3rd
+alter table public.lcl_quiz_events add column if not exists paid_at timestamptz;
 create table if not exists public.lcl_quiz_bank (
   id bigint generated always as identity primary key,
   q text not null unique, options jsonb not null, answer text not null, level int not null default 2, used int not null default 0
@@ -59,7 +62,7 @@ begin
   select * into e from public.lcl_quiz_events x where x.ends_at > now() - interval '30 minutes' and public.quiz_can_see(x) order by x.starts_at limit 1;
   if e.id is null then return jsonb_build_object('server_now', now()); end if;
   return jsonb_build_object('server_now', now(), 'eligible', public.quiz_eligible(),
-    'event', jsonb_build_object('id', e.id, 'title', e.title, 'starts_at', e.starts_at, 'ends_at', e.ends_at, 'audience', e.audience, 'sessions', e.sessions),
+    'event', jsonb_build_object('id', e.id, 'title', e.title, 'starts_at', e.starts_at, 'ends_at', e.ends_at, 'audience', e.audience, 'sessions', e.sessions, 'prizes', e.prizes),
     'schedule', (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'session', session, 'kind', kind, 't_read', t_read, 't_open', t_open, 't_close', t_close) order by idx), '[]'::jsonb)
                  from public.lcl_quiz_questions where event_id = e.id));
 end $$;
@@ -79,11 +82,14 @@ begin
 end $$;
 
 -- lock in an answer: only while the question is open; points from the server clock
-create or replace function public.quiz_answer(p_event bigint, p_idx int, p_choice text) returns jsonb
+drop function if exists public.quiz_answer(bigint, int, text);
+create or replace function public.quiz_answer(p_event bigint, p_idx int, p_choice text, p_device text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare x public.lcl_quiz_questions; ok boolean; left_ms int; pts int := 0;
 begin
   if not public.quiz_eligible() then raise exception 'Link your player profile to play.'; end if;
+  if p_device is not null and exists (select 1 from public.lcl_quiz_players where event_id = p_event and user_id = auth.uid() and device is not null and device <> p_device) then
+    raise exception 'ANOTHER_PHONE'; end if;
   select * into x from public.lcl_quiz_questions where event_id = p_event and idx = p_idx;
   if x.event_id is null then raise exception 'Question not found.'; end if;
   if now() < x.t_open then raise exception 'Answering opens in a moment.'; end if;
@@ -142,12 +148,17 @@ language sql stable security definer set search_path = public as $$
   group by s.user_id, p.full_name, l.player_name order by 3 desc, 5 asc $$;
 
 -- live: join the quiz screen, keep saying "I'm here", and see how many are online / answering right now
-create or replace function public.quiz_join(p_event bigint) returns void
+drop function if exists public.quiz_join(bigint);
+-- p_take: this phone takes over (the newest phone to join plays; the other one is told to stop)
+create or replace function public.quiz_join(p_event bigint, p_device text default null, p_take boolean default false) returns jsonb
 language plpgsql security definer set search_path = public as $$
+declare d text;
 begin
-  if not public.quiz_eligible() then return; end if;
-  insert into public.lcl_quiz_players (event_id, user_id) values (p_event, auth.uid())
-  on conflict (event_id, user_id) do update set last_seen = now();
+  if not public.quiz_eligible() then return jsonb_build_object('ok', false); end if;
+  insert into public.lcl_quiz_players (event_id, user_id, device) values (p_event, auth.uid(), p_device)
+  on conflict (event_id, user_id) do update set last_seen = now(), device = case when p_take or public.lcl_quiz_players.device is null then excluded.device else public.lcl_quiz_players.device end
+  returning device into d;
+  return jsonb_build_object('ok', true, 'mine', p_device is null or d = p_device);
 end $$;
 create or replace function public.quiz_live(p_event bigint, p_idx int default null) returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -158,6 +169,72 @@ language sql stable security definer set search_path = public as $$
     'names', (select coalesce(jsonb_agg(n), '[]'::jsonb) from (select coalesce(p.full_name, 'Member') n from public.lcl_quiz_players x left join public.profiles p on p.id = x.user_id
               where x.event_id = p_event and x.last_seen > now() - interval '25 seconds' order by x.joined_at limit 60) z)) $$;
 
+-- after the quiz: every question with the right answer and what I picked
+create or replace function public.quiz_review(p_event bigint) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare e public.lcl_quiz_events;
+begin
+  select * into e from public.lcl_quiz_events where id = p_event;
+  if e.id is null or not public.quiz_can_see(e) then raise exception 'Quiz not found.'; end if;
+  if now() < e.ends_at then raise exception 'The answers are shown after the quiz ends.'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('idx', q.idx, 'session', q.session, 'kind', q.kind, 'q', q.q, 'image', q.image, 'options', q.options, 'answer', q.answer,
+      'mine', a.choice, 'away', coalesce(a.away, false), 'points', coalesce(a.points, 0),
+      'right', (select count(*) from public.lcl_quiz_answers z where z.event_id = q.event_id and z.idx = q.idx and z.correct),
+      'answered', (select count(*) from public.lcl_quiz_answers z where z.event_id = q.event_id and z.idx = q.idx and z.choice is not null)) order by q.idx), '[]'::jsonb)
+    from public.lcl_quiz_questions q left join public.lcl_quiz_answers a on a.event_id = q.event_id and a.idx = q.idx and a.user_id = auth.uid()
+    where q.event_id = p_event);
+end $$;
+
+-- final ranking of one quiz: points, then the faster average answer time (tie-breaker)
+create or replace function public.quiz_rank(p_event bigint) returns table (user_id uuid, points int, avg_ms int, rnk int)
+language sql stable security definer set search_path = public as $$
+  select s.user_id, sum(s.points)::int, coalesce(avg(s.ms) filter (where s.correct), 99999)::int,
+    (row_number() over (order by sum(s.points) desc, coalesce(avg(s.ms) filter (where s.correct), 99999)))::int
+  from public.lcl_quiz_answers s where s.event_id = p_event group by s.user_id $$;
+
+-- the season table: every finished quiz night (not admin tests) added together
+create or replace function public.quiz_season() returns table (name text, player text, points int, quizzes int, wins int, podiums int, me boolean)
+language sql stable security definer set search_path = public as $$
+  select coalesce(p.full_name, 'Member'), l.player_name, sum(r.points)::int, count(*)::int, count(*) filter (where r.rnk = 1)::int, count(*) filter (where r.rnk <= 3)::int, r.user_id = auth.uid()
+  from public.lcl_quiz_events e cross join lateral public.quiz_rank(e.id) r
+  left join public.profiles p on p.id = r.user_id left join public.lcl_player_links l on l.user_id = r.user_id and l.status = 'approved'
+  where e.audience = 'all' and e.ends_at < now() group by r.user_id, p.full_name, l.player_name order by 3 desc limit 100 $$;
+
+-- top 3 of every finished quiz night, for the badge on player pages (public)
+create or replace function public.quiz_honours() returns table (player_key text, title text, at timestamptz, rnk int)
+language sql stable security definer set search_path = public as $$
+  select l.player_key, e.title, e.starts_at, r.rnk from public.lcl_quiz_events e cross join lateral public.quiz_rank(e.id) r
+  join public.lcl_player_links l on l.user_id = r.user_id and l.status = 'approved'
+  where e.audience = 'all' and e.ends_at < now() and r.rnk <= 3 and r.points > 0 order by e.starts_at desc $$;
+
+-- prizes: Gold for the top 3, paid automatically a minute after each quiz night ends (cron)
+create or replace function public.lcl_quiz_payout() returns text
+language plpgsql security definer set search_path = public as $$
+declare e public.lcl_quiz_events; r record; amt numeric; n int := 0;
+begin
+  for e in select * from public.lcl_quiz_events where audience = 'all' and paid_at is null and ends_at < now() - interval '1 minute' loop
+    for r in select * from public.quiz_rank(e.id) where rnk <= 3 and points > 0 order by rnk loop
+      amt := coalesce((e.prizes ->> (r.rnk - 1))::numeric, 0);
+      if amt > 0 then
+        perform public.coin_move(r.user_id, amt, 'quiz', e.id);
+        perform public.lcl_notify(r.user_id, 'website', '🧠 You won ' || amt || ' Gold in the Quiz Night!',
+          'You finished ' || case r.rnk when 1 then '1st 🥇' when 2 then '2nd 🥈' else '3rd 🥉' end || ' in ' || e.title || ' with ' || r.points || ' points. Well played!',
+          '#/quiz', 'quizprize:' || e.id || ':' || r.user_id, 'high', true, 'auto');
+        n := n + 1;
+      end if;
+    end loop;
+    update public.lcl_quiz_events set paid_at = now() where id = e.id;
+  end loop;
+  return n || ' prize(s) paid';
+end $$;
+revoke all on function public.lcl_quiz_payout() from public, anon, authenticated;
+select cron.unschedule('lcl-quiz-payout') where exists (select 1 from cron.job where jobname = 'lcl-quiz-payout');
+select cron.schedule('lcl-quiz-payout', '*/5 * * * *', 'select public.lcl_quiz_payout()');
+
+revoke all on function public.quiz_review(bigint), public.quiz_rank(bigint), public.quiz_season() from public, anon;
+grant execute on function public.quiz_review(bigint), public.quiz_season() to authenticated;
+grant execute on function public.quiz_honours() to anon, authenticated;
+
 -- ---------------------------------------------------------------- admins
 create or replace function public.admin_quiz_create(p jsonb) returns bigint
 language plpgsql security definer set search_path = public as $$
@@ -167,8 +244,9 @@ begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
   if t < now() + interval '1 minute' then raise exception 'Start the quiz at least 1 minute from now.'; end if;
   if jsonb_array_length(coalesce(p -> 'questions', '[]'::jsonb)) < 2 then raise exception 'Add some questions first.'; end if;
-  insert into public.lcl_quiz_events (title, starts_at, ends_at, audience, sessions, created_by)
-  values (coalesce(nullif(trim(p ->> 'title'), ''), 'LCL Quiz Night'), t, t, coalesce(p ->> 'audience', 'all'), coalesce(p -> 'sessions', '[]'::jsonb), auth.uid()) returning id into v;
+  insert into public.lcl_quiz_events (title, starts_at, ends_at, audience, sessions, created_by, prizes)
+  values (coalesce(nullif(trim(p ->> 'title'), ''), 'LCL Quiz Night'), t, t, coalesce(p ->> 'audience', 'all'), coalesce(p -> 'sessions', '[]'::jsonb), auth.uid(),
+    coalesce(p -> 'prizes', '[50, 30, 20]'::jsonb)) returning id into v;
   for q in select * from jsonb_array_elements(p -> 'questions') loop
     if jsonb_array_length(q -> 'options') not between 3 and 5 then raise exception 'Question % needs 3 to 5 options.', i + 1; end if;
     if not exists (select 1 from jsonb_array_elements(q -> 'options') o where o ->> 'id' = q ->> 'answer') then raise exception 'Question % has no correct option.', i + 1; end if;
@@ -184,12 +262,13 @@ begin
   return v;
 end $$;
 
-create or replace function public.admin_quiz_events() returns table (id bigint, title text, starts_at timestamptz, ends_at timestamptz, audience text, questions int, players int)
+drop function if exists public.admin_quiz_events();
+create or replace function public.admin_quiz_events() returns table (id bigint, title text, starts_at timestamptz, ends_at timestamptz, audience text, questions int, players int, sessions jsonb, prizes jsonb, paid_at timestamptz)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
   return query select e.id, e.title, e.starts_at, e.ends_at, e.audience, (select count(*)::int from public.lcl_quiz_questions q where q.event_id = e.id),
-    (select count(distinct a.user_id)::int from public.lcl_quiz_answers a where a.event_id = e.id) from public.lcl_quiz_events e order by e.starts_at desc limit 30;
+    (select count(distinct a.user_id)::int from public.lcl_quiz_answers a where a.event_id = e.id), e.sessions, e.prizes, e.paid_at from public.lcl_quiz_events e order by e.starts_at desc limit 30;
 end $$;
 
 create or replace function public.admin_quiz_delete(p_id bigint) returns void
@@ -216,12 +295,12 @@ language plpgsql stable security definer set search_path = public as $$
 begin if not public.is_admin() then raise exception 'Admins only.'; end if;
   return (select coalesce(jsonb_object_agg(category, n), '{}'::jsonb) from (select category, count(*) n from public.lcl_quiz_bank group by category) x); end $$;
 
-revoke all on function public.quiz_join(bigint), public.quiz_live(bigint, int) from public, anon;
-grant execute on function public.quiz_join(bigint), public.quiz_live(bigint, int) to authenticated;
-revoke all on function public.quiz_eligible(), public.quiz_can_see(public.lcl_quiz_events), public.quiz_next(), public.quiz_question(bigint, int), public.quiz_answer(bigint, int, text),
+revoke all on function public.quiz_join(bigint, text, boolean), public.quiz_live(bigint, int) from public, anon;
+grant execute on function public.quiz_join(bigint, text, boolean), public.quiz_live(bigint, int) to authenticated;
+revoke all on function public.quiz_eligible(), public.quiz_can_see(public.lcl_quiz_events), public.quiz_next(), public.quiz_question(bigint, int), public.quiz_answer(bigint, int, text, text),
   public.quiz_away(bigint, int), public.quiz_reveal(bigint, int), public.quiz_board(bigint), public.admin_quiz_create(jsonb), public.admin_quiz_events(),
   public.admin_quiz_delete(bigint), public.admin_quiz_bank_pick(int, text), public.admin_quiz_bank_count(), public.admin_quiz_bank_counts() from public, anon;
-grant execute on function public.quiz_eligible(), public.quiz_next(), public.quiz_question(bigint, int), public.quiz_answer(bigint, int, text),
+grant execute on function public.quiz_eligible(), public.quiz_next(), public.quiz_question(bigint, int), public.quiz_answer(bigint, int, text, text),
   public.quiz_away(bigint, int), public.quiz_reveal(bigint, int), public.quiz_board(bigint), public.admin_quiz_create(jsonb), public.admin_quiz_events(),
   public.admin_quiz_delete(bigint), public.admin_quiz_bank_pick(int, text), public.admin_quiz_bank_count(), public.admin_quiz_bank_counts() to authenticated;
 

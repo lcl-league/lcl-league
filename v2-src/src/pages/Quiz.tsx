@@ -5,7 +5,8 @@ import { useData } from '../lib/data';
 import { useMyLink } from '../components/PlayerLink';
 import { PageHead } from '../components/ui';
 import QuizGame from '../components/QuizGame';
-import { DEMO_CRICKET, demoAdapter, loadQuiz, type Adapter } from '../lib/quiz';
+import { DEMO_CRICKET, demoAdapter, loadQuiz, quizPublic, type Adapter } from '../lib/quiz';
+import { P, photoOf } from '../lib/data';
 import { makeLclQuestions } from '../lib/quizgen';
 
 // LCL Quiz Night: a live quiz everyone plays at the same time — session 1 LCL, session 2 real cricket.
@@ -29,11 +30,15 @@ export default function Quiz() {
   // how many are in the lobby / playing right now
   const [lv, setLv] = useState<{ online: number } | null>(null);
   useEffect(() => { if (!a || play) return; const ev = a.ev; if (Date.now() < ev.starts - 15 * 60e3 || Date.now() > ev.ends) return; const f = () => a.live(null).then(setLv).catch(() => { }); f(); const t = setInterval(f, 5000); return () => clearInterval(t); }, [a, play]);
+  // season leaderboard: points from every quiz night so far
+  const [season, setSeason] = useState<Awaited<ReturnType<typeof quizPublic.season>>>([]);
+  useEffect(() => { quizPublic.season().then(setSeason); }, [play]);
+  const photoFor = (name: string, player: string | null) => { if (!M || !player) return null; const p = P(M, player); return p ? photoOf(M, p) : null; };
   const who = `${profile?.full_name || 'LCL member'} · ${String(profile?.mobile || '').slice(-4)}`;
   // admins: a demo with real LCL questions and sample cricket questions, on this phone only
   const demo = useMemo(() => sp.get('demo') === '1' && isAdmin && M ? demoAdapter([...makeLclQuestions(M, s09, [], 4).map(q => ({ ...q, session: 1 })), ...DEMO_CRICKET], profile?.full_name || 'You') : null, [sp, isAdmin, M]);
-  if (demo) return <QuizGame a={demo} who={who} onExit={() => setSp({})} />;
-  if (a && play) return <QuizGame a={a} who={who} onExit={() => { setPlay(false); loadQuiz().then(setA); }} />;
+  if (demo) return <QuizGame a={demo} who={who} photoFor={photoFor} onExit={() => setSp({})} />;
+  if (a && play) return <QuizGame a={a} who={who} photoFor={photoFor} onExit={() => { setPlay(false); loadQuiz().then(setA); }} />;
 
   const st = !session ? 'out' : !ready ? 'wait' : link?.status === 'approved' || isAdmin ? 'ok' : link?.status === 'pending' ? 'pending' : 'none';
   const ev = a?.ev, live = ev && now >= ev.starts - 10 * 60e3 && now < ev.ends + 5e3, over = ev && now >= ev.ends;
@@ -47,9 +52,10 @@ export default function Quiz() {
       <div className="eyebrow">{over ? 'Finished' : live ? 'Starting now' : 'Next quiz'}{ev.audience === 'admins' ? ' · admins-only test' : ''}</div>
       <h2 className="mt-1 font-disp text-[30px] font-extrabold uppercase leading-tight">{ev.title}</h2>
       <p className="mt-1 text-[14px] text-sub">{when(ev.starts)} · about {Math.round((ev.ends - ev.starts) / 60e3)} minutes</p>
+      {ev.audience === 'all' && ev.prizes?.some(Boolean) && <div className="mt-3 inline-flex flex-wrap justify-center gap-2 text-[13.5px] font-bold">{['🥇', '🥈', '🥉'].map((m, i) => ev.prizes[i] ? <span key={m} className="rounded-full bg-gold/15 px-3 py-1 text-gold">{m} {ev.prizes[i]} Gold</span> : null)}</div>}
       {!over && <div className="score mt-4 text-[44px] text-gold">{now < ev.starts ? left(ev.starts - now) : 'LIVE'}</div>}
       {lv && !over && <div className="mt-1 text-[14px] font-semibold text-pitch">👥 {lv.online} online {now < ev.starts ? 'in the lobby' : 'playing now'}</div>}
-      <div className="mt-4">{over ? <button className="btn-gold" onClick={() => setPlay(true)}>See the results</button>
+      <div className="mt-4">{over ? <button className="btn-gold" onClick={() => setPlay(true)}>See the results & answers</button>
         : st !== 'ok' ? <p className="text-[13.5px] text-sub">Link your player profile to take part.</p>
         : live ? <button className="btn-gold h-12 px-8 text-[16px]" onClick={() => { try { document.documentElement.requestFullscreen?.(); } catch { /* */ } setPlay(true); }}>Join the quiz</button>
         : <p className="text-[13.5px] text-sub">The <b className="text-ink">Join</b> button appears 10 minutes before the start. You’ll get a notification.</p>}</div>
@@ -64,6 +70,15 @@ export default function Quiz() {
       {st === 'ok' && <span className="shrink-0 rounded-xl bg-pitch/15 px-4 py-2.5 text-[14px] font-bold text-pitch">✓ You're ready{link?.player_name ? ` — ${link.player_name}` : ''}</span>}
     </div>
 
+    {season.length > 0 && <div className="card card-pad">
+      <div className="eyebrow">🏆 Quiz season leaderboard</div>
+      <p className="mt-0.5 text-[12.5px] text-mute">Points from every Quiz Night so far. The top 3 of each night get a 🧠 badge on their player page.</p>
+      <div className="mt-2 divide-y divide-line/60">{season.slice(0, 15).map((r, i) => <div key={i} className={`flex items-center gap-3 py-2 ${r.me ? 'text-gold' : ''}`}>
+        <span className="w-6 text-center font-bold text-mute">{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
+        <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{r.name}{r.me ? ' (you)' : ''}</b><span className="text-[11.5px] text-mute">{r.player ? `${r.player} · ` : ''}{r.quizzes} {r.quizzes === 1 ? 'quiz' : 'quizzes'}{r.wins ? ` · ${r.wins} ${r.wins === 1 ? 'win' : 'wins'}` : ''}{r.podiums ? ` · ${r.podiums} top-3` : ''}</span></span>
+        <span className="score text-[19px] text-gold">{r.points}</span></div>)}</div>
+    </div>}
+
     <div className="eyebrow">Rounds — each quiz night picks some of these</div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ROUNDS.map(([i, t, d]) => <div key={t} className="card p-5"><div className="text-[38px] leading-none">{i}</div><h3 className="mt-3 font-disp text-[24px] font-bold uppercase">{t}</h3><p className="mt-1 text-[13.5px] text-sub">{d}</p></div>)}</div>
 
@@ -76,6 +91,8 @@ export default function Quiz() {
         <li>⏱️ One or more rounds with a short break between them — all done within 15 minutes.</li>
         <li>🚫 Leaving the quiz screen (another app or tab) scores 0 for that question.</li>
         <li>🔒 Your name is printed across every question, and options are in a different order on every phone.</li>
+        <li>📱 One phone per player — if you join on a second phone, the first one stops.</li>
+        <li>🤝 Same points? The faster average answer time wins. Prizes are paid in Gold automatically.</li>
       </ul>
       {isAdmin && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"><button className="btn-gold btn-sm" disabled={!M} onClick={() => setSp({ demo: '1' })}>▶ Try the demo (admins)</button><Link to="/admin" className="btn-ghost btn-sm">Schedule a quiz night</Link>
         {loaded && a === undefined && <span className="text-[12px] text-gold">Run supabase/quiz.sql to turn on Quiz Night.</span>}</div>}
