@@ -10,6 +10,18 @@ import { Avatar, Empty, FormStrip, LiveDot, Loading, More, Pill, PlayerLink, Pit
 import { FixtureCard, MatchCard } from '../components/cards';
 import { InstallBanner } from '../components/Install';
 import { useMatchDay } from './Today';
+import { auctionApi, type AListItem } from '../lib/auction';
+
+// WATCH LIVE AUCTION: shown on the home page while an auction is live or its waiting room is open
+function AuctionLiveBanner() {
+  const { session } = useAuth(); const [x, setX] = useState<AListItem | null>(null);
+  useEffect(() => { if (!session) return; const f = () => auctionApi.list().then(L => setX((L || []).find(a => a.status === 'live') || (L || []).find(a => a.status === 'waiting' && a.mode === 'real') || null)).catch(() => { }); f(); const t = setInterval(f, 30000); return () => clearInterval(t); }, [session]);
+  if (!x) return null;
+  const live = x.status === 'live';
+  return <Link to={`/auction-center/${x.id}`} className={`flex items-center gap-3 rounded-2xl border-2 p-4 ${live ? 'border-red/60 bg-[linear-gradient(120deg,#3a1020,#0b1328)]' : 'border-gold/50 bg-[linear-gradient(120deg,#2a2210,#0b1328)]'}`}>
+    <span className="text-[30px]">🔨</span><span className="min-w-0 flex-1"><span className={`block text-[11px] font-bold uppercase tracking-[.2em] ${live ? 'text-red' : 'text-gold'}`}>{live ? '● Live auction' : 'Auction waiting room open'}</span><b className="block truncate text-[17px]">{x.name}</b></span>
+    <span className="btn-gold btn-sm shrink-0">{x.my_team ? 'Bid now' : live ? 'Watch live auction' : 'Join'}</span></Link>;
+}
 import { isOpen, lockAt } from '../lib/games';
 
 export default function Home() {
@@ -48,6 +60,7 @@ export default function Home() {
   return (
     <div className="space-y-8">
       <InstallBanner />
+      <AuctionLiveBanner />
       {/* games: one tap from the home page */}
       <MatchDayBanner />
       <div className="grid grid-cols-4 gap-2">{([['/today', '🏏', 'Match Day'], ['/fantasy?tab=gold', '🪙', 'Gold'], ['/fantasy', '⭐', 'Fantasy'], ['/play', '🎯', 'Predict']] as const).map(([to, i, l], k) =>

@@ -108,3 +108,12 @@ html, body { overflow-x: clip; }
 
 /* quiz screen: no selecting, copying or long-press menus on questions */
 .quiz-shield, .quiz-shield * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* Auction Center */
+@keyframes auc-pop { 0% { opacity: 0; transform: scale(.6) rotate(-4deg); } 60% { opacity: 1; transform: scale(1.06) rotate(1deg); } 100% { transform: none; } }
+.auc-pop { animation: auc-pop .55s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes auc-bump { 0% { transform: scale(1.35); color: #fff; } 100% { transform: none; } }
+.auc-bump { display: inline-block; animation: auc-bump .45s ease-out; }
+@keyframes auc-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+.auc-in:first-child { animation: auc-in .35s ease-out; }
+@media print { header, nav, footer, .no-print, .cp-fab { display: none !important; } }

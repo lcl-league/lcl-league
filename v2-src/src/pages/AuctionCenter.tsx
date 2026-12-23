@@ -1,0 +1,53 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Gavel, Plus } from 'lucide-react';
+import { useAuth } from '../lib/auth';
+import { auctionApi, type AListItem } from '../lib/auction';
+import { Empty, Loading, PageHead } from '../components/ui';
+import { AuctionEditor } from '../components/AuctionAdmin';
+
+// LCL Auction Center: every auction (live, upcoming, practice, finished). Admins create new ones here.
+const when = (iso: string | null) => iso ? new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Date to be announced';
+
+export function AuctionNew() {
+  const nav = useNavigate(); const { isAdmin } = useAuth();
+  if (!isAdmin) return <Empty title="Admins only" icon="🔒" />;
+  return <div className="space-y-4"><PageHead eyebrow="Auction Center · admins" title="New auction" sub="Choose the teams and their captains, the players, the money and the timer. You can change everything until the auction starts." />
+    <AuctionEditor onSaved={id => nav(`/auction-center/${id}?tab=admin`)} /></div>;
+}
+
+export default function AuctionCenter() {
+  const { session, isAdmin } = useAuth();
+  const [L, setL] = useState<AListItem[] | null | undefined>(null);
+  useEffect(() => { if (!session) return; auctionApi.list().then(setL); const t = setInterval(() => auctionApi.list().then(setL), 15000); return () => clearInterval(t); }, [session]);
+  const head = <PageHead eyebrow="LCL" title="Auction Center" sub="Live player auctions: captains bid from their phones, admins run the show, and everyone watches every bid live.">
+    {isAdmin && <Link to="/auction-center/new" className="btn-gold"><Plus size={16} /> New auction</Link>}</PageHead>;
+  if (!session) return <div className="space-y-4">{head}<Empty title="Sign in to watch auctions" icon="🔨"><Link to="/account" className="btn-gold mt-3">Sign in</Link></Empty></div>;
+  if (L === null) return <div className="space-y-4">{head}<Loading /></div>;
+  if (L === undefined) return <div className="space-y-4">{head}<Empty title="Auction Center is being set up" icon="🔨">{isAdmin ? 'Run supabase/auction.sql in Supabase to turn it on.' : 'Check back soon.'}</Empty></div>;
+  const live = L.filter(x => x.status === 'live'), up = L.filter(x => x.status === 'waiting' || x.status === 'draft'), done = L.filter(x => x.status === 'completed');
+  const Row = ({ x }: { x: AListItem }) => <Link to={`/auction-center/${x.id}`} className={`card flex items-center gap-3 p-4 transition hover:border-gold/60 ${x.status === 'live' ? 'border-red/50' : ''}`}>
+    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><Gavel size={22} /></span>
+    <span className="min-w-0 flex-1"><b className="block truncate text-[16px]">{x.name}</b>
+      <span className="block text-[12.5px] text-sub">{x.mode === 'mock' ? '🧪 Practice · ' : ''}{x.status === 'draft' ? 'Being set up (admins only) · ' : ''}{when(x.starts_at)} · {x.teams} teams · {x.players} players{x.status === 'completed' ? ` · ${x.sold} sold` : ''}</span>
+      {x.my_team && <span className="mt-0.5 block text-[12.5px] font-bold text-pitch">You bid for {x.my_team}</span>}</span>
+    {x.status === 'live' ? <span className="rounded-full bg-red px-3 py-1 text-[12px] font-bold text-white">{x.paused ? 'PAUSED' : '● LIVE'}</span> : x.status === 'waiting' ? <span className="rounded-full bg-gold/20 px-3 py-1 text-[12px] font-bold text-gold">Waiting room</span> : null}
+  </Link>;
+  return <div className="space-y-5">
+    {head}
+    {live.map(x => <Link key={x.id} to={`/auction-center/${x.id}`} className="block rounded-3xl border-2 border-red/60 bg-[linear-gradient(160deg,#3a1020,#0b1328)] p-5 text-center shadow-xl">
+      <div className="text-[12px] font-bold uppercase tracking-[.3em] text-red">● Live now</div><div className="mt-1 font-disp text-[30px] font-extrabold uppercase">{x.name}</div>
+      <span className="btn-gold mt-3 inline-flex">{x.my_team ? `Bid for ${x.my_team}` : 'Watch live auction'}</span></Link>)}
+    {up.length > 0 && <section className="space-y-2"><div className="eyebrow">Upcoming</div>{up.map(x => <Row key={x.id} x={x} />)}</section>}
+    {done.length > 0 && <section className="space-y-2"><div className="eyebrow">Results & history</div>{done.map(x => <Row key={x.id} x={x} />)}</section>}
+    {!L.length && <Empty title="No auctions yet" icon="🔨">{isAdmin ? 'Create the first one with New auction. Try a practice auction first so captains learn BID and LEAVE BID.' : 'The next auction will appear here.'}</Empty>}
+    <div className="card card-pad"><div className="eyebrow">How it works</div><ul className="mt-2 grid gap-1.5 text-[13.5px] text-sub sm:grid-cols-2">
+      <li>📱 Captains chosen by the admins bid from their phones with two buttons: <b className="text-ink">BID</b> and <b className="text-ink">LEAVE BID</b>.</li>
+      <li>💰 Every bid adds a fixed amount — nobody types a price. Budgets and squad sizes are checked by the server.</li>
+      <li>⏱️ The countdown restarts after every bid. When it runs out, the player is SOLD to the highest bid (or UNSOLD).</li>
+      <li>📺 Members watch live; the TV screen is made for a big screen or projector.</li>
+      <li>🧪 Practice auctions let captains learn — they never change official results.</li>
+      <li>📜 Every bid and every admin action is recorded and can be exported.</li>
+    </ul></div>
+  </div>;
+}

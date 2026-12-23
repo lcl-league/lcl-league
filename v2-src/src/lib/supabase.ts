@@ -1,7 +1,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 
 // Same Supabase project and accounts as the current LCL website (config.js). The publishable key is meant to be public.
-export const SB_URL = 'https://irowyqudtcthbgjciguy.supabase.co';
+export const SB_URL = (import.meta.env.VITE_SB_URL as string) || 'https://irowyqudtcthbgjciguy.supabase.co';   // VITE_SB_URL: local test copy only
 const SB_KEY = 'sb_publishable_hy_BLGeyceUp1kid2i-sJA_kuqEPirp';
 export const NOMAIL = '@members.lcl-league.netlify.app';
 
