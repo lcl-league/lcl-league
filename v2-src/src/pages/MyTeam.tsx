@@ -1,3 +1,4 @@
+import { MatchPreview } from '../components/Insights';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -55,6 +56,7 @@ export default function MyTeam() {
     <Section title="Next match" eyebrow={next ? new Date(next.start).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}>
       {!next ? <div className="card card-pad text-[13px] text-mute">No match scheduled yet.</div> : <div className="card card-pad space-y-3">
         <div className="flex items-center gap-3">{T && <TeamBadge t={T} size={40} />}<span className="score text-[18px] text-mute">VS</span>{O && <TeamBadge t={O} size={40} />}<b className="min-w-0 flex-1 truncate text-[15px]">{O?.name || oppRaw}</b></div>
+        <MatchPreview a={next.a} b={next.b} compact />
         {R.me && <div className="rounded-xl bg-card2 p-3">
           <div className="text-[13px] font-semibold">Can you play? {mine && <span className="text-gold">You said: {ST[mine.status][0]} {ST[mine.status][1]}</span>}</div>
           <div className="mt-2 grid grid-cols-3 gap-2">{(['yes', 'maybe', 'no'] as const).map(k => <button key={k} disabled={!!busy} onClick={() => say(k)} className={`chip !h-11 !justify-center ${mine?.status === k ? '!border-gold !bg-gold/15 !text-gold' : ''}`}>{busy === k ? <Loader2 size={14} className="animate-spin" /> : ST[k][0]} {ST[k][1]}</button>)}</div>

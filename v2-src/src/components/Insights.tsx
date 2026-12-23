@@ -1,0 +1,204 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { LCL, useData, type Model } from '../lib/data';
+import { dfmt } from '../lib/format';
+import { Avatar, Empty, Loading, PageHead, PlayerLink, Section, TeamBadge } from './ui';
+
+// Features computed by the stats engine: match preview, record watch, streaks, ducks, series trophies,
+// the top-4 race, profile badges, rank history and the "how rankings work" page.
+
+const plink = (p: any, name?: string) => p ? <PlayerLink p={p} /> : <span>{name}</span>;
+
+// ---------------- 1. match preview ----------------
+export function MatchPreview({ a, b, compact = false }: { a: string; b: string; compact?: boolean }) {
+  const { M } = useData(); const [open, setOpen] = useState(!compact);
+  const P = useMemo(() => M && open ? LCL.matchPreview(M, a, b) : null, [M, a, b, open]);
+  if (!M) return null;
+  if (!open) return <button className="btn-ghost btn-sm w-full" onClick={() => setOpen(true)}>📋 Match preview</button>;
+  if (!P) return null;
+  if (!P.played) return <div className="rounded-xl bg-card2 p-3 text-[12.5px] text-mute">First meeting between these teams in LCL scorecards.</div>;
+  const [A, B] = [P.A, P.B];
+  const side = (n: string) => <div className="min-w-0 flex-1">
+    <div className="text-[10.5px] font-bold uppercase tracking-wider text-mute">Top batters v them</div>
+    {(P.bat[n] || []).slice(0, 3).map((x: any, i: number) => <div key={i} className="flex justify-between gap-2 text-[12.5px]"><span className="truncate">{plink(x.p, x.name)}</span><span className="shrink-0 text-sub">{x.r}</span></div>)}
+    <div className="mt-1.5 text-[10.5px] font-bold uppercase tracking-wider text-mute">Top bowlers v them</div>
+    {(P.bowl[n] || []).slice(0, 3).map((x: any, i: number) => <div key={i} className="flex justify-between gap-2 text-[12.5px]"><span className="truncate">{plink(x.p, x.name)}</span><span className="shrink-0 text-sub">{x.w} wkts</span></div>)}
+  </div>;
+  return <div className="space-y-2 rounded-xl bg-card2 p-3">
+    <div className="flex items-center justify-between text-[12.5px]"><b>Head to head</b><span className="text-sub">{A} <b className="text-ink">{P.winsA}</b> – <b className="text-ink">{P.winsB}</b> {B}{P.other ? ` · ${P.other} other` : ''}</span></div>
+    {P.streak && P.streak.n >= 2 && <div className="text-[12px] text-gold">🔥 {P.streak.team} have won the last {P.streak.n} meetings</div>}
+    {P.full > 0 && <div className="flex gap-3">{side(A)}{side(B)}</div>}
+    {P.duels.length > 0 && <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-mute">Key battles</div>{P.duels.slice(0, 3).map((d: any, i: number) => <div key={i} className="text-[12.5px]">{plink(d.bp, d.bowler)} has dismissed {plink(d.p, d.batter)} <b>{d.n}×</b></div>)}</div>}
+    {P.last.length > 0 && <div className="text-[11.5px] text-mute">Last meeting: {P.last[0].text} ({dfmt(P.last[0].date)})</div>}
+  </div>;
+}
+
+// ---------------- 2. record watch ----------------
+export function useRecordWatch(n = 12) { const { M } = useData(); return useMemo(() => M ? LCL.recordWatch(M, n) : [], [M, n]); }
+const watchText = (r: any) => r.kind === 'mark' ? `needs ${r.need} for ${r.target.toLocaleString('en-IN')} ${r.l}` : `is ${r.need} ${r.l} from the all-time lead (${r.leader.name})`;
+export function RecordWatch({ max = 6 }: { max?: number }) {
+  const W = useRecordWatch(max); if (!W.length) return null;
+  return <Section title="🎯 Record watch" eyebrow="Milestones within reach">
+    <div className="card divide-y divide-line/70">{W.map((r: any, i: number) => <Link key={i} to={`/players/${r.p.slug}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2"><Avatar p={r.p} size={34} /><span className="min-w-0 flex-1 text-[13.5px]"><b>{r.p.name}</b> {watchText(r)}</span></Link>)}</div>
+  </Section>;
+}
+export function PlayerWatch({ p }: { p: any }) {
+  const W = useRecordWatch(60).filter((r: any) => r.p === p); if (!W.length) return null;
+  return <div className="card border-gold/40 bg-gold/10 p-3 text-[13px]">🎯 {W.map((r: any, i: number) => <span key={i} className="mr-3">{p.name} {watchText(r)}</span>)}</div>;
+}
+
+// ---------------- 3. hot streaks ----------------
+const KEYS = ['b30', 'b50', 'w1', 'w2', 'win'];
+export function useStreaks() {
+  const { M } = useData();
+  return useMemo(() => { if (!M) return null; const S = LCL.playerStreaks(M), T = LCL.teamStreaks(M, 'all');
+    const defs = S.defs as any[]; const hot = KEYS.flatMap(k => (S.board(k, 'active') as any[]).slice(0, 4).map(r => ({ ...r, def: defs.find(d => d.k === k) }))).sort((a, b) => b.len - a.len);
+    const teams = (T.rows as any[]).filter(r => r.win.cur && r.win.cur.len >= 2).sort((a, b) => b.win.cur.len - a.win.cur.len);
+    return { S, defs, hot, teams }; }, [M]);
+}
+export function HotStreaks({ max = 6 }: { max?: number }) {
+  const H = useStreaks(); if (!H || (!H.hot.length && !H.teams.length)) return null;
+  return <Section title="🔥 On fire" eyebrow="Streaks still running" action={<Link to="/streaks" className="text-[12.5px] font-semibold text-gold">All streaks ›</Link>}>
+    <div className="grid gap-2 sm:grid-cols-2">
+      {H.hot.slice(0, max).map((r: any, i: number) => <Link key={i} to={`/players/${r.p.slug}`} className="card flex items-center gap-3 p-3 hover:border-gold/50"><Avatar p={r.p} size={36} /><span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.p.name}</b><span className="text-[12px] text-sub">{r.def.label}: {r.len} {r.def.unit} in a row</span></span><span className="score text-[22px] text-gold">{r.len}</span></Link>)}
+      {H.teams.slice(0, 2).map((r: any) => <Link key={r.t.code} to={`/teams/${r.t.id}`} className="card flex items-center gap-3 p-3 hover:border-gold/50"><TeamBadge t={r.t} size={36} /><span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.t.name}</b><span className="text-[12px] text-sub">{r.win.cur.len} wins in a row</span></span><span className="score text-[22px] text-gold">{r.win.cur.len}</span></Link>)}
+    </div>
+  </Section>;
+}
+export function StreaksPage() {
+  const H = useStreaks(); const [k, setK] = useState('b30'), [mode, setMode] = useState<'active' | 'best'>('active');
+  if (!H) return <Loading />;
+  const rows = (H.S.board(k, mode) as any[]).slice(0, 30), def = H.defs.find((d: any) => d.k === k);
+  return <div className="space-y-5">
+    <PageHead eyebrow="Statistics" title="Streaks" sub="Players and teams on a run — streaks still going, and the best ever." />
+    <div className="flex flex-wrap gap-2"><select className="select h-10" value={k} onChange={e => setK(e.target.value)} aria-label="Streak">{H.defs.map((d: any) => <option key={d.k} value={d.k}>{d.label}</option>)}</select>
+      <div className="seg"><button aria-pressed={mode === 'active'} onClick={() => setMode('active')}>Still going</button><button aria-pressed={mode === 'best'} onClick={() => setMode('best')}>Best ever</button></div></div>
+    {!rows.length ? <Empty title="No streaks here yet" icon="🔥" /> : <div className="card divide-y divide-line/70">{rows.map((r: any, i: number) => <Link key={i} to={`/players/${r.p.slug}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2"><span className="w-5 text-center text-[13px] font-bold text-mute">{i + 1}</span><Avatar p={r.p} size={34} /><span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.p.name}</b><span className="text-[11.5px] text-mute">{dfmt(r.from.date)} – {mode === 'active' ? 'now' : dfmt(r.to.date)}</span></span><span className="score text-[20px] text-gold">{r.len}</span><span className="w-14 text-[11px] text-mute">{def?.unit}</span></Link>)}</div>}
+    <Section title="Team winning runs" eyebrow="Still going">{H.teams.length ? <div className="card divide-y divide-line/70">{H.teams.map((r: any) => <Link key={r.t.code} to={`/teams/${r.t.id}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2"><TeamBadge t={r.t} size={30} /><span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{r.t.name}</span><span className="score text-[20px] text-gold">{r.win.cur.len}</span></Link>)}</div> : <div className="card card-pad text-[13px] text-mute">No team is on a winning run of 2 or more.</div>}</Section>
+  </div>;
+}
+
+// ---------------- 4. duck club ----------------
+export function DucksPage() {
+  const { M } = useData(); const D = useMemo(() => M ? LCL.ducks(M) : null, [M]);
+  if (!M || !D) return <Loading />;
+  const most = D.mostDucks().slice(0, 15), gold = D.mostGolden().slice(0, 10), recent = D.list.slice(-10).reverse();
+  const who = (o: any) => o.ref.p ? <PlayerLink p={o.ref.p} /> : o.ref.name;
+  return <div className="space-y-5">
+    <PageHead eyebrow="Just for fun" title="🦆 Duck club" sub="Out for nought. A golden duck is out first ball. Every great batter has a few!" />
+    <div className="grid gap-4 md:grid-cols-2">
+      <Section title="Most ducks"><div className="card divide-y divide-line/70">{most.map((o: any, i: number) => <div key={i} className="flex items-center gap-3 px-3 py-2 text-[13.5px]"><span className="w-5 text-center font-bold text-mute">{i + 1}</span><span className="min-w-0 flex-1 truncate">{who(o)}</span><span className="text-sub">{o.d} in {o.inns} inns</span></div>)}</div></Section>
+      <Section title="Most golden ducks"><div className="card divide-y divide-line/70">{gold.map((o: any, i: number) => <div key={i} className="flex items-center gap-3 px-3 py-2 text-[13.5px]"><span className="w-5 text-center font-bold text-mute">{i + 1}</span><span className="min-w-0 flex-1 truncate">{who(o)}</span><span className="text-sub">{o.g} 🥇🦆</span></div>)}</div></Section>
+    </div>
+    <Section title="Latest ducks"><div className="card divide-y divide-line/70">{recent.map((o: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(o.m.id)}`} className="flex items-center gap-3 px-3 py-2 text-[13px] hover:bg-card2"><span>{o.golden ? '🥇🦆' : '🦆'}</span><span className="min-w-0 flex-1 truncate"><b>{o.ref.name}</b> v {o.opp?.name}{o.bowler ? ` · b ${o.bowler}` : ''}</span><span className="text-mute">{dfmt(o.m.date)}</span></Link>)}</div></Section>
+  </div>;
+}
+
+// ---------------- 5. series trophies ----------------
+export function TrophiesPage() {
+  const { M } = useData(); const T = useMemo(() => M ? LCL.seriesTrophies(M) : null, [M]);
+  if (!M || !T) return <Loading />;
+  const fmtN = (f: string) => ({ T20: 'T20I', Club: 'LCL' } as any)[f] || f;
+  return <div className="space-y-5">
+    <PageHead eyebrow="History" title="Series trophies" sub="Every bilateral series trophy: how many series each side has won, and who holds it now in each format." />
+    {!T.list.length ? <Empty title="No series trophies yet" icon="🏆" /> : <div className="grid gap-3 md:grid-cols-2">{T.list.map((x: any) => <div key={x.key} className="card p-3">
+      <div className="flex items-center gap-2"><TeamBadge t={x.a} size={32} /><b className="min-w-0 flex-1 text-center text-[14px] leading-tight">{x.name}</b><TeamBadge t={x.b} size={32} /></div>
+      <div className="mt-2 text-center text-[11.5px] text-mute">{x.editions.length} edition{x.editions.length === 1 ? '' : 's'}{x.editions.some((e: any) => e.live) ? ' · one in progress' : ''}</div>
+      <div className="mt-2 divide-y divide-line/60">{Object.values(x.tally).map((o: any) => <div key={o.f} className="flex items-center gap-2 py-1.5 text-[12.5px]"><span className="w-12 font-bold text-mute">{fmtN(o.f)}</span><span className="flex-1 text-center">{x.a.code} <b>{o.a.w}</b> – <b>{o.b.w}</b> {x.b.code}{o.a.d ? ` · ${o.a.d} drawn` : ''}</span><span className="w-28 truncate text-right text-gold">{x.holder[o.f] ? `🏆 ${x.holder[o.f].name}` : '—'}</span></div>)}</div>
+    </div>)}</div>}
+  </div>;
+}
+
+// ---------------- 6. what each team needs (top 4) ----------------
+export function TopFourRace({ table, left, win }: { table: any[]; left: { a: any; b: any }[]; win: number }) {
+  if (!table.length || table.length <= 4) return null;
+  const games = (t: any) => left.filter(g => g.a === t || g.b === t).length;
+  const rows = table.map(r => ({ ...r, g: games(r.t), max: r.pts + games(r.t) * win }));
+  const status = (r: any) => {
+    const others = rows.filter(o => o !== r);
+    if (others.filter(o => o.pts > r.max).length >= 4) return { k: 'out', t: 'Out of the top 4' };
+    if (others.filter(o => o.max >= r.pts).length <= 3) return { k: 'in', t: 'Top 4 certain' };
+    for (let k = 1; k <= r.g; k++) { const p = r.pts + k * win; if (others.filter(o => o.max >= p).length <= 3) return { k: 'race', t: `${k} more win${k > 1 ? 's' : ''} make${k > 1 ? '' : 's'} it certain` }; }
+    return { k: 'race', t: r.g ? 'Needs help from other results' : 'Waiting on other results' };
+  };
+  const tone: Record<string, string> = { in: 'text-pitch', out: 'text-red', race: 'text-gold' };
+  return <Section title="What each team needs" eyebrow={`${left.length} league match${left.length === 1 ? '' : 'es'} left · ${win} points a win`}>
+    <div className="card divide-y divide-line/60">{rows.map((r, i) => { const s = status(r); return <div key={r.t.code} className="flex items-center gap-2.5 px-3 py-2"><span className="w-5 text-center text-[13px] font-bold text-mute">{i + 1}</span><TeamBadge t={r.t} size={30} /><span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.t.name}</b><span className="block text-[11.5px] text-mute">{r.pts} pts · {r.g} to play · can reach {r.max}</span><span className={`block text-[12.5px] font-semibold ${tone[s.k]}`}>{s.t}</span></span></div>; })}</div>
+    <p className="mt-1 text-[11.5px] text-mute">Worked out on points only. Teams level on points are split by net run rate, so a team can also get in with fewer wins.</p>
+  </Section>;
+}
+
+// ---------------- 16. badges ----------------
+const BADGES: [string, string, (e: any) => boolean][] = [['debut', '🌱 Debut', e => e.k === 'debut'], ['win', '✅ First win', e => e.k === 'win'], ['f50', '5️⃣0️⃣ First fifty', e => e.k === 'f50'], ['f100', '💯 First hundred', e => e.k === 'f100'],
+  ['w1', '🎯 First wicket', e => e.k === 'w1'], ['w5', '🖐️ Five-for', e => e.k === 'w5'], ['potm', '⭐ Player of the Match', e => e.k === 'potm'], ['capt', '©️ Captain', e => e.k === 'capt'], ['final', '🏟️ Played a final', e => e.k === 'final'], ['title', '🏆 Champion', e => e.k === 'title']];
+export function BadgeShelf({ p }: { p: any }) {
+  const { M } = useData();
+  const B = useMemo(() => { if (!M) return []; const ev = LCL.timeline(M, p) as any[];
+    const out: { t: string; d: string; n?: number }[] = [];
+    BADGES.forEach(([, t, f]) => { const hits = ev.filter(f); if (hits.length) out.push({ t, d: hits[0].d, n: hits.length > 1 ? hits.length : undefined }); });
+    ev.filter(e => e.k === 'mr' || e.k === 'mw' || e.k === 'mm').forEach(e => out.push({ t: `${e.k === 'mr' ? '🏏' : e.k === 'mw' ? '🎳' : '📅'} ${e.t}`, d: e.d }));
+    return out; }, [M, p]);
+  if (!B.length) return null;
+  return <Section title="Badges" eyebrow={`${B.length} earned`}><div className="flex flex-wrap gap-2">{B.map((b, i) => <span key={i} title={`Earned ${dfmt(b.d)}`} className="rounded-xl border border-gold/30 bg-gold/10 px-2.5 py-1.5 text-[12.5px]"><b>{b.t}</b>{b.n ? ` ×${b.n}` : ''}<span className="block text-[10.5px] text-mute">{dfmt(b.d)}</span></span>)}</div></Section>;
+}
+
+// ---------------- 14. rank history ----------------
+// from the weekly published ranking tables (kept since Nov 2026; one more point every week)
+export function RankHistory({ p }: { p: any }) {
+  const { M } = useData();
+  const H = useMemo(() => { if (!M) return null; const bat = LCL.tableHistory(M, 'all|bat', p) as any[], bowl = LCL.tableHistory(M, 'all|bowl', p) as any[];
+    const days = [...new Set([...bat, ...bowl].map(x => x.d))].sort();
+    return days.map(d => ({ d, bat: bat.find(x => x.d === d)?.rank ?? null, bowl: bowl.find(x => x.d === d)?.rank ?? null })); }, [M, p]);
+  if (!H || !H.some(x => x.bat != null || x.bowl != null)) return null;
+  const all = H.flatMap(x => [x.bat, x.bowl]).filter((v): v is number => v != null);
+  if (H.length < 2) return null;
+  const W = 600, Hh = 190, pad = 34, max = Math.max(2, ...all), min = 1, n = H.length;
+  const X = (i: number) => pad + i * (W - pad * 2) / (n - 1), Y = (v: number) => pad / 2 + (v - min) / (max - min) * (Hh - pad * 1.5);
+  const line = (k: 'bat' | 'bowl') => H.map((x, i) => x[k] != null ? `${X(i)},${Y(x[k]!)}` : null).filter(Boolean).join(' ');
+  const lab = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const step = Math.max(1, Math.ceil(n / 6));
+  return <div className="card card-pad">
+    <div className="mb-1 flex items-center justify-between text-[12.5px]"><b>Overall rank, week by week</b><span className="flex gap-3"><span className="text-gold">● Batting</span><span className="text-[#5cc8ff]">● Bowling</span></span></div>
+    <svg viewBox={`0 0 ${W} ${Hh}`} className="w-full" role="img" aria-label="Overall batting and bowling rank by week; number 1 at the top">
+      {[min, max].map(v => <g key={v}><line x1={pad} x2={W - pad} y1={Y(v)} y2={Y(v)} stroke="currentColor" strokeOpacity=".1" /><text x={2} y={Y(v) + 4} fontSize="11" fill="currentColor" opacity=".5">#{v}</text></g>)}
+      {(['bat', 'bowl'] as const).map(k => <polyline key={k} points={line(k)} fill="none" stroke={k === 'bat' ? '#f5b942' : '#5cc8ff'} strokeWidth="2.5" strokeLinejoin="round" />)}
+      {(['bat', 'bowl'] as const).map(k => H.map((x, i) => x[k] != null && <circle key={k + i} cx={X(i)} cy={Y(x[k]!)} r="4" fill={k === 'bat' ? '#f5b942' : '#5cc8ff'}><title>{`${lab(x.d)}: #${x[k]}`}</title></circle>))}
+      {H.map((x, i) => (i % step === 0 || i === n - 1) && <text key={i} x={X(i)} y={Hh - 4} fontSize="11" textAnchor="middle" fill="currentColor" opacity=".55">{lab(x.d)}</text>)}
+    </svg>
+    <p className="text-[11px] text-mute">From the weekly published rankings · #1 at the top · one new point every Tuesday.</p>
+  </div>;
+}
+
+// ---------------- 13. how rankings work ----------------
+export function RankingsHow() {
+  return <div className="space-y-5">
+    <PageHead eyebrow="Rankings" title="How rankings work" sub="Every LCL batter and bowler gets a rating out of 1,000 from his scorecards. Here is exactly how." />
+    <Section title="1. Every innings gets a score out of 1,000">
+      <div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
+        <p><b>Batting:</b> runs, adjusted for strike rate. In LCL and T20 matches a strike rate of 130 is par; scoring faster raises the value, slower lowers it. The result is turned into a score out of 1,000 on a curve, so big innings still count but can't run away.</p>
+        <p className="rounded-xl bg-card2 p-2.5">Example: <b>30 off 15 balls</b> (strike rate 200) = about <b>738</b> points.</p>
+        <p><b>Bowling:</b> 25 for each wicket, plus credit for economy: every run conceded below 8 an over adds to the score, every run above takes away. Same curve, out of 1,000.</p>
+        <p className="rounded-xl bg-card2 p-2.5">Example: <b>2 overs, 2 wickets for 12</b> = about <b>636</b> points.</p>
+        <p>Finals count 5% more, knockout matches 3% more.</p>
+      </div>
+    </Section>
+    <Section title="2. Your rating is the average, with recent games counting most">
+      <div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
+        <p>Matches in the <b>last 12 months count in full</b>, 12–24 months count half, older ones a quarter.</p>
+        <p>New players start lower: with fewer than 10 matches the rating is scaled from 50% upward (55% after 1 match, 95% after 9).</p>
+        <p><b>Missed matches:</b> each match your current team played without you in the last 12 months takes 3% off — players who keep playing get the advantage.</p>
+      </div>
+    </Section>
+    <Section title="3. Who gets ranked">
+      <div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
+        <p>At least <b>5 innings</b> (batting) or 5 bowling innings, and a match within the last 2 years.</p>
+        <p><b>All-rounders:</b> players rated 200+ in both batting and bowling. All-rounder rating = batting × bowling ÷ 1,000.</p>
+        <p>Batter, Bowler and All-rounder labels on player cards come from these ratings — nobody is labelled by hand.</p>
+      </div>
+    </Section>
+    <Section title="4. When rankings update">
+      <div className="card card-pad text-[13.5px] leading-relaxed"><p>A ranking week runs Sunday to Saturday. The new table is published every <b>Tuesday at 10 PM India time</b>, so all scorecards of the week are in. Admins get an alert when a new No. 1 appears.</p></div>
+    </Section>
+    <Link to="/rankings" className="btn-gold">See the rankings</Link>
+  </div>;
+}

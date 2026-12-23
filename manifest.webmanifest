@@ -10,16 +10,94 @@
   "background_color": "#000000",
   "theme_color": "#030a1f",
   "lang": "en",
-  "categories": ["sports", "entertainment"],
+  "categories": [
+    "sports",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "/lcl-league/data/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/lcl-league/data/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/lcl-league/data/app/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "/lcl-league/data/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/lcl-league/data/app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/lcl-league/data/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/lcl-league/data/app/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/lcl-league/data/app/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Fantasy", "url": "/lcl-league/account.html?tab=fantasy", "icons": [{ "src": "/lcl-league/data/app/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Predictions", "url": "/lcl-league/account.html?tab=predict", "icons": [{ "src": "/lcl-league/data/app/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Notifications", "url": "/lcl-league/account.html?tab=alerts", "icons": [{ "src": "/lcl-league/data/app/icon-192.png", "sizes": "192x192" }] }
-  ]
+    {
+      "name": "Match Day",
+      "url": "/lcl-league/#/today",
+      "icons": [
+        {
+          "src": "/lcl-league/data/app/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Fantasy",
+      "url": "/lcl-league/#/fantasy",
+      "icons": [
+        {
+          "src": "/lcl-league/data/app/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Calendar",
+      "url": "/lcl-league/#/calendar",
+      "icons": [
+        {
+          "src": "/lcl-league/data/app/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "url": "/lcl-league/#/notifications",
+      "icons": [
+        {
+          "src": "/lcl-league/data/app/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "/lcl-league/share-scorecard",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "file",
+          "accept": [
+            "application/pdf",
+            ".pdf"
+          ]
+        }
+      ]
+    }
+  }
 }

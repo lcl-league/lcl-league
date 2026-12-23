@@ -1,3 +1,4 @@
+import { FanVote } from '../components/Extras24';
 import { useQuickResults } from '../lib/more';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -129,6 +130,7 @@ function FixtureRow({ M, f, duty }: { M: Model; f: Fixture; duty: boolean }) {
     <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-mute"><span className="min-w-0 truncate font-semibold uppercase tracking-wider">{f.T?.name || f.tournament}{f.title ? ` · ${f.title}` : ''}</span><span className="rounded-full bg-gold/15 px-2 py-0.5 font-bold text-gold">{started ? 'Scorecard coming' : 'Upcoming'}</span></div>
     {[f.A, f.B].map((t: any, i) => <div key={i} className="flex items-center gap-2.5 py-0.5"><TeamBadge t={t} size={28} /><span className={`min-w-0 flex-1 truncate text-[14px] ${q?.winner && q.winner.toUpperCase().replace('GAINTS', 'GIANTS') === String(t.raw || t.name).toUpperCase().replace('GAINTS', 'GIANTS') ? 'font-bold' : ''}`}>{t.name}</span></div>)}
     {q && <div className="mt-1.5 text-[12.5px] font-semibold text-gold">🏁 {q.text}{q.potm ? ` · Player of the Match: ${q.potm}` : ''}</div>}
+    {started && f.start && Date.now() - +f.start < 3 * 864e5 && <div className="mt-2"><FanVote matchId={f.id} a={f.a} b={f.b} start={f.start} /></div>}
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-2 text-[12.5px]">
       {started ? <span className="text-mute">Scorecard due by <b className="text-sub">{dueBy(f.start)}</b></span>
         : <span className="flex items-center gap-1 text-sub"><Clock size={13} />{f.start ? tfmt(f.start) : 'Time to be confirmed'}</span>}

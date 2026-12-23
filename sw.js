@@ -2,7 +2,7 @@
 // Shows push notifications (also when the website is closed), opens the right page on tap,
 // and shows a friendly page when there is no internet. It does not cache the website itself,
 // so updates appear immediately.
-const V = 'lcl-sw-3';
+const V = 'lcl-sw-4';
 const SCOPE = self.registration.scope;               // https://lcl-league.github.io/lcl-league/
 const A = p => new URL(p, SCOPE).href;
 const OFFLINE = A('offline.html');
@@ -13,12 +13,23 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== V) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== V && k !== 'lcl-share' && !k.startsWith('lcl-data')) await caches.delete(k);
     await self.clients.claim();
   })());
 });
 // pages: always from the network; offline page when there is no connection
 self.addEventListener('fetch', e => {
+  // Android "Share" of a STUMPS PDF into the installed LCL app: keep the file, then open the admin page to upload it
+  if (e.request.method === 'POST' && new URL(e.request.url).pathname.endsWith('/share-scorecard')) {
+    e.respondWith((async () => {
+      try {
+        const fd = await e.request.formData(); const f = fd.getAll('file').find(x => x && x.size);
+        if (f) { const c = await caches.open('lcl-share'); await c.put(A('shared-scorecard'), new Response(f, { headers: { 'content-type': f.type || 'application/pdf', 'x-file-name': encodeURIComponent(f.name || 'scorecard.pdf') } })); }
+      } catch (_) { /* nothing shared */ }
+      return Response.redirect(A('#/admin?shared=1'), 303);
+    })());
+    return;
+  }
   if (e.request.mode !== 'navigate') return;
   e.respondWith(fetch(e.request).catch(async () => (await caches.match(OFFLINE)) || Response.error()));
 });

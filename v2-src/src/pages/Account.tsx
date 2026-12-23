@@ -1,3 +1,5 @@
+import { setLang, useLangSetting } from '../lib/lang';
+import { QuietCard } from '../components/Extras24';
 import { COLOR, FRAME, TITLE_OF, useMyLooks } from '../lib/more';
 import { AdminSponsors } from '../components/Sponsors';
 import { NextSeason, SeasonLocks } from '../components/AdminExtras';
@@ -21,6 +23,8 @@ const AdminGames = lazyR(() => import('../components/AdminGames'));
 const AdminQuiz = lazyR(() => import('../components/AdminQuiz'));
 import PushCard from '../components/PushCard';
 import QuickResultAdmin from '../components/QuickResultAdmin';
+import SharedScorecard from '../components/SharedScorecard';
+const AdminOps = lazyR(() => import('../components/Extras24').then(m => ({ default: m.AdminOps })));
 const GoldReport = lazyR(() => import('../components/GoldReport'));
 const DataChecks = lazyR(() => import('../components/Legacy').then(m => ({ default: m.DataChecks })));
 const TodayPosters = lazyR(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
@@ -163,7 +167,7 @@ export function Profile() {
 // ---------------- settings ----------------
 const PREFS: [string, string][] = [['match', 'Match updates & results'], ['tournament', 'Tournament announcements'], ['leaderboard', 'Leaderboards & player milestones'], ['prediction', 'Predictions'], ['fantasy', 'Fantasy'], ['gold', 'Gold coin reminders'], ['birthday', 'Birthdays & anniversaries'], ['festival', 'Festival greetings'], ['website', 'General website news'], ['push', 'Phone push notifications']];
 export function Settings() {
-  const [dark, toggle] = useTheme();
+  const [dark, toggle] = useTheme(); const lang = useLangSetting();
   const { signOut } = useAuth();
   const [prefs, setPrefs] = useState<Record<string, boolean> | null>(null);
   const [cur, setCur] = useState(''), [nw, setNw] = useState(''), [pmsg, setPmsg] = useState(''), [busy, setBusy] = useState(false);
@@ -174,6 +178,7 @@ export function Settings() {
     <div className="space-y-5">
       <PageHead eyebrow="Account" title="Settings" />
       <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Language"><div className="card card-pad flex items-center justify-between gap-3"><div><b className="block text-[14px]">Website language</b><span className="text-[12px] text-mute">Menus and headings. Names, numbers and scorecards stay in English.</span></div><div className="seg"><button aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button><button aria-pressed={lang === 'ml'} onClick={() => setLang('ml')}>മലയാളം</button></div></div></Section>
         <Section title="Appearance"><div className="card card-pad flex items-center justify-between"><div className="flex items-center gap-3">{dark ? <Moon size={20} className="text-gold" /> : <Sun size={20} className="text-gold" />}<div><div className="font-semibold">{dark ? 'Dark mode' : 'Light mode'}</div><div className="text-[12.5px] text-mute">Saved on this device</div></div></div><button onClick={toggle} role="switch" aria-checked={dark} aria-label="Dark mode" className={`relative h-7 w-12 rounded-full transition ${dark ? 'bg-gold' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${dark ? 'left-6' : 'left-1'}`} /></button></div></Section>
         <Section title="Password"><div className="card card-pad space-y-3">
           <input className="input" type="password" placeholder="Current password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} />
@@ -181,7 +186,7 @@ export function Settings() {
           {pmsg && <p className="text-[13px] text-sub">{pmsg}</p>}
           <button className="btn-gold" disabled={busy || !cur || !nw} onClick={changePw}>{busy && <Loader2 size={16} className="animate-spin" />}Change password</button>
         </div></Section>
-        <Section title="Phone notifications" className="lg:col-span-2"><PushCard /></Section>
+        <Section title="Phone notifications" className="lg:col-span-2"><PushCard /><div className="mt-3"><QuietCard /></div></Section>
         <Section title="Notification preferences" className="lg:col-span-2"><div className="card divide-y divide-line/70">{!prefs ? <div className="p-4"><Loader2 className="animate-spin" /></div> : PREFS.map(([k, l]) => { const on = prefs[k] ?? true; return <label key={k} className="flex cursor-pointer items-center justify-between px-4 py-3.5"><span className="flex items-center gap-3"><Bell size={17} className="text-mute" />{l}</span><button type="button" onClick={() => flip(k)} role="switch" aria-checked={on} aria-label={l} className={`relative h-7 w-12 rounded-full transition ${on ? 'bg-pitch' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${on ? 'left-6' : 'left-1'}`} /></button></label>; })}</div>
           </Section>
       </div>
@@ -317,6 +322,7 @@ export function Admin() {
         <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Scorecards awaited</div><div className={`score text-[34px] ${awaiting.length ? 'text-gold' : ''}`}>{awaiting.length}</div></div>
         {ov?.totals && <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Alerts pushed</div><div className="score text-[34px]">{ov.totals.pushed}</div></div>}
       </div>
+      <SharedScorecard />
       <QuickResultAdmin awaiting={awaiting} />
       <Suspense fallback={null}><TodayPosters compact /></Suspense>
       <PasswordHelp />
@@ -334,6 +340,7 @@ export function Admin() {
       <NextSeason />
       <Suspense fallback={null}><DataChecks /></Suspense>
       <Suspense fallback={null}><GoldReport /></Suspense>
+      <Suspense fallback={null}><AdminOps /></Suspense>
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <Link key={t} to={`/manage?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}</span><span className="block text-[12.5px] text-mute">{d}</span></span></Link>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Send a notification"><div className="card card-pad space-y-3">

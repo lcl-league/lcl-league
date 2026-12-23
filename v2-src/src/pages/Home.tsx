@@ -1,3 +1,4 @@
+import { HotStreaks, RecordWatch } from '../components/Insights';
 import OffSeason from '../components/OffSeason';
 import { SponsorStrip } from '../components/Sponsors';
 import { Link } from 'react-router-dom';
@@ -186,6 +187,8 @@ export default function Home() {
           </Link>)}</div>
         </Section>
       </div>
+      <HotStreaks />
+      <RecordWatch />
       <SponsorStrip spot="home" className="pt-2" />
     </div>
   );

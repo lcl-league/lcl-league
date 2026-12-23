@@ -1,3 +1,4 @@
+import { TopFourRace } from '../components/Insights';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Crown, Megaphone, Share2, Trophy, Wand2 } from 'lucide-react';
@@ -20,7 +21,8 @@ function usePlayoffs(M: Model | null, s09: any, tour: any) {
     if (!M || !s09 || !tour) return null;
     const table: any[] = LCL.pointsTable(M, tour);
     const ko = (s09.fixtures || []).filter((f: any) => /semi|final|eliminator|qualifier/i.test(f.title || '')).sort((a: any, b: any) => (a.start || '').localeCompare(b.start || ''));
-    const leagueLeft = (s09.fixtures || []).filter((f: any) => !/semi|final|eliminator|qualifier/i.test(f.title || '') && Date.parse(f.start) > Date.now() - 4 * 36e5 && !tour.matches.some((m: any) => m.id === f.id)).length;
+    const leftF = (s09.fixtures || []).filter((f: any) => !/semi|final|eliminator|qualifier/i.test(f.title || '') && Date.parse(f.start) > Date.now() - 4 * 36e5 && !tour.matches.some((m: any) => m.id === f.id));
+    const leagueLeft = leftF.length, left = leftF.map((f: any) => ({ a: table.find(r => r.t === teamOf(M, f.a))?.t, b: table.find(r => r.t === teamOf(M, f.b))?.t }));
     const played = (title: string) => tour.matches.find((m: any) => m._ko && norm(m.title) === norm(title)) || (/^final$/i.test(title) ? tour.matches.find((m: any) => m._final) : null);
     const side = (name: string): { t: any; projected: boolean; label: string } => {
       const tb = /table\s*(\d)/i.exec(name); if (tb) { const r = table[+tb[1] - 1]; return { t: r?.t || null, projected: leagueLeft > 0, label: name }; }
@@ -28,7 +30,7 @@ function usePlayoffs(M: Model | null, s09: any, tour: any) {
       return { t: teamOf(M, name), projected: false, label: name };
     };
     const games = ko.map((f: any) => { const m = played(f.title); return { f, m, a: m ? { t: m._teams[0], projected: false, label: '' } : side(f.label_a || f.a), b: m ? { t: m._teams[1], projected: false, label: '' } : side(f.label_b || f.b) }; });
-    return { table, games, leagueLeft, final: games.find((g: any) => /^final$/i.test(g.f.title)) };
+    return { table, games, leagueLeft, left, final: games.find((g: any) => /^final$/i.test(g.f.title)) };
   }, [M, s09, tour]);
 }
 
@@ -69,6 +71,7 @@ function Road({ M, tour, po, admin }: { M: Model; tour: any; po: NonNullable<Ret
     <Section title="Race for the top 4"><div className="card divide-y divide-line/60">{po.table.map((r: any, i: number) => <div key={r.t.code} className={`flex items-center gap-2.5 px-3 py-2 ${i < 4 ? 'bg-gold/[.07]' : ''}`}>
       <span className={`w-5 text-center text-[13px] font-bold ${i < 4 ? 'text-gold' : 'text-mute'}`}>{i + 1}</span><TeamBadge t={r.t} size={26} /><span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{r.t.name}</span>
       <span className="text-[11.5px] text-mute">{r.p} played</span><span className="w-8 text-right score text-[18px] text-gold">{r.pts}</span></div>)}</div></Section>
+    {po.leagueLeft > 0 && <TopFourRace table={po.table} left={po.left} win={+(tour.pointsWin ?? 2)} />}
     <div className="grid gap-3 sm:grid-cols-2">
       <Link to="/awards" className="card flex items-center gap-3 p-3.5 hover:bg-card2"><Trophy size={22} className="text-gold" /><span className="flex-1"><b className="block text-[14px]">Season awards race</b><span className="text-[12px] text-mute">Orange Cap, Purple Cap, MVP…</span></span>›</Link>
       <Link to="/top4" className="card flex items-center gap-3 p-3.5 hover:bg-card2"><span className="text-[22px]">🔮</span><span className="flex-1"><b className="block text-[14px]">Your Top 4 pick</b><span className="text-[12px] text-mute">Scores when the league ends</span></span>›</Link>

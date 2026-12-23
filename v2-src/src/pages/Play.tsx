@@ -118,6 +118,7 @@ function Board({ G }: { G: Games }) {
       <span className="score text-[22px] text-gold">{r1(r.pts)}</span></div>)}</div>
     : <Empty title="No scored matches yet">Points appear once a match you picked has its scorecard on the website.</Empty>;
   return <>
+    <Link to="/leagues" className="card flex items-center gap-3 border-gold/50 bg-gold/10 p-3 hover:border-gold"><span className="text-[24px]">🏆</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Mini-leagues</b><span className="block text-[12px] text-sub">Compete with just your friends — join with a code or make your own</span></span><span className="text-[12px] font-bold text-gold">Open ›</span></Link>
     <div className="grid grid-cols-2 gap-2">
       <div className="card p-3 text-center"><div className="score text-[28px] leading-none text-gold">{meP >= 0 ? '#' + (meP + 1) : '–'}</div><div className="mt-1 text-[11px] uppercase tracking-wide text-mute">You in predictions</div></div>
       <div className="card p-3 text-center"><div className="score text-[28px] leading-none text-gold">{meF >= 0 ? '#' + (meF + 1) : '–'}</div><div className="mt-1 text-[11px] uppercase tracking-wide text-mute">You in fantasy</div></div>

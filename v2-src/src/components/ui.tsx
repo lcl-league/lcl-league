@@ -1,3 +1,4 @@
+import { useTr } from '../lib/lang';
 import { CHEVRON, SHAPES, STARS, codeSize, crestShape, emblemFor, inkOn } from '../lib/crest';
 import { Link } from 'react-router-dom';
 import { R } from '../lib/root';
@@ -9,10 +10,11 @@ import { initials } from '../lib/format';
 export const LOGO = R + 'data/brand/lcl-icon.png';
 
 export function Section({ title, eyebrow, action, children, className = '' }: { title: ReactNode; eyebrow?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  const t = useTr();
   return (
     <section className={`space-y-3 ${className}`}>
       <div className="flex items-end justify-between gap-3">
-        <div>{eyebrow && <div className="eyebrow mb-0.5">{eyebrow}</div>}<h2 className="sec-title">{title}</h2></div>
+        <div>{eyebrow && <div className="eyebrow mb-0.5">{t(eyebrow)}</div>}<h2 className="sec-title">{t(title)}</h2></div>
         {action}
       </div>
       {children}
@@ -24,12 +26,13 @@ export const More = ({ to, children = 'See all' }: { to: string; children?: Reac
 );
 
 export function PageHead({ eyebrow, title, sub, children }: { eyebrow?: string; title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+  const t = useTr();
   return (
     <div className="relative overflow-hidden rounded-3xl hero-navy p-5 sm:p-8 shadow-glass">
       <Pitchlines />
       <div className="relative">
-        {eyebrow && <div className="eyebrow mb-1">{eyebrow}</div>}
-        <h1 className="font-disp text-[30px] sm:text-[46px] leading-[1] font-extrabold uppercase tracking-wide">{title}</h1>
+        {eyebrow && <div className="eyebrow mb-1">{t(eyebrow)}</div>}
+        <h1 className="font-disp text-[30px] sm:text-[46px] leading-[1] font-extrabold uppercase tracking-wide">{t(title)}</h1>
         {sub && <p className="mt-2 max-w-2xl text-[14px] sm:text-[15px] text-white/75">{sub}</p>}
         {children && <div className="mt-4">{children}</div>}
       </div>

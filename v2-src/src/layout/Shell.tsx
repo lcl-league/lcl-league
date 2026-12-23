@@ -1,3 +1,4 @@
+import { tr, useLangSetting } from '../lib/lang';
 import ErrorBoundary from '../components/ErrorBoundary';
 import GoldChip from '../components/GoldChip';
 import Welcome from '../components/Welcome';
@@ -6,7 +7,7 @@ import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins } from 'lucide-react';
+import { ChevronDown, Egg, Flame, ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins } from 'lucide-react';
 import { LOGO, Avatar, Loading } from '../components/ui';
 import { useMyPlayer } from '../components/MyPlayer';
 import { InstallButton } from '../components/Install';
@@ -19,8 +20,16 @@ export const NAV: [string, string, any][] = [
   ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
   ['/records', 'Records', Activity], ['/grounds', 'Grounds', MapPin], ['/hall-of-fame', 'Hall of Fame', Landmark], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/finale', 'Season Finale', Trophy], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel], ['/rules', 'Rule Book', ScrollText], ['/family', 'Family Corner', HeartHandshake], ['/studio', 'Creative Studio', Wand2]
 ];
-const GAMES: [string, string, any][] = [['/today', 'Match Day', CalendarCheck], ['/my-team', 'My Team', UsersRound], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/spend', 'Gold shop', ShoppingBag], ['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/top4', 'Top 4 Pick', ListOrdered], ['/quiz', 'Quiz', Brain]];
+const GAMES: [string, string, any][] = [['/today', 'Match Day', CalendarCheck], ['/my-team', 'My Team', UsersRound], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/spend', 'Gold shop', ShoppingBag], ['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/leagues', 'Mini-leagues', Users], ['/top4', 'Top 4 Pick', ListOrdered], ['/quiz', 'Quiz', Brain]];
 const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/notifications', 'Notifications', Bell], ['/profile', 'Profile', UserRound], ['/settings', 'Settings', Settings]];
+// side menu: grouped so it stays short; the group of the page you are on opens by itself
+const GROUPS: [string, [string, string, any][]][] = [
+  ['Match day', [['/today', 'Match Day', CalendarCheck], ['/matches', 'Matches', CalendarDays], ['/calendar', 'Calendar', CalendarRange], ['/tournaments', 'Tournaments', Trophy], ['/finale', 'Season Finale', Trophy], ['/week', 'Weekly Roundup', CalendarCheck], ['/news', 'News', Newspaper]]],
+  ['Teams & players', [['/my-team', 'My Team', UsersRound], ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/compare', 'Head to Head', Swords]]],
+  ['Stats & history', [['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3], ['/records', 'Records', Activity], ['/streaks', 'Streaks', Flame], ['/grounds', 'Grounds', MapPin], ['/hall-of-fame', 'Hall of Fame', Landmark], ['/trophies', 'Series trophies', Trophy], ['/awards', 'Awards Race', Award], ['/ducks', 'Duck club', Egg]]],
+  ['Games & Gold', [['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/top4', 'Top 4 Pick', ListOrdered], ['/quiz', 'Quiz', Brain], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/spend', 'Gold shop', ShoppingBag]]],
+  ['Auction & more', [['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel], ['/family', 'Family Corner', HeartHandshake], ['/rules', 'Rule Book', ScrollText]]],
+];
 const BOTTOM: [string, string, any][] = [['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/rankings', 'Rankings', Medal], ['/stats', 'Stats', BarChart3], ['/profile', 'Profile', UserRound]];
 
 export function useTheme(): [boolean, () => void] {
@@ -42,9 +51,10 @@ export function useUnread() {
 }
 
 function SideLink({ to, label, Icon, onClick }: { to: string; label: string; Icon: any; onClick?: () => void }) {
+  const lang = useLangSetting();
   return (
     <NavLink to={to} end={to === '/'} onClick={onClick} className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium transition ${isActive ? 'bg-gold/15 text-gold' : 'text-sub hover:bg-card2 hover:text-ink'}`}>
-      <Icon size={18} className="shrink-0" />{label}
+      <Icon size={18} className="shrink-0" />{tr(label, lang)}
     </NavLink>
   );
 }
@@ -57,6 +67,7 @@ export default function Shell() {
   const [dark, toggle] = useTheme();
   const [menu, setMenu] = useState(false);
   const unread = useUnread();
+  const lang = useLangSetting();
   const loc = useLocation(), nav = useNavigate();
   useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); }, [loc.pathname]);
   useEffect(() => {
@@ -64,13 +75,16 @@ export default function Shell() {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [nav]);
 
+  const here = loc.pathname + loc.search;
+  const isOn = (to: string) => to === '/' ? loc.pathname === '/' : to.includes('?') ? here === to : loc.pathname === to || loc.pathname.startsWith(to + '/');
   const navList = (close?: () => void): ReactNode => (
     <>
-      <div className="px-3 pb-1 pt-2 text-[10.5px] font-bold uppercase tracking-[.18em] text-gold">Games</div>
-      {GAMES.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
-      <div className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">Cricket</div>
-      {NAV.filter(([to]) => to !== '/studio').map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
-      <div className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-[.18em] text-mute">You</div>
+      <SideLink to="/" label="Home" Icon={Home} onClick={close} />
+      {GROUPS.map(([g, items]) => <details key={g} open={items.some(([to]) => isOn(to)) || undefined} className="group/nav">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.16em] text-mute hover:text-ink [&::-webkit-details-marker]:hidden">{tr(g)}<ChevronDown size={14} className="transition group-open/nav:rotate-180" /></summary>
+        {items.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
+      </details>)}
+      <div className="px-3 pb-1 pt-4 text-[11.5px] font-bold uppercase tracking-[.16em] text-mute">{tr('You')}</div>
       {ACCOUNT.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
       <SideLink to="/feedback" label="Feedback" Icon={MessageSquareHeart} onClick={close} />
       <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
@@ -79,7 +93,7 @@ export default function Shell() {
       {isAdmin && <SideLink to="/studio" label="Creative Studio" Icon={Wand2} onClick={close} />}
       {isAdmin && <SideLink to="/milestones" label="Milestones" Icon={Medal} onClick={close} />}
       {isAdmin && <SideLink to="/periods" label="Monthly & yearly stats" Icon={CalendarCheck} onClick={close} />}
-      {!isAdmin && profile?.role === 'team_owner' && <SideLink to="/manage" label="My team" Icon={Shield} onClick={close} />}
+      {!isAdmin && profile?.role === 'team_owner' && <SideLink to="/manage" label="Team management" Icon={Shield} onClick={close} />}
     </>
   );
 
@@ -141,7 +155,7 @@ export default function Shell() {
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${isActive ? 'text-gold' : 'text-mute'}`}>
               {({ isActive }) => <>
                 {isActive && <span className="absolute top-0 h-[3px] w-10 rounded-b-full bg-gold" />}
-                <span className="relative"><I size={21} /></span>{l}
+                <span className="relative"><I size={21} /></span>{tr(l, lang)}
               </>}
             </NavLink>
           ))}

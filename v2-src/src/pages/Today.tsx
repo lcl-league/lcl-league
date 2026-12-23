@@ -1,3 +1,5 @@
+import { FanVote } from '../components/Extras24';
+import { MatchPreview } from '../components/Insights';
 import { useQuickResults } from '../lib/more';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -70,6 +72,8 @@ function MatchCard({ M, G, m, st, teams, cts }: { M: Model; G: Games; m: PMatch;
       {!r && q && <p className="mt-3 text-center text-[13px] font-semibold text-gold">🏁 {q.text}{q.potm ? ` · POTM ${q.potm}` : ''}</p>}
     </div>
     <div className="space-y-2 p-3">
+      {!r && !started && <MatchPreview a={m.team_a} b={m.team_b} compact />}
+      {started && <FanVote matchId={m.match_id} a={m.team_a} b={m.team_b} start={m.starts_at} />}
       {open ? <>
         <Step done={st.pick} to="/play" icon="🎯" title="Your prediction" sub={st.pick ? `Winner: ${tcase(pick!.pick)}` : 'Winner, POTM, top scorer, top wicket taker'} cta="Predict" />
         <Step done={st.teams > 0} to={`/fantasy?m=${encodeURIComponent(m.match_id)}`} icon="⭐" title="Your fantasy team" sub={st.teams ? `${st.teams} team${st.teams > 1 ? 's' : ''} saved — tap to edit` : 'Pick your players, captain and vice-captain'} cta="Make team" />

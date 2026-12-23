@@ -1,0 +1,25 @@
+name: Check every page
+# After each website update, open every page of a test copy (test login, no real accounts) and fail if one breaks.
+# GitHub emails the repository owner when this check fails.
+on:
+  push:
+    branches: [main]
+    paths: ['v2-src/**', 'tools/page_check.py']
+  workflow_dispatch:
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Test build
+        run: |
+          cd v2-src && npm ci --no-audit --no-fund
+          VITE_TEST_AUTH=1 VITE_ROOT=./ npx vite build --outDir /tmp/site --emptyOutDir
+          cp -r ../data /tmp/site/data
+      - name: Browser
+        run: pip install -q playwright && python3 -m playwright install --with-deps chromium
+      - name: Open every page
+        run: python3 tools/page_check.py /tmp/site

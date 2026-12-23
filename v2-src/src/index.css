@@ -123,3 +123,7 @@ html, body { overflow-x: clip; }
 .auc-pulse { display: inline-block; animation: auc-pulse .8s ease-in-out infinite; }
 .sound-flash { position: fixed; inset: 0; z-index: 200; pointer-events: none; animation: sound-flash .65s ease-out forwards; }
 @keyframes sound-flash { from { opacity: 1; } to { opacity: 0; } }
+
+/* readability on phones: the smallest labels are raised a little (applies site-wide) */
+.text-\[10px\], .text-\[10\.5px\] { font-size: 11.5px; }
+.text-\[11px\], .text-\[11\.5px\] { font-size: 12px; }

@@ -25,7 +25,7 @@ export default function Rankings() {
   const top3 = shown.slice(0, 3);
   return (
     <div className="space-y-5">
-      <PageHead eyebrow="Player ratings, 0 to 1,000" title="Rankings" sub={`Who is in form now, for each international format and each domestic league. Recent matches count most. Table as of ${dfmt(W.asOf)}, next update ${dfmt(W.next)}.`}>
+      <PageHead eyebrow={<Link to="/rankings/how" className="hover:underline">Player ratings, 0 to 1,000 · How rankings work ›</Link> as any} title="Rankings" sub={`Who is in form now, for each international format and each domestic league. Recent matches count most. Table as of ${dfmt(W.asOf)}, next update ${dfmt(W.next)}.`}>
         <Seg label="Ranking type" value={kind} onChange={setKind} options={[['bat', 'Batting'], ['bowl', 'Bowling'], ['ar', 'All-rounder'], ['team', 'Teams']]} />
       </PageHead>
       {kind !== 'team' ? <>
