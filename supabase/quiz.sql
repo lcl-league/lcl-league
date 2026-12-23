@@ -25,6 +25,14 @@ create table if not exists public.lcl_quiz_answers (
   points int not null default 0, away boolean not null default false,
   primary key (event_id, idx, user_id)
 );
+-- who has joined the quiz screen, and when we last heard from them (for the live "online" count)
+create table if not exists public.lcl_quiz_players (
+  event_id bigint not null references public.lcl_quiz_events (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  joined_at timestamptz not null default now(), last_seen timestamptz not null default now(),
+  primary key (event_id, user_id)
+);
+alter table public.lcl_quiz_players enable row level security;
 create table if not exists public.lcl_quiz_bank (
   id bigint generated always as identity primary key,
   q text not null unique, options jsonb not null, answer text not null, level int not null default 2, used int not null default 0
@@ -115,9 +123,10 @@ begin
   return jsonb_build_object('answer', x.answer, 'choice', a.choice, 'correct', coalesce(a.correct, false), 'points', coalesce(a.points, 0), 'away', coalesce(a.away, false),
     'right', (select count(*) from public.lcl_quiz_answers where event_id = p_event and idx = p_idx and correct),
     'answered', (select count(*) from public.lcl_quiz_answers where event_id = p_event and idx = p_idx),
-    'top', (select coalesce(jsonb_agg(t), '[]'::jsonb) from (select coalesce(p.full_name, 'Member') as name, sum(s.points)::int as points, (s.user_id = auth.uid()) as me
+    'top', (select coalesce(jsonb_agg(t), '[]'::jsonb) from (select coalesce(p.full_name, 'Member') as name, sum(s.points)::int as points, (s.user_id = auth.uid()) as me,
+          coalesce(sum(s.points) filter (where s.idx = p_idx), 0)::int as gain
         from public.lcl_quiz_answers s join public.lcl_quiz_questions q on q.event_id = s.event_id and q.idx = s.idx and q.t_close <= now()
-        left join public.profiles p on p.id = s.user_id where s.event_id = p_event group by s.user_id, p.full_name order by 2 desc, min(s.at) limit 5) t),
+        left join public.profiles p on p.id = s.user_id where s.event_id = p_event group by s.user_id, p.full_name order by 2 desc, min(s.at) limit 200) t),
     'me', (select coalesce(sum(s.points), 0) from public.lcl_quiz_answers s join public.lcl_quiz_questions q on q.event_id = s.event_id and q.idx = s.idx and q.t_close <= now()
         where s.event_id = p_event and s.user_id = auth.uid()));
 end $$;
@@ -131,6 +140,23 @@ language sql stable security definer set search_path = public as $$
   left join public.profiles p on p.id = s.user_id left join public.lcl_player_links l on l.user_id = s.user_id
   where s.event_id = p_event
   group by s.user_id, p.full_name, l.player_name order by 3 desc, 5 asc $$;
+
+-- live: join the quiz screen, keep saying "I'm here", and see how many are online / answering right now
+create or replace function public.quiz_join(p_event bigint) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.quiz_eligible() then return; end if;
+  insert into public.lcl_quiz_players (event_id, user_id) values (p_event, auth.uid())
+  on conflict (event_id, user_id) do update set last_seen = now();
+end $$;
+create or replace function public.quiz_live(p_event bigint, p_idx int default null) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('server_now', now(),
+    'online', (select count(*) from public.lcl_quiz_players where event_id = p_event and last_seen > now() - interval '25 seconds'),
+    'joined', (select count(*) from public.lcl_quiz_players where event_id = p_event),
+    'answered', (select count(*) from public.lcl_quiz_answers where event_id = p_event and idx = p_idx and choice is not null),
+    'names', (select coalesce(jsonb_agg(n), '[]'::jsonb) from (select coalesce(p.full_name, 'Member') n from public.lcl_quiz_players x left join public.profiles p on p.id = x.user_id
+              where x.event_id = p_event and x.last_seen > now() - interval '25 seconds' order by x.joined_at limit 60) z)) $$;
 
 -- ---------------------------------------------------------------- admins
 create or replace function public.admin_quiz_create(p jsonb) returns bigint
@@ -190,6 +216,8 @@ language plpgsql stable security definer set search_path = public as $$
 begin if not public.is_admin() then raise exception 'Admins only.'; end if;
   return (select coalesce(jsonb_object_agg(category, n), '{}'::jsonb) from (select category, count(*) n from public.lcl_quiz_bank group by category) x); end $$;
 
+revoke all on function public.quiz_join(bigint), public.quiz_live(bigint, int) from public, anon;
+grant execute on function public.quiz_join(bigint), public.quiz_live(bigint, int) to authenticated;
 revoke all on function public.quiz_eligible(), public.quiz_can_see(public.lcl_quiz_events), public.quiz_next(), public.quiz_question(bigint, int), public.quiz_answer(bigint, int, text),
   public.quiz_away(bigint, int), public.quiz_reveal(bigint, int), public.quiz_board(bigint), public.admin_quiz_create(jsonb), public.admin_quiz_events(),
   public.admin_quiz_delete(bigint), public.admin_quiz_bank_pick(int, text), public.admin_quiz_bank_count(), public.admin_quiz_bank_counts() from public, anon;

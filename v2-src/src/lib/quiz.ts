@@ -4,13 +4,15 @@ import { ANSWER, BREAK, REVEAL, type QQ } from './quizgen';
 // Quiz Night: talks to Supabase (or runs a local demo with the same timing). All times are in this phone's clock.
 export type Slot = { idx: number; session: number; kind: string; read: number; open: number; close: number };
 export type QView = { idx: number; q: string; image?: string | null; options: { id: string; t: string }[] };
-export type Reveal = { answer: string; choice: string | null; correct: boolean; points: number; away: boolean; right: number; answered: number; top: { name: string; points: number; me: boolean }[]; me: number };
+export type Reveal = { answer: string; choice: string | null; correct: boolean; points: number; away: boolean; right: number; answered: number; top: { name: string; points: number; me: boolean; gain?: number }[]; me: number };
+export type Live = { online: number; joined: number; answered: number; names: string[] };
 export type BoardRow = { name: string; player: string | null; points: number; correct: number; avg_ms: number; away: number; me: boolean };
 export type QuizEvent = { id: number; title: string; starts: number; ends: number; audience: string; sessions: { no: number; name: string }[] };
 export interface Adapter {
   ev: QuizEvent; slots: Slot[]; eligible: boolean; demo?: boolean;
   question(idx: number): Promise<QView>; answer(idx: number, id: string): Promise<void>; away(idx: number): Promise<void>;
   reveal(idx: number): Promise<Reveal>; board(): Promise<BoardRow[]>;
+  join(): Promise<void>; live(idx: number | null): Promise<Live>;
 }
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Error(r.error.message); return r.data as T; };
@@ -33,6 +35,8 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
     away: async idx => { await sb.rpc('quiz_away', { p_event: id, p_idx: idx }); },
     reveal: async idx => ok<Reveal>(await sb.rpc('quiz_reveal', { p_event: id, p_idx: idx })),
     board: async () => ok<BoardRow[]>(await sb.rpc('quiz_board', { p_event: id })) || [],
+    join: async () => { await sb.rpc('quiz_join', { p_event: id }); },
+    live: async idx => { const r = await sb.rpc('quiz_live', { p_event: id, p_idx: idx }); return (r.data as any) || { online: 0, joined: 0, answered: 0, names: [] }; },
   };
 }
 
@@ -45,7 +49,8 @@ export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
   const closed = () => slots.filter(s => Date.now() >= s.close).map(s => s.idx);
   const botPts = (idx: number) => bots.forEach(b => { if ((b as any)['q' + idx] === undefined) { const right = Math.random() < b.skill; const p = right ? 100 + Math.round(Math.random() * 80) : 0; (b as any)['q' + idx] = p; b.pts += p; } });
   const mine = () => closed().reduce((s, i) => s + (ans[i]?.pts || 0), 0);
-  const top = () => { closed().forEach(botPts); return [...bots.map(b => ({ name: b.name, points: b.pts, me: false })), { name: me, points: mine(), me: true }].sort((a, b) => b.points - a.points); };
+  const last = () => { const c = closed(); return c.length ? c[c.length - 1] : -1; };
+  const top = () => { closed().forEach(botPts); const L = last(); return [...bots.map(b => ({ name: b.name, points: b.pts, me: false, gain: (b as any)['q' + L] || 0 })), { name: me, points: mine(), me: true, gain: ans[L]?.pts || 0 }].sort((a, b) => b.points - a.points); };
   const nextEnd = slots.length ? slots[slots.length - 1].close + REVEAL * 1000 : Date.now();
   return {
     demo: true, eligible: true, slots,
@@ -53,8 +58,10 @@ export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
     question: async idx => { const s = slots[idx]; if (Date.now() < s.read - 300) throw new Error('not yet'); const q = qs[idx]; return { idx, q: q.q, image: q.image, options: q.options.slice().sort(() => Math.random() - 0.5) }; },
     answer: async (idx, c) => { const s = slots[idx]; if (Date.now() < s.open || Date.now() > s.close + 1500 || ans[idx]?.away) return; const right = c === qs[idx].answer; ans[idx] = { c, away: false, pts: right ? 100 + Math.round(100 * Math.max(0, s.close - Date.now()) / (s.close - s.open)) : 0 }; },
     away: async idx => { ans[idx] = { c: ans[idx]?.c ?? null, pts: 0, away: true }; },
-    reveal: async idx => { const a = ans[idx]; return { answer: qs[idx].answer, choice: a?.c ?? null, correct: !!a && !a.away && a.c === qs[idx].answer, points: a?.pts || 0, away: !!a?.away, right: 0, answered: 0, top: top().slice(0, 5), me: mine() }; },
+    reveal: async idx => { const a = ans[idx]; const T = top(); return { answer: qs[idx].answer, choice: a?.c ?? null, correct: !!a && !a.away && a.c === qs[idx].answer, points: a?.pts || 0, away: !!a?.away, right: [...bots.map(b => (b as any)['q' + idx] > 0), !!a && !a.away && a.c === qs[idx].answer].filter(Boolean).length, answered: 5, top: T, me: mine() }; },
     board: async () => top().map(r => ({ name: r.name, player: null, points: r.points, correct: 0, avg_ms: 0, away: 0, me: r.me })),
+    join: async () => { },
+    live: async idx => { const s = idx == null ? null : slots[idx]; const frac = s ? Math.min(1, Math.max(0, (Date.now() - s.open) / (s.close - s.open))) : 0; return { online: 5, joined: 5, answered: Math.round(frac * 4) + (ans[idx ?? -1] ? 1 : 0), names: [me, ...bots.map(b => b.name)] }; },
   };
 }
 

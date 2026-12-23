@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Clock, EyeOff, Trophy, X } from 'lucide-react';
-import type { Adapter, BoardRow, QView, Reveal } from '../lib/quiz';
+import type { Adapter, BoardRow, Live, QView, Reveal } from '../lib/quiz';
 import { REVEAL } from '../lib/quizgen';
 
 // The live quiz screen. Everyone sees the same question at the same moment: a few seconds to read it,
@@ -37,6 +37,15 @@ export default function QuizGame({ a, who, onExit }: { a: Adapter; who: string; 
     if (phase.k === 'final' && !board && !busy.current.board) { busy.current.board = true; setTimeout(() => a.board().then(setBoard).catch(() => setBoard([])), 600); }
   }, [phase.k, idx]);
 
+  // live: join, keep saying "I'm here" every 10 s, and see who is online / how many have answered (every 3 s)
+  const [live, setLive] = useState<Live | null>(null), idxRef = useRef(idx); idxRef.current = idx;
+  useEffect(() => {
+    if (phase.k === 'final') return;
+    a.join().catch(() => { }); const j = setInterval(() => a.join().catch(() => { }), 10000);
+    const poll = () => a.live(idxRef.current >= 0 ? idxRef.current : null).then(setLive).catch(() => { }); poll(); const l = setInterval(poll, 3000);
+    return () => { clearInterval(j); clearInterval(l); };
+  }, [a, phase.k === 'final']);
+
   // answers
   const [chosen, setChosen] = useState<Record<number, string>>({}), [err, setErr] = useState('');
   const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] === id || awayAt.current[idx]) return; setChosen(c => ({ ...c, [idx]: id })); a.answer(idx, id).catch(e => setErr(e.message)); };
@@ -64,6 +73,8 @@ export default function QuizGame({ a, who, onExit }: { a: Adapter; who: string; 
       <h2 className="font-disp text-[34px] font-extrabold uppercase leading-tight">{a.ev.title}</h2>
       <p className="mt-2 text-[14px] text-sub">{[...new Set(S.map(s => s.session))].map(n => `Session ${n} · ${sessName(n)}`).join('  →  ')}</p>
       <div className="score mt-6 text-[64px] text-gold">{fmt(S[0].read - now)}</div>
+      {live && <div className="mt-3 w-full max-w-sm"><div className="text-[14px] font-semibold text-pitch">👥 {live.online} online and ready</div>
+        <div className="mt-2 flex max-h-28 flex-wrap justify-center gap-1.5 overflow-y-auto">{live.names.map((n, i) => <span key={i} className="rounded-full bg-card2 px-2.5 py-0.5 text-[12px] text-sub">{n}</span>)}</div></div>}
       <ul className="mt-5 max-w-sm space-y-1.5 text-left text-[13.5px] text-sub">
         <li>📖 A few seconds to read each question, then <b className="text-ink">8 seconds</b> to answer — you can change your answer until time is up.</li>
         <li>⚡ Right answers score 100–200 points — faster is more.</li>
@@ -85,7 +96,7 @@ export default function QuizGame({ a, who, onExit }: { a: Adapter; who: string; 
     body = <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
       <div className="eyebrow">Session {S[idx].session} complete</div><h2 className="mt-1 font-disp text-[30px] font-extrabold uppercase">Next: {sessName(nx.session)}</h2>
       <div className="score mt-3 text-[56px] text-gold">{fmt(nx.read - now)}</div>
-      {r && <div className="card mt-4 w-full max-w-sm divide-y divide-line/60 text-left">{r.top.map((t, i) => <div key={i} className={`flex justify-between px-4 py-2 text-[14px] ${t.me ? 'font-bold text-gold' : ''}`}><span>{i + 1}. {t.name}</span><span>{t.points}</span></div>)}</div>}
+      {r && <div className="card mt-4 max-h-[45vh] w-full max-w-sm divide-y divide-line/60 overflow-y-auto text-left">{r.top.map((t, i) => <div key={i} className={`flex justify-between px-4 py-2 text-[14px] ${t.me ? 'font-bold text-gold' : ''}`}><span>{i + 1}. {t.name}</span><span>{t.points}</span></div>)}</div>}
       <p className="mt-3 text-[13px] text-sub">Your score so far: <b className="text-ink">{r?.me ?? myTotal}</b></p>
     </div>;
   } else {
@@ -106,17 +117,20 @@ export default function QuizGame({ a, who, onExit }: { a: Adapter; who: string; 
         const cls = revealing && r ? (isAns ? 'border-pitch bg-pitch/20' : isMine ? 'border-red bg-red/15' : 'border-line opacity-60') : isMine ? 'border-gold bg-gold/20' : 'border-line bg-card hover:border-gold/60 active:scale-[.98]';
         return <button key={o.id} disabled={!answering || wasAway} onClick={() => pick(o.id)} className={`flex min-h-[52px] items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-[15.5px] font-semibold transition ${cls}`}>
           <span className="min-w-0 flex-1">{o.t}</span>{revealing && r && isAns && <Check className="shrink-0 text-pitch" size={20} />}{revealing && r && isMine && !isAns && <X className="shrink-0 text-red" size={20} />}</button>; })}</div>}
-      {answering && <div className="mt-3 text-center text-[13px] font-semibold">{wasAway ? <span className="text-red">You left the screen — this question scores 0.</span> : mine ? <span className="text-gold">Answer saved ✓ — tap another option to change it ({fmt(left)} left)</span> : <span className={left < 3000 ? 'text-red' : 'text-sub'}>{fmt(left)} left</span>}</div>}
+      {answering && <div className="mt-3 text-center text-[13px] font-semibold">{wasAway ? <span className="text-red">You left the screen — this question scores 0.</span> : mine ? <span className="text-gold">Answer saved ✓ — tap another option to change it ({fmt(left)} left)</span> : <span className={left < 3000 ? 'text-red' : 'text-sub'}>{fmt(left)} left</span>}
+        {live && <span className="mt-1 block text-[12px] font-normal text-mute">{live.answered} of {live.online} online have answered</span>}</div>}
       {revealing && <div className="mt-4 text-center">{!r ? <p className="text-[13px] text-sub">Checking answers…</p> : <>
         <p className={`text-[17px] font-bold ${r.correct ? 'text-pitch' : 'text-red'}`}>{r.away ? 'Left the screen — 0 points' : r.correct ? `Correct! +${r.points}` : r.choice ? 'Wrong answer' : 'No answer'}</p>
-        <p className="text-[12.5px] text-mute">Your score: {r.me}{!a.demo && r.answered ? ` · ${r.right} of ${r.answered} got it right` : ''}</p>
-        {r.top.length > 0 && <div className="card mx-auto mt-3 max-w-xs divide-y divide-line/60 text-left">{r.top.map((t, i) => <div key={i} className={`flex justify-between px-4 py-1.5 text-[13px] ${t.me ? 'font-bold text-gold' : ''}`}><span>{i + 1}. {t.name}</span><span>{t.points}</span></div>)}</div>}</>}</div>}
+        <p className="text-[12.5px] text-mute">Your score: {r.me}</p>
+        <p className="mt-1 text-[12.5px] text-sub">{r.right} of {r.answered} got it right</p>
+        {r.top.length > 0 && <div className="card mx-auto mt-3 max-h-[38vh] max-w-sm divide-y divide-line/60 overflow-y-auto text-left">{r.top.map((t, i) => <div key={i} className={`flex items-center gap-2 px-4 py-1.5 text-[13px] ${t.me ? 'bg-gold/10 font-bold text-gold' : ''}`}><span className="w-6 text-mute">{i + 1}.</span><span className="min-w-0 flex-1 truncate">{t.name}{t.me ? ' (you)' : ''}</span>{t.gain ? <span className="text-[11.5px] text-pitch">+{t.gain}</span> : <span className="text-[11.5px] text-mute">+0</span>}<span className="w-12 text-right">{t.points}</span></div>)}</div>}</>}</div>}
       {err && <p className="mt-2 text-center text-[12px] text-red">{err}</p>}
     </div>;
   }
   return createPortal(<div className="quiz-shield fixed inset-0 z-[95] flex flex-col bg-bg text-ink" onContextMenu={block} onCopy={block} onCut={block} onDragStart={block}>
     <div className="flex items-center gap-3 border-b border-line px-4 py-3">
       <span className="text-[20px]">🧠</span><b className="min-w-0 flex-1 truncate">{a.ev.title}</b>
+      {live && phase.k !== 'final' && <span className="rounded-full bg-pitch/15 px-2.5 py-0.5 text-[12px] font-bold text-pitch" title="Players online now">👥 {live.online}</span>}
       {phase.k !== 'lobby' && phase.k !== 'final' && <span className="score rounded-full bg-gold/15 px-3 py-0.5 text-[16px] text-gold">{myTotal}</span>}
       <button className="grid h-9 w-9 place-items-center rounded-full text-mute hover:bg-card2" aria-label="Leave the quiz" onClick={() => { if (phase.k === 'final' || phase.k === 'lobby' || confirm('Leave the quiz? Questions you miss score 0.')) onExit(); }}><X size={18} /></button>
     </div>

@@ -26,6 +26,9 @@ export default function Quiz() {
   const [sp, setSp] = useSearchParams();
   const [a, setA] = useState<Adapter | null | undefined>(null), [loaded, setLoaded] = useState(false), [play, setPlay] = useState(false), [now, setNow] = useState(Date.now());
   useEffect(() => { loadQuiz().then(x => { setA(x); setLoaded(true); }).catch(() => setLoaded(true)); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  // how many are in the lobby / playing right now
+  const [lv, setLv] = useState<{ online: number } | null>(null);
+  useEffect(() => { if (!a || play) return; const ev = a.ev; if (Date.now() < ev.starts - 15 * 60e3 || Date.now() > ev.ends) return; const f = () => a.live(null).then(setLv).catch(() => { }); f(); const t = setInterval(f, 5000); return () => clearInterval(t); }, [a, play]);
   const who = `${profile?.full_name || 'LCL member'} · ${String(profile?.mobile || '').slice(-4)}`;
   // admins: a demo with real LCL questions and sample cricket questions, on this phone only
   const demo = useMemo(() => sp.get('demo') === '1' && isAdmin && M ? demoAdapter([...makeLclQuestions(M, s09, [], 4).map(q => ({ ...q, session: 1 })), ...DEMO_CRICKET], profile?.full_name || 'You') : null, [sp, isAdmin, M]);
@@ -45,6 +48,7 @@ export default function Quiz() {
       <h2 className="mt-1 font-disp text-[30px] font-extrabold uppercase leading-tight">{ev.title}</h2>
       <p className="mt-1 text-[14px] text-sub">{when(ev.starts)} · about {Math.round((ev.ends - ev.starts) / 60e3)} minutes</p>
       {!over && <div className="score mt-4 text-[44px] text-gold">{now < ev.starts ? left(ev.starts - now) : 'LIVE'}</div>}
+      {lv && !over && <div className="mt-1 text-[14px] font-semibold text-pitch">👥 {lv.online} online {now < ev.starts ? 'in the lobby' : 'playing now'}</div>}
       <div className="mt-4">{over ? <button className="btn-gold" onClick={() => setPlay(true)}>See the results</button>
         : st !== 'ok' ? <p className="text-[13.5px] text-sub">Link your player profile to take part.</p>
         : live ? <button className="btn-gold h-12 px-8 text-[16px]" onClick={() => { try { document.documentElement.requestFullscreen?.(); } catch { /* */ } setPlay(true); }}>Join the quiz</button>
