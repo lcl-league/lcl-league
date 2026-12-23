@@ -25,6 +25,7 @@ import PushCard from '../components/PushCard';
 import QuickResultAdmin from '../components/QuickResultAdmin';
 import SharedScorecard from '../components/SharedScorecard';
 const AdminOps = lazyR(() => import('../components/Extras24').then(m => ({ default: m.AdminOps })));
+const RankAlertsAdmin = lazyR(() => import('../components/Week').then(m => ({ default: m.RankAlertsAdmin })));
 const GoldReport = lazyR(() => import('../components/GoldReport'));
 const DataChecks = lazyR(() => import('../components/Legacy').then(m => ({ default: m.DataChecks })));
 const TodayPosters = lazyR(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
@@ -340,6 +341,7 @@ export function Admin() {
       <NextSeason />
       <Suspense fallback={null}><DataChecks /></Suspense>
       <Suspense fallback={null}><GoldReport /></Suspense>
+      <Suspense fallback={null}><RankAlertsAdmin /></Suspense>
       <Suspense fallback={null}><AdminOps /></Suspense>
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <Link key={t} to={`/manage?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}</span><span className="block text-[12.5px] text-mute">{d}</span></span></Link>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">

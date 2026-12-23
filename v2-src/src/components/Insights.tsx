@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LCL, useData, type Model } from '../lib/data';
 import { dfmt } from '../lib/format';
+import { useMilestones } from './Week';
 import { Avatar, Empty, Loading, PageHead, PlayerLink, Section, TeamBadge } from './ui';
 
 // Features computed by the stats engine: match preview, record watch, streaks, ducks, series trophies,
@@ -29,8 +30,22 @@ export function MatchPreview({ a, b, compact = false }: { a: string; b: string; 
     {P.streak && P.streak.n >= 2 && <div className="text-[12px] text-gold">🔥 {P.streak.team} have won the last {P.streak.n} meetings</div>}
     {P.full > 0 && <div className="flex gap-3">{side(A)}{side(B)}</div>}
     {P.duels.length > 0 && <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-mute">Key battles</div>{P.duels.slice(0, 3).map((d: any, i: number) => <div key={i} className="text-[12.5px]">{plink(d.bp, d.bowler)} has dismissed {plink(d.p, d.batter)} <b>{d.n}×</b></div>)}</div>}
+    <PreviewMilestones a={a} b={b} />
     {P.last.length > 0 && <div className="text-[11.5px] text-mute">Last meeting: {P.last[0].text} ({dfmt(P.last[0].date)})</div>}
   </div>;
+}
+
+// players from either team close to a milestone (LCL marks and career totals)
+function PreviewMilestones({ a, b }: { a: string; b: string }) {
+  const { M } = useData(); const RW = useRecordWatch(80); const near = useMilestones();
+  const up = (s: any) => String(s || '').toUpperCase().replace(/GAINTS/g, 'GIANTS');
+  const teamOf = (p: any) => up(p.matches[p.matches.length - 1]?.team?.name);
+  const side = new Set([up(a), up(b)]);
+  if (!M) return null;
+  const L = [...RW.filter((r: any) => r.kind === 'mark' && side.has(teamOf(r.p))).map((r: any) => ({ p: r.p, t: `needs ${r.need} for ${r.target.toLocaleString('en-IN')} ${r.l}` })),
+    ...near.filter(n => side.has(teamOf(n.p))).map(n => ({ p: n.p, t: `needs ${n.need} for ${n.target.toLocaleString('en-IN')} career ${n.what}` }))].slice(0, 4);
+  if (!L.length) return null;
+  return <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-mute">Milestones in reach</div>{L.map((x, i) => <div key={i} className="text-[12.5px]">🎯 {plink(x.p)} <span className="text-sub">{x.t}</span></div>)}</div>;
 }
 
 // ---------------- 2. record watch ----------------

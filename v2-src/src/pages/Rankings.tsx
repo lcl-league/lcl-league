@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { LCL, useData } from '../lib/data';
 import { useAuth } from '../lib/auth';
+import { ShareTop10, TeamOfWeek } from '../components/Week';
 import { dfmt, fx, n0 } from '../lib/format';
 import { fmtName } from '../lib/hooks';
 import { Avatar, DataTable, Empty, Loading, PageHead, PlayerLink, Section, Seg, TeamBadge, TeamLink } from '../components/ui';
@@ -60,7 +61,7 @@ export default function Rankings() {
           {live && isAdmin ? <><b className="text-gold">Admin preview:</b> live table with every match uploaded so far. Arrows compare with the published table (matches to {dfmt(W.asOf)}). Fans see the published table.</>
             : <>📅 Updated every <b>Tuesday at 10 PM</b> (India time) with matches up to the Saturday before. This table: matches to <b>{dfmt(W.asOf)}</b>, published {dfmt(W.published)}. <b className="text-pitch">▲</b>/<b className="text-red">▼</b> show places moved since the week before (to {dfmt(W.prev)}). Next update: <b>{dfmt(W.next)}</b>.</>}
           {isAdmin && <button className="btn-ghost btn-sm ml-2 !h-7" onClick={() => setLive(!live)}>{live ? 'Show published' : 'Preview live table'}</button>}
-          <div className="mt-1 text-mute">{T?.label} {dom ? 'league' : 'internationals'} · {rows.length} ranked {what}</div>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-mute"><span>{T?.label} {dom ? 'league' : 'internationals'} · {rows.length} ranked {what}</span><ShareTop10 table={`${T?.label} ${kind === 'ar' ? 'all-rounders' : kind === 'bat' ? 'batting' : 'bowling'}`} rows={rows} move={mv} /></div>
         </div>
         {!q && top3.length === 3 && <div className="grid grid-cols-3 items-end gap-3">{[top3[1], top3[0], top3[2]].map((r: any, i: number) => <Link key={r.p.key} to={`/players/${r.p.slug}`} className={`card group flex flex-col items-center p-4 text-center transition hover:-translate-y-1 ${i === 1 ? 'border-gold/60 shadow-glow sm:p-6' : ''}`}>
           <span className={`mb-2 font-disp text-[15px] font-extrabold ${i === 1 ? 'text-gold' : 'text-mute'}`}>#{r.rank} <Move d={mv(r)} /></span>
@@ -75,6 +76,7 @@ export default function Rankings() {
               <span className="text-[11.5px] text-mute">#{r.rank}{d != null ? ` (was #${prev.get(r.p.key).rank})` : ''}</span>{d != null ? <b className={`w-10 text-right ${c}`}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</b> : <b className={`w-10 text-right ${c}`}>{r.rating}</b>}{x != null && <span className={`hidden w-12 text-right text-[11.5px] sm:block ${x > 0 ? 'text-pitch' : x < 0 ? 'text-red' : 'text-mute'}`}>{x > 0 ? '+' : x < 0 ? '−' : ''}{Math.abs(x)}</span>}</Link>; })}
           </div>)}
         </div>}
+        {!q && T?.key === 'L:LCL' && <TeamOfWeek />}
         <DataTable rowKey={(r: any) => r.p.key} rows={shown} limit={50} empty={kind === 'ar' ? 'All-rounder ratings need both a batting and a bowling rating of at least 200.' : 'No ranked players yet.'} cols={[
           { k: 'rk', h: '#', l: true, f: (r: any) => <span className="flex flex-col items-start leading-tight"><b className={r.rank <= 3 ? 'text-gold' : 'text-mute'}>{r.rank}</b><Move d={mv(r)} /></span>, v: (r: any) => -r.rank },
           { k: 'p', h: 'Player', l: true, f: (r: any) => <span className="flex items-center gap-2.5"><Avatar p={r.p} size={32} /><span className="min-w-0"><PlayerLink p={r.p} />{r.provisional && <span className="ml-1 text-[10.5px] text-mute">provisional</span>}{r.team && <span className="block text-[11px] text-mute sm:hidden">{r.team.code}</span>}</span></span> },

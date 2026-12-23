@@ -1,3 +1,4 @@
+import { dismissals, kindsText } from '../lib/more3';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Swords, X } from 'lucide-react';
@@ -107,6 +108,7 @@ function Players({ M, tour, a, b, scope, set }: { M: Model; tour: any; a: string
             <div className="mt-0.5 flex justify-between text-[12.5px]"><span>{A.name}: <b>{o.xa.bat.length ? sa : 'DNB'}</b>{o.xa.bowl.length ? ` · ${wa} wkt` : ''}</span><span>{B.name}: <b>{o.xb.bat.length ? sb : 'DNB'}</b>{o.xb.bowl.length ? ` · ${wb} wkt` : ''}</span></div></Link>; })}</div>}
         {meet.together.length > 0 && <p className="text-[12.5px] text-mute">They have also played {meet.together.length} match{meet.together.length === 1 ? '' : 'es'} on the same team.</p>}
       </Section>}
+      <OutH2H M={M} A={A} B={B} />
     </> : <Empty title="Pick two players" icon="⚔️">Search for any two LCL players to compare them.</Empty>}
   </div>;
 }
@@ -138,3 +140,16 @@ function Teams({ M, a, b, set }: { M: Model; a: string | null; b: string | null;
   </div>;
 }
 const tf2 = (M: Model, name: string) => ([...M.teams.values()].find((t: any) => t.name === name) as any)?.code || name;
+
+// who got whom out between the two players (the scorecard names the bowler; run outs are not counted)
+function OutH2H({ M, A, B }: { M: Model; A: any; B: any }) {
+  const D = useMemo(() => dismissals(M), [M]);
+  const ab = D.find(d => d.bat === A && d.bowl === B), ba = D.find(d => d.bat === B && d.bowl === A);
+  const row = (bat: any, bowl: any, d: any) => <div className="flex items-center gap-3 rounded-xl bg-card2/60 p-3 text-[13.5px]">
+    <span className="min-w-0 flex-1"><b>{bowl.name}</b> got <b>{bat.name}</b> out</span>
+    <span className="text-right">{d ? <><b className="score text-[22px] text-gold">{d.n}×</b><span className="block text-[11.5px] text-mute">{kindsText(d.kinds)} · last {dfmt(String(d.last.date).slice(0, 10))}</span></> : <b className="text-mute">never</b>}</span></div>;
+  return <Section title="Batter v bowler" eyebrow="Dismissals from the scorecards (run outs not counted)"><div className="card card-pad space-y-2">
+    {row(A, B, ab)}{row(B, A, ba)}
+    <p className="text-[11.5px] text-mute">STUMPS scorecards name the bowler for each wicket, but not who faced each ball, so runs scored off one bowler can't be shown.</p>
+  </div></Section>;
+}

@@ -42,6 +42,10 @@ const Leagues = lazyR(() => import('./pages/Leagues'));
 const Streaks = lazyR(() => import('./components/Insights').then(m => ({ default: m.StreaksPage })));
 const Ducks = lazyR(() => import('./components/Insights').then(m => ({ default: m.DucksPage })));
 const Trophies = lazyR(() => import('./components/Insights').then(m => ({ default: m.TrophiesPage })));
+const Captains = lazyR(() => import('./pages/Week24').then(m => ({ default: m.Captains })));
+const Umpires = lazyR(() => import('./pages/Week24').then(m => ({ default: m.Umpires })));
+const MilestoneWatch = lazyR(() => import('./pages/Week24').then(m => ({ default: m.MilestoneWatch })));
+const PlayoffPicks = lazyR(() => import('./pages/Week24').then(m => ({ default: m.PlayoffPicks })));
 const RankingsHow = lazyR(() => import('./components/Insights').then(m => ({ default: m.RankingsHow })));
 const GroundPage = lazyR(() => import('./pages/Grounds').then(m => ({ default: m.GroundPage })));
 const Values = lazyR(() => import('./pages/Values'));
@@ -118,6 +122,10 @@ function Gate() {
           <Route path="ducks" element={<Ducks />} />
           <Route path="trophies" element={<Trophies />} />
           <Route path="rankings/how" element={<RankingsHow />} />
+          <Route path="captains" element={<Captains />} />
+          <Route path="umpires" element={<Umpires />} />
+          <Route path="milestone-watch" element={<MilestoneWatch />} />
+          <Route path="playoff-picks" element={<PlayoffPicks />} />
           <Route path="grounds/:slug" element={<GroundPage />} />
           <Route path="studio" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />
           <Route path="studio/:id" element={<AdminOnly><Suspense fallback={<Loading />}><Studio /></Suspense></AdminOnly>} />
