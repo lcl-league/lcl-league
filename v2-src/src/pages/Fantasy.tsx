@@ -31,7 +31,7 @@ export default function Fantasy() {
   if (join && !sp.get('m')) { ct.info(join).then(i => setSp(i ? { m: i.match_id, code: join } : {}, { replace: true })).catch(() => setSp({}, { replace: true })); return <Loading />; }
   const mid = sp.get('m'), tab = (['fin', 'gold'] as const).find(x => x === sp.get('tab')) || 'up';
   const m = mid ? G.ms.find(x => x.match_id === mid) : null;
-  if (m && isOpen(m)) return <Builder M={M} G={G} m={m} mine={mine.filter(t => t.match_id === m.match_id)} feed={s09} onSaved={reload} back={() => setSp({}, { replace: true })} code={sp.get('code') || ''} />;
+  if (m && isOpen(m)) return <Builder key={m.match_id} M={M} G={G} m={m} mine={mine.filter(t => t.match_id === m.match_id)} feed={s09} onSaved={reload} back={() => setSp({}, { replace: true })} code={sp.get('code') || ''} />;
   return <div className="space-y-5">
     <PageHead eyebrow={`Games · ${G.season}`} title="Match Fantasy" sub="Pick your team for each match, choose a captain (2×) and vice-captain (1.5×), and score points from the real scorecard." />
     <Head G={G} mine={mine} />
@@ -80,8 +80,14 @@ function Builder({ M, G, m, mine, feed, onSaved, back, code }: { M: Model; G: Ga
   const [no, setNo] = useState(nos[0] || 1);
   const saved = mine.find(t => t.team_no === no) || null;
   const blank = (t: MyTeam | null): Draft => ({ players: [...(t?.players || [])], subs: [...(t?.subs || [])], c: t?.captain || '', vc: t?.vice || '' });
-  const [d, setD] = useState<Draft>(() => blank(saved));
-  useEffect(() => { setD(blank(mine.find(t => t.team_no === no) || null)); }, [no, mine]);
+  // unsaved picks are kept on this phone, so a refresh, a page change or the site's minute-by-minute update never wipes them
+  const dkey = `lcl.fxdraft.${m.match_id}.${no}`;
+  const savedSig = saved ? JSON.stringify([saved.players, saved.subs, saved.captain, saved.vice]) : '';
+  const fromStore = (): Draft | null => { try { const x = JSON.parse(localStorage.getItem(dkey) || 'null'); return x && x.sig === savedSig ? x.d : null; } catch { return null; } };
+  const [d, setD] = useState<Draft>(() => fromStore() || blank(saved));
+  // reset only when the team number or the SAVED team really changes (not on every re-render)
+  useEffect(() => { setD(fromStore() || blank(mine.find(t => t.team_no === no) || null)); }, [no, savedSig]);
+  useEffect(() => { try { const same = JSON.stringify(d) === JSON.stringify(blank(saved)); if (same) localStorage.removeItem(dkey); else localStorage.setItem(dkey, JSON.stringify({ sig: savedSig, d })); } catch { /* */ } }, [d, dkey, savedSig]);
   const [side, setSide] = useState(0), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [busy, setBusy] = useState(false);
   const [ps, setPs] = useState<any>(null); useEffect(() => { fx.pickStats(m.match_id).then(setPs).catch(() => setPs({ n: 0 })); }, [m.match_id]);
   const S = draftState(ix, m, d), all = [...d.players, ...d.subs];
@@ -89,14 +95,20 @@ function Builder({ M, G, m, mine, feed, onSaved, back, code }: { M: Model; G: Ga
   const last = (id: string) => { const p = ix.player[id]; let v: number | null = null; (feed.results || []).forEach((r: any) => { if (r.points[id] != null && (r.a === p?.team || r.b === p?.team)) v = r.points[id]; }); return v; };
   const pct = (id: string, k: 'sel' | 'cap' | 'vc') => ps && ps.n && ps[id] ? Math.round(ps[id][k] / ps.n * 100) : null;
   const tap = (id: string) => { const r = tapPlayer(ix, m, d, id); if (typeof r === 'string') setMsg({ t: r, bad: true }); else { setD(r); setMsg(null); } };
-  const save = async () => { setBusy(true); setMsg(null); try { await fx.save({ match_id: m.match_id, team_no: no, players: d.players, subs: d.subs, captain: d.c, vice: d.vc }); setMsg({ t: `Team ${no} saved ✓ You can change it until it locks.` }); onSaved(); } catch (e: any) { setMsg({ t: e.message, bad: true }); } setBusy(false); };
+  const save = async () => { setBusy(true); setMsg(null);
+    try { if (Date.now() >= lockAt(m)) throw new Error('This match is locked — teams can’t be changed any more.');
+      await fx.save({ match_id: m.match_id, team_no: no, players: d.players, subs: d.subs, captain: d.c, vice: d.vc });
+      try { localStorage.removeItem(dkey); } catch { /* */ }
+      setMsg({ t: `Team ${no} saved ✓ You can change it until it locks.` }); onSaved(); }
+    catch (e: any) { const t = String(e?.message || e); setMsg({ t: /row-level security|violates|policy/i.test(t) ? `Team ${no} wasn’t saved: the match may have locked, or the team doesn’t follow the rules (${S.R.size} players${S.R.subs ? ` + ${S.R.subs} subs` : ''}, captain and vice-captain). Your picks are kept — check and try again.` : /JWT|token|session|sign in/i.test(t) ? 'Your sign-in expired. Please sign in again — your picks are kept on this phone.' : /fetch|network|Failed/i.test(t) ? 'No internet connection — your picks are kept. Try Save again.' : t, bad: true }); }
+    setBusy(false); };
   const del = async () => { if (!confirm(`Delete Team ${no}?`)) return; setBusy(true); try { await fx.remove(m.match_id, no); setNo(nos.find(x => x !== no) || 1); onSaved(); } catch (e: any) { setMsg({ t: e.message, bad: true }); } setBusy(false); };
   const teamTabs = [...new Set([...nos, no])].sort();
   const lockT = new Date(lockAt(m)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const share = `🏏 I've made my LCL fantasy team for ${tcode(ix, m.team_a)} v ${tcode(ix, m.team_b)} ⭐\nThink you can beat me? Make your team before ${lockT} 🔥\n\n👉 https://lcl-league.github.io/lcl-league/`;
   const tside = S.sides[side] as any;
   return <div className="space-y-4">
-    <button onClick={back} className="flex items-center gap-1.5 text-[13px] font-semibold text-sub hover:text-ink"><ArrowLeft size={16} /> All upcoming matches</button>
+    <button onClick={() => { if (dirty && all.length && !confirm(`Team ${no} isn’t saved yet. Leave anyway? (Your picks stay on this phone.)`)) return; back(); }} className="flex items-center gap-1.5 text-[13px] font-semibold text-sub hover:text-ink"><ArrowLeft size={16} /> All upcoming matches</button>
     <div className="card card-pad"><div className="flex items-center gap-2">{teamOf(M, m.team_a) && <TeamBadge t={teamOf(M, m.team_a)} size={36} />}<b className="min-w-0 flex-1 text-center text-[15px] leading-tight">{tcase(m.team_a)} <span className="text-gold">v</span> {tcase(m.team_b)}</b>{teamOf(M, m.team_b) && <TeamBadge t={teamOf(M, m.team_b)} size={36} />}</div>
       <div className="mt-2 text-center text-[12px] text-mute">{when(m.starts_at)} · <span className="text-red">locks in {shortLeft(lockAt(m) - Date.now())}</span></div></div>
     <div className="flex flex-wrap items-center gap-1.5">{teamTabs.map(n => <button key={n} onClick={() => setNo(n)} className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${n === no ? 'border-gold bg-gold text-[#14100a]' : 'border-line bg-card2 text-sub'}`}>Team {n}{nos.includes(n) ? '' : ' · new'}</button>)}
