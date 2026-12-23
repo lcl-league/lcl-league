@@ -5,7 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Search as SearchIcon, Bell, Check, Trash2, Camera, Loader2, LogOut, Moon, Sun, Shield, Trophy, Users, CalendarDays, BarChart3, ExternalLink } from 'lucide-react';
 import { LCL, photoOf, useData } from '../lib/data';
 import { useAuth } from '../lib/auth';
-import { api, realEmail, pwCheck, type Notif } from '../lib/supabase';
+import { api, okEmail, realEmail, pwCheck, type Notif } from '../lib/supabase';
+import { mg } from '../lib/manage';
 import { ago, dfmt } from '../lib/format';
 import { Avatar, Empty, Loading, PageHead, Section, Seg, TeamBadge } from '../components/ui';
 import { useTheme } from '../layout/Shell';
@@ -90,6 +91,22 @@ async function shrink(file: File, size = 400): Promise<Blob> {
     return await new Promise<Blob>(r => c.toBlob(b => r(b!), 'image/jpeg', .85));
   } finally { URL.revokeObjectURL(url); }
 }
+// email for password resets: members who signed up with only a mobile number can add one here
+function EmailField({ current }: { current: string }) {
+  const { refresh } = useAuth();
+  const [v, setV] = useState(current), [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
+  useEffect(() => { setV(current); }, [current]);
+  const dirty = v.trim().toLowerCase() !== (current || '').toLowerCase();
+  const save = async () => { setBusy(true); setMsg(null); try { if (!okEmail(v.trim())) throw new Error('That email doesn’t look right.'); await api.setEmail(v.trim().toLowerCase()); await refresh(); setMsg({ t: 'Email saved ✓ You can now reset your password yourself with “Forgot password”.' }); } catch (e: any) { setMsg({ t: e.message, bad: true }); } finally { setBusy(false); } };
+  return <div className="space-y-1.5">
+    <label className="block"><span className="label">Email <span className="font-normal text-mute">(for password resets)</span></span>
+      <span className="flex gap-2"><input className="input" type="email" autoComplete="email" placeholder="you@email.com" value={v} onChange={e => setV(e.target.value)} />
+        {dirty && <button className="btn-gold btn-sm shrink-0" disabled={busy || !v.trim()} onClick={save}>{busy ? <Loader2 size={14} className="animate-spin" /> : 'Save'}</button>}</span></label>
+    {!current && !msg && <p className="text-[12px] text-gold">Add your email so you can reset your password yourself if you ever forget it.</p>}
+    {msg && <p className={`text-[12.5px] ${msg.bad ? 'text-red' : 'text-pitch'}`}>{msg.t}</p>}
+  </div>;
+}
+
 export function Profile() {
   const { profile, session, photo: own, refresh, signOut, isAdmin } = useAuth();
   const { p: me } = useMyPlayer(); const { M } = useData();
@@ -120,7 +137,7 @@ export function Profile() {
         <Section title="Edit profile"><div className="card card-pad space-y-4">
           <label className="block"><span className="label">Full name</span><input className="input" value={name} onChange={e => setName(e.target.value)} maxLength={80} /></label>
           <label className="block"><span className="label">Username / mobile</span><input className="input opacity-70" value={profile?.mobile || ''} disabled /></label>
-          <label className="block"><span className="label">Email</span><input className="input opacity-70" value={email || 'Not added'} disabled /></label>
+          <EmailField current={email} />
           <button className="btn-gold" disabled={busy === 'name' || name.trim().length < 2} onClick={save}>{busy === 'name' && <Loader2 size={16} className="animate-spin" />}Save changes</button>
         </div></Section>
         <Section title="Your LCL games"><div className="card divide-y divide-line/70">
@@ -210,6 +227,26 @@ export function oldToNew(url: string) { const t = (/[?&]tab=(\w+)/.exec(url) || 
   return ({ predict: '/play', board: '/play?tab=board', fantasy: '/fantasy', rewards: '/fantasy?tab=gold', top4: '/top4', alerts: '/settings', profile: '/profile', security: '/settings', scorecards: '/admin', notify: '/manage?tab=alerts', users: '/manage?tab=members', matches: '/manage?tab=matches', approvals: '/manage?tab=squads', team: '/manage?tab=squads', votes: '/manage?tab=votes', stats: '/manage?tab=stats', log: '/manage?tab=log' } as Record<string, string>)[t] || '/'; }
 
 // ---------------- admin ----------------
+// members without an email who pressed "Forgot password": make a temporary password and send it on WhatsApp
+function PasswordHelp() {
+  const [rows, setRows] = useState<any[]>([]), [tmp, setTmp] = useState<Record<string, string>>({}), [busy, setBusy] = useState(''), [err, setErr] = useState('');
+  const load = () => api.pwHelp().then(setRows).catch(() => { });
+  useEffect(() => { load(); }, []);
+  if (!rows.length) return null;
+  const make = async (r: any) => { if (!confirm(`Make a temporary password for ${r.name}?`)) return; setBusy(r.user_id); setErr(''); try { const x = await mg.adminUser({ action: 'reset_password', user_id: r.user_id, mode: 'temp' }); if (x?.temp_password) setTmp(t => ({ ...t, [r.user_id]: x.temp_password })); } catch (e: any) { setErr(e.message); } finally { setBusy(''); } };
+  const wa = (r: any, pw: string) => `https://wa.me/${String(r.mobile || '').replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${r.name}, your LCL temporary password is: ${pw}\n\nSign in at https://lcl-league.github.io/lcl-league/ with your mobile number and this password, then change it in Settings. Please also add your email on the Profile page so you can reset it yourself next time.`)}`;
+  return <Section title="Password help" eyebrow={`${rows.length} waiting`}>
+    {err && <p className="rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-[13px]">{err}</p>}
+    <div className="card divide-y divide-line/70">{rows.map(r => <div key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <span className="text-[22px]">🔑</span>
+      <div className="min-w-0 flex-1 basis-[60%]"><div className="font-semibold">{r.name || 'Member'}</div><div className="text-[12px] text-mute">{r.mobile} · asked {ago(r.created_at)} · no email on the account</div>
+        {tmp[r.user_id] && <div className="mt-1 text-[13px]">Temporary password: <b className="select-all text-gold">{tmp[r.user_id]}</b></div>}</div>
+      {tmp[r.user_id] ? <span className="flex w-full gap-2 sm:w-auto"><a className="btn-gold btn-sm flex-1 sm:flex-none" href={wa(r, tmp[r.user_id])} target="_blank" rel="noopener">💬 Send on WhatsApp</a><button className="btn-ghost btn-sm" onClick={async () => { await api.pwHelpDone(r.user_id); load(); }}>Done</button></span>
+        : <span className="flex w-full gap-2 sm:w-auto"><button className="btn-gold btn-sm flex-1 sm:flex-none" disabled={!!busy} onClick={() => make(r)}>{busy === r.user_id ? <Loader2 size={14} className="animate-spin" /> : null}Make temporary password</button><button className="btn-ghost btn-sm" onClick={async () => { await api.pwHelpDone(r.user_id); load(); }}>Dismiss</button></span>}
+    </div>)}</div>
+  </Section>;
+}
+
 function MilestonesCard() {
   const [d, setD] = useState<{ achieved: any[]; upcoming: any[]; last?: string } | null>(null);
   useEffect(() => { fetch(R + 'data/milestones.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(setD).catch(() => { }); }, []);
@@ -218,7 +255,7 @@ function MilestonesCard() {
   return <Link to="/milestones" className="card card-pad flex flex-wrap items-center gap-3 hover:border-gold/50">
     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-[22px]">🏅</span>
     <div className="min-w-0 flex-1"><div className="font-semibold">Milestones <span className="text-[12px] font-normal text-mute">· admins only</span></div>
-      <div className="text-[13px] text-sub">{recent.length ? `${recent.length} reached in the last match day · ` : ''}{d.upcoming.length} players close{top.length ? `: ${top.map(x => `${x.n} (${x.need} ${x.label})`).join(', ')}` : ''}</div></div>
+      <div className="text-[13px] text-sub">{recent.length ? `${recent.length} reached in the last match day · ` : ''}{d.upcoming.length} players close{top.length ? `: ${top.map(x => `${x.n} (${x.need} ${x.need === 1 ? ({ runs: 'run', wickets: 'wicket', fours: 'four', sixes: 'six', matches: 'match' } as any)[x.label] || x.label : x.label})`).join(', ')}` : ''}</div></div>
     <span className="text-[13px] font-semibold text-gold">Open ›</span>
   </Link>;
 }
@@ -249,6 +286,7 @@ export function Admin() {
       </div>
       {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
       <Suspense fallback={null}><TodayPosters compact /></Suspense>
+      <PasswordHelp />
       <MilestonesCard />
       <AdminLinks />
       <AdminEdits />

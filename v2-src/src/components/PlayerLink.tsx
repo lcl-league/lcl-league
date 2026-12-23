@@ -21,8 +21,12 @@ export function useMyLink() {
 }
 const changed = () => window.dispatchEvent(new Event('lcl:link'));
 
+// the player's international team (e.g. India), from the scorecards / profile form
+export const intlFor = (p?: Player | null): string | null => (p as any)?.intl?.name || null;
+const teamLine = (lcl: string | null | undefined, intl: string | null | undefined) => [lcl ? `LCL: ${titleCase(lcl)}` : 'No LCL team yet', intl ? `International: ${intl}` : null].filter(Boolean).join(' · ');
+
 export async function requestLink(M: Model, s09: any, p: Player) {
-  await api.linkRequest(p.key, p.name, teamFor(M, s09, p)); changed();
+  await api.linkRequest(p.key, p.name, teamFor(M, s09, p)); await api.linkSetIntl(intlFor(p)).catch(() => { }); changed();
 }
 
 // Profile page card: pick your player, see the status
@@ -51,7 +55,7 @@ export function PlayerLinkCard() {
             <div className="flex min-w-0 flex-1 items-center gap-3"><Avatar p={lp} name={link.player_name} size={52} />
             <div className="min-w-0 flex-1">
               {lp ? <Link to={`/players/${lp.slug}`} className="link font-semibold">{link.player_name}</Link> : <b>{link.player_name}</b>}
-              <div className="text-[12.5px] text-mute">{link.team ? titleCase(link.team) : 'No team yet'} · requested {dfmt(link.requested_at)}</div>
+              <div className="text-[12.5px] text-mute">{teamLine(link.team, link.intl_team || intlFor(lp))} · requested {dfmt(link.requested_at)}</div>
               <div className="mt-1">{link.status === 'approved'
                 ? <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-pitch"><CheckCircle2 size={14} />Linked — match alerts are on</span>
                 : <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-gold"><Clock size={14} />Waiting for admin approval</span>}</div>
@@ -65,7 +69,7 @@ export function PlayerLinkCard() {
             {hits.length > 0 && <div className="divide-y divide-line/70 rounded-2xl border border-line">{hits.map((p: any) => {
               const t = teamFor(M, s09, p), isTaken = taken.has(p.key);
               return <div key={p.key} className="flex items-center gap-3 px-3 py-2.5">
-                <Avatar p={p} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{p.name}</div><div className="truncate text-[12px] text-mute">{t ? titleCase(t) : 'No current team'} · {p.matches.length} matches</div></div>
+                <Avatar p={p} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{p.name}</div><div className="text-[12px] leading-snug text-mute">{teamLine(t, intlFor(p))} · {p.matches.length} matches</div></div>
                 {isTaken ? <span className="text-[12px] text-mute">Already linked</span>
                   : <button className="btn-gold btn-sm" disabled={!!busy} onClick={() => run(p.key, () => requestLink(M, s09, p))}>{busy === p.key ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}This is me</button>}
               </div>;
@@ -114,7 +118,7 @@ function Check({ r, all }: { r: AdminLink; all: AdminLink[] }) {
     <div className="grid gap-3 sm:grid-cols-2">
       <div><div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">Account (who asked)</div>
         <div className="text-[14px] font-semibold">{r.full_name || '—'}</div>
-        <div className="text-sub">{r.mobile || 'no mobile'}{r.team ? ` · says team ${titleCase(r.team)}` : ''}</div>
+        <div className="text-sub">{r.mobile || 'no mobile'}{r.team ? ` · LCL team ${titleCase(r.team)}` : ''}{(r as any).intl_team ? ` · ${(r as any).intl_team}` : ''}</div>
         <div className="text-mute">Asked {dfmt(r.requested_at)}</div>
         {digits && <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener" className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#25d366]/15 px-2.5 py-1 font-semibold text-[#25d366]">💬 Ask on WhatsApp</a>}
       </div>
@@ -122,7 +126,7 @@ function Check({ r, all }: { r: AdminLink; all: AdminLink[] }) {
         {p ? <div className="flex gap-2.5"><Avatar p={p} size={52} /><div className="min-w-0">
           <Link to={`/players/${p.slug}`} className="link text-[14px] font-semibold">{p.name}</Link>
           {prof.full && <div className="text-sub">Full name: {titleCase(prof.full)}</div>}
-          <div className="text-sub">{team ? titleCase(team) : 'No current team'}{prof.natTeam ? ` · ${prof.natTeam}` : ''}{prof.district ? ` · ${prof.district}` : ''}</div>
+          <div className="text-sub">LCL: {team ? titleCase(team) : '—'} · International: {intlFor(p) || prof.natTeam || '—'}{prof.district ? ` · ${prof.district}` : ''}</div>
           <div className="text-mute">{p.matches.length} matches{last ? ` · last played ${dfmt(last)}` : ''}</div>
         </div></div> : <div className="text-gold">Player not found in the stats ({r.player_name}).</div>}
       </div>
@@ -141,6 +145,11 @@ export function AdminLinks() {
   const [rows, setRows] = useState<AdminLink[] | undefined | null>(null), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [all, setAll] = useState(false);
   const load = () => api.adminLinks().then(setRows).catch(e => { setErr(e.message); setRows([]); });
   useEffect(() => { load(); }, []);
+  // every link also keeps the player's international team: fill in any that are missing (older links)
+  const [filled, setFilled] = useState(false);
+  useEffect(() => { if (!M || !rows || filled) return; setFilled(true);
+    const miss = rows.filter(r => !(r as any).intl_team && intlFor(M.players.get(r.player_key)) && 'intl_team' in r);
+    if (miss.length) Promise.all(miss.map(r => api.adminLinkSetIntl(r.user_id, intlFor(M.players.get(r.player_key))!))).then(load).catch(() => { }); }, [M, rows, filled]);
   if (rows === null) return <Section title="Player link requests"><div className="card card-pad"><Loader2 className="animate-spin" /></div></Section>;
   if (rows === undefined) return <Section title="Player link requests"><div className="card card-pad text-[13.5px]">Run <b>supabase/player_links.sql</b> in Supabase to turn on player profile links.</div></Section>;
   const act = async (k: string, fn: () => Promise<void>) => { setBusy(k); setErr(''); try { await fn(); await load(); } catch (e: any) { setErr(e.message); } finally { setBusy(''); } };
@@ -151,7 +160,7 @@ export function AdminLinks() {
       <Check r={r} all={rows} />
       <Avatar p={p} name={r.player_name} size={40} />
       <div className="min-w-0 flex-1"><div className="truncate text-[14px]"><b>{r.full_name || 'Fan'}</b> <span className="text-mute">→</span> {p ? <Link to={`/players/${p.slug}`} className="link font-semibold">{r.player_name}</Link> : <b>{r.player_name}</b>}</div>
-        <div className="truncate text-[12px] text-mute">{r.mobile || ''} · {r.team ? titleCase(r.team) : 'no team'} · {dfmt(r.requested_at)}</div></div>
+        <div className="truncate text-[12px] text-mute">{r.mobile || ''} · {teamLine(r.team, (r as any).intl_team || intlFor(p))} · {dfmt(r.requested_at)}</div></div>
       {pending ? <span className="flex gap-2">
         <button className="btn-gold btn-sm" disabled={!!busy} onClick={() => { if (confirm(`Approve: ${r.full_name || 'this account'} is the player ${r.player_name}?\n\nPlease check the details above first (name, team, WhatsApp).`)) act('a' + r.user_id, () => api.adminLinkDecide(r.user_id, true)); }}>{busy === 'a' + r.user_id ? <Loader2 size={14} className="animate-spin" /> : null}Approve</button>
         <button className="btn-ghost btn-sm" disabled={!!busy} onClick={() => { const n = prompt('Reason (optional — the fan sees it):'); if (n !== null) act('r' + r.user_id, () => api.adminLinkDecide(r.user_id, false, n)); }}>Reject</button>

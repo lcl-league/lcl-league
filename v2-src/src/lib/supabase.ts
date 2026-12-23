@@ -69,7 +69,7 @@ export function pwCheck(p: string, mobile = '') {
 const here = () => location.origin + location.pathname;
 
 export type Profile = { id: string; full_name: string | null; mobile: string | null; role: string | null; team: string | null; photo_path: string | null; [k: string]: unknown };
-export type PlayerLink = { user_id: string; player_key: string; player_name: string; team: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; requested_at: string; decided_at: string | null };
+export type PlayerLink = { user_id: string; player_key: string; player_name: string; team: string | null; intl_team?: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; requested_at: string; decided_at: string | null };
 export type AdminLink = PlayerLink & { full_name: string | null; mobile: string | null };
 export type PlayerInfo = { full?: string; district?: string; location?: string; natTeam?: string; role?: string; bat?: string; bowl?: string; jersey?: string; fav?: string; about?: string };
 export type PrivateDates = { dob?: string; anniv?: string };
@@ -109,6 +109,19 @@ export const api = {
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error(noMail ? 'This mobile number is already registered. Try signing in instead.' : 'This email is already registered. Sign in, or use “Forgot password”.');
     return { confirm: !data.session, noMail };
   },
+  // forgot password by mobile or email: emails a reset link when the account has an email, otherwise asks the admins to help
+  async forgotAny(idv: string): Promise<{ kind: 'email' | 'admin' | 'none'; to?: string }> {
+    if (TEST) return /@/.test(idv) ? { kind: 'email', to: 'yo•••@gmail.com' } : { kind: 'admin' };
+    try { localStorage.setItem('lcl.recoverAt', String(Date.now())); } catch { /* */ }
+    const { data, error } = await sb.rpc('password_forgot', { p_id: idv, p_redirect: here() });
+    if (error) { if (/function|schema cache|does not exist/i.test(error.message) && /@/.test(idv)) { await api.forgot(idv); return { kind: 'email', to: idv }; } throw new Error(friendly(error.message)); }
+    return data as any;
+  },
+  async setEmail(email: string) { if (TEST) return; ok(await sb.rpc('set_my_email', { p_email: email })); await sb.auth.refreshSession(); },
+  async pwHelp(): Promise<{ id: number; user_id: string; name: string; mobile: string; created_at: string }[]> { if (TEST) return [{ id: 1, user_id: 'u1', name: 'Vipin', mobile: '+971501234567', created_at: new Date().toISOString() }]; const r = await sb.rpc('admin_password_help'); return r.error ? [] : (r.data as any) || []; },
+  async pwHelpDone(u: string) { if (TEST) return; await sb.rpc('admin_password_help_done', { p_user: u }); },
+  async linkSetIntl(intl: string | null) { if (TEST) { const l = JSON.parse(localStorage.getItem('t.link') || 'null'); if (l) localStorage.setItem('t.link', JSON.stringify({ ...l, intl_team: intl })); return; } await sb.rpc('player_link_set_intl', { p_intl: intl || '' }); },
+  async adminLinkSetIntl(u: string, intl: string) { if (TEST) return; await sb.rpc('admin_link_set_intl', { p_user: u, p_intl: intl }); },
   async forgot(email: string) { try { localStorage.setItem('lcl.recoverAt', String(Date.now())); } catch { /* */ } ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: here() })); },
   async setPassword(password: string) { ok(await sb.auth.updateUser({ password })); },
   async changePassword(cur: string, next: string) {

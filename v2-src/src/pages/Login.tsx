@@ -5,7 +5,7 @@ import { LOGO } from '../components/ui';
 import { api, COUNTRIES, normMobile, okEmail, pwCheck, REM } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 
-type View = 'login' | 'register' | 'forgot' | 'sent' | 'confirm' | 'reset';
+type View = 'login' | 'register' | 'forgot' | 'sent' | 'confirm' | 'reset' | 'helped';
 
 function PwField({ name, label, value, onChange, auto = 'current-password' }: { name: string; label: string; value: string; onChange: (v: string) => void; auto?: string }) {
   const [show, setShow] = useState(false);
@@ -62,7 +62,15 @@ export default function Login() {
       if (r.confirm) { try { await api.login(m, pw, cc); await refresh(); } catch { go('login', 'Account created. Sign in with your mobile number and password.'); } }
       else await refresh();
     });
-    if (view === 'forgot') return run(async () => { if (!okEmail(email.trim())) throw new Error('Please enter a valid email address.'); await api.forgot(email.trim().toLowerCase()); go('sent'); });
+    if (view === 'forgot') return run(async () => {
+      if (!id.trim()) throw new Error('Enter your mobile number or email.');
+      let v = id.trim();
+      if (isMail) { if (!okEmail(v)) throw new Error('That email doesn’t look right.'); v = v.toLowerCase(); }
+      else { const m = normMobile(cc, v); if (!m) throw new Error('Please enter a valid mobile number (pick the right country).'); v = m; }
+      const r = await api.forgotAny(v);
+      if (r.kind === 'none') throw new Error(isMail ? 'No LCL account uses that email. Try your mobile number instead.' : 'No LCL account uses that mobile number. Check the country code, or create an account.');
+      if (r.kind === 'email') go('sent', r.to || ''); else go('helped');
+    });
     if (view === 'reset') return run(async () => {
       const c = pwCheck(pw); if (!c.ok) throw new Error(c.bad || 'Password needs 8+ characters with uppercase, lowercase, a number and a symbol.');
       if (pw !== pw2) throw new Error('The two passwords don’t match.');
@@ -73,7 +81,8 @@ export default function Login() {
   const title: Record<View, [string, string]> = {
     login: ['Welcome back, legend', 'Sign in to enter the Legendary Cricket League'],
     register: ['Join the league', 'Create your free LCL account'],
-    forgot: ['Reset password', 'We’ll email you a secure link to set a new password'],
+    forgot: ['Forgot password', 'Enter the mobile number or email you sign in with'],
+    helped: ['Help is on the way', ''],
     sent: ['Check your inbox', ''], confirm: ['Almost there', ''],
     reset: ['New password', 'Choose a strong password you don’t use elsewhere']
   };
@@ -108,8 +117,10 @@ export default function Login() {
     </>
   );
   if (view === 'forgot') body = <>
-    <label className="block"><span className="label">Email on your account</span><input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
-    <p className="text-[12.5px] text-mute">No email on your account? Message an LCL admin with your mobile number — they can set a new password for you.</p>
+    <label className="block"><span className="label">Mobile number or email</span>
+      <span className="flex gap-2">{!isMail && ccSelect}<input className="input" inputMode={isMail ? 'email' : 'tel'} autoComplete="username" placeholder="50 123 4567 or you@email.com" value={id} onChange={e => setId(e.target.value)} required /></span>
+    </label>
+    <p className="text-[12.5px] text-white/60">If your account has an email, we email you a link to set a new password. If it has no email, the LCL admins get a message and send you a temporary password on WhatsApp.</p>
   </>;
   if (view === 'reset') body = <><div><PwField name="password" label="New password" value={pw} onChange={setPw} auto="new-password" /><Meter p={pw} mobile="" /></div><PwField name="confirm" label="Confirm new password" value={pw2} onChange={setPw2} auto="new-password" /></>;
 
@@ -130,13 +141,14 @@ export default function Login() {
             <div><h2 className="font-disp text-[28px] font-bold uppercase tracking-wide leading-none">{title[view][0]}</h2>{title[view][1] && <p className="mt-1 text-[13.5px] text-white/65">{title[view][1]}</p>}</div>
           </div>
           {tabs}
-          {msg && view !== 'confirm' && <div className="mb-4 rounded-xl border border-pitch/40 bg-pitch/10 px-3 py-2.5 text-[13px] text-[#9ff3d6]">{msg}</div>}
-          {view === 'sent' && <div className="space-y-4"><div className="rounded-xl border border-pitch/40 bg-pitch/10 p-3 text-[13.5px]">If that email is on an LCL account, a reset link is on its way. It expires in 1 hour.</div><button className="btn-ghost w-full" onClick={() => go('login')}>Back to sign in</button></div>}
+          {msg && view !== 'confirm' && view !== 'sent' && <div className="mb-4 rounded-xl border border-pitch/40 bg-pitch/10 px-3 py-2.5 text-[13px] text-[#9ff3d6]">{msg}</div>}
+          {view === 'helped' && <div className="space-y-4"><div className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-[13.5px] leading-relaxed">Your account has no email, so we’ve told the <b>LCL admins</b>. They’ll send you a <b>temporary password on WhatsApp</b> soon.<br /><br />After you sign in, add your email on the <b>Profile</b> page — next time you can reset your password yourself.</div><button className="btn-gold w-full" onClick={() => go('login')}>Back to sign in</button></div>}
+          {view === 'sent' && <div className="space-y-4"><div className="rounded-xl border border-pitch/40 bg-pitch/10 p-3 text-[13.5px]">We sent a link to set a new password to <b>{msg || 'your email'}</b>. Open it on this phone within 1 hour. Check your spam folder if it isn’t there in a few minutes.</div><button className="btn-ghost w-full" onClick={() => go('login')}>Back to sign in</button></div>}
           {view === 'confirm' && <div className="space-y-4"><div className="rounded-xl border border-pitch/40 bg-pitch/10 p-3 text-[13.5px]">We sent a confirmation link to <b>{msg}</b>. Open it to activate your account, then sign in with your mobile number.</div><button className="btn-gold w-full" onClick={() => go('login')}>Go to sign in</button></div>}
           {body && <form onSubmit={submit} noValidate className="space-y-4">
             {err && <p role="alert" className="rounded-xl border border-red/40 bg-red/10 px-3 py-2.5 text-[13px] text-[#fecaca]">{err}</p>}
             {body}
-            <button className="btn-gold w-full h-12 text-[15px]" disabled={busy}>{busy && <Loader2 size={18} className="animate-spin" />}{{ login: 'Sign in', register: 'Create account', forgot: 'Send reset link', reset: 'Save new password' }[view as 'login']}</button>
+            <button className="btn-gold w-full h-12 text-[15px]" disabled={busy}>{busy && <Loader2 size={18} className="animate-spin" />}{{ login: 'Sign in', register: 'Create account', forgot: 'Reset my password', reset: 'Save new password' }[view as 'login']}</button>
           </form>}
           {(view === 'forgot') && <button className="mt-4 inline-flex items-center gap-1 text-[13px] text-white/70 hover:text-white" onClick={() => go('login')}><ArrowLeft size={14} />Back to sign in</button>}
           <p className="mt-6 text-center text-[11.5px] text-white/45">Uses your existing LCL account — the same sign-in as the LCL games page.</p>
