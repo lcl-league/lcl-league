@@ -81,6 +81,7 @@ function Gate() {
           <Route path="today" element={<Today />} />
           <Route path="finale" element={<Finale />} />
           <Route path="values" element={<Values />} />
+          <Route path="auction" element={<Values />} />
           <Route path="compare" element={<Compare />} />
           <Route path="studio" element={<Suspense fallback={<Loading />}><Studio /></Suspense>} />
           <Route path="studio/:id" element={<Suspense fallback={<Loading />}><Studio /></Suspense>} />

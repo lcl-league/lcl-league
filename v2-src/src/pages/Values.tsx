@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Info, Minus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Info, Lock, Minus } from 'lucide-react';
+import { useAuth } from '../lib/auth';
 import { LCL, useData, type Model } from '../lib/data';
 import { currentTour } from '../lib/hooks';
 import { Avatar, Empty, Loading, PageHead, Section, TeamBadge } from '../components/ui';
 
-// Season 10 player values: a suggested auction category and price for every player, from Season 9 output, career rating,
+// Auction page. Player values (admins only): a suggested auction category and price for every player, from Season 9 output, career rating,
 // form, awards and availability — priced against what Season 9's auction actually paid. Suggestions only.
 const CATS = ['Marque', 'Diamond', 'Gold', 'Silver'] as const;
 type Cat = typeof CATS[number];
@@ -46,31 +47,65 @@ export function useValues(M: Model | null, s09: any, tour: any) {
   }, [M, s09, tour]);
 }
 
+const money = (v: number) => `${(v / 100).toFixed(v % 100 ? 1 : 0)} Cr`;
+const BUY = (r: any) => <Link key={r.p.key} to={`/players/${r.p.slug}`} className="card flex flex-col items-center p-3 text-center hover:border-gold/50"><Avatar p={r.p} size={52} /><b className="mt-1.5 w-full truncate text-[13.5px]">{r.p.name}</b><span className="text-[11px] text-mute">bought for {money(r.s9!.price)}</span><span className="score mt-1 text-[20px] text-gold">{Math.round(r.perCost)}</span><span className="text-[10px] uppercase text-mute">MVP pts per 1 Cr</span></Link>;
+
 export default function Values() {
   const { M, s09, fixtures } = useData();
+  const { isAdmin } = useAuth();
   const tour = useMemo(() => M ? currentTour(M, fixtures) : null, [M, fixtures]);
   const V = useValues(M, s09, tour);
   const [cat, setCat] = useState<'all' | Cat>('all'), [qq, setQ] = useState(''), [n, setN] = useState(40);
   if (!M || !s09) return <Loading />;
-  if (!V) return <Empty title="Values appear once the season has scorecards" />;
-  const s = qq.trim().toLowerCase(), list = V.rows.filter(r => (cat === 'all' || r.cat === cat) && (!s || r.p.name.toLowerCase().includes(s)));
-  const money = (v: number) => `${(v / 100).toFixed(v % 100 ? 1 : 0)} Cr`;
+  const last = (tour as any)?.name || 'the last LCL season';
+  const sold = V ? V.rows.filter(r => r.s9?.price) : [];
+  const spend = sold.reduce((a, r) => a + (r.s9!.price || 0), 0);
+  const top = sold.slice().sort((a, b) => b.s9!.price - a.s9!.price).slice(0, 5);
+  const avg = (c: Cat) => V && V.paid[c].length ? V.paid[c].reduce((a, b) => a + b, 0) / V.paid[c].length : 0;
+  const s = qq.trim().toLowerCase(), list = V ? V.rows.filter(r => (cat === 'all' || r.cat === cat) && (!s || r.p.name.toLowerCase().includes(s))) : [];
   return <div className="space-y-5">
-    <PageHead eyebrow="Season 10 · auction guide" title="Player Values" sub="A suggested auction category and price for every player, worked out from Season 9 performance, career rating, form, awards and matches played — priced against what Season 9’s auction actually paid." />
-    <div className="card flex gap-2.5 p-3 text-[12px] text-sub"><Info size={16} className="mt-0.5 shrink-0 text-gold" /><span>Value score (0–100) = Season 9 MVP points per match 40% · career rating 30% · current form 10% · matches played 10% · Player of the Match awards 10%. Categories keep Season 9’s sizes (Marque {V.sizes.Marque}, Diamond {V.sizes.Diamond}, Gold {V.sizes.Gold}, Silver {V.sizes.Silver}). These are suggestions to start the auction conversation, not fixed prices.</span></div>
-    {V.buys.length > 0 && <Section title="Season 9 best buys" eyebrow="Most MVP points for the money"><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{V.buys.map(r => <Link key={r.p.key} to={`/players/${r.p.slug}`} className="card flex flex-col items-center p-3 text-center hover:border-gold/50"><Avatar p={r.p} size={52} /><b className="mt-1.5 w-full truncate text-[13.5px]">{r.p.name}</b><span className="text-[11px] text-mute">bought for {money(r.s9!.price)}</span><span className="score mt-1 text-[20px] text-gold">{Math.round(r.perCost)}</span><span className="text-[10px] uppercase text-mute">MVP pts per 1 Cr</span></Link>)}</div></Section>}
+    <PageHead eyebrow="LCL Auction" title="Auction" sub="Every LCL season and domestic tournament starts at the auction table. The next auction will be announced here." />
+
+    <div className="card relative overflow-hidden p-5 sm:p-6">
+      <div className="pointer-events-none absolute -right-6 -top-6 text-[130px] leading-none opacity-[.07]" aria-hidden="true">🔨</div>
+      <div className="eyebrow">Next auction</div>
+      <h2 className="mt-1 font-disp text-[34px] font-extrabold uppercase leading-none">To be announced</h2>
+      <p className="mt-2 max-w-xl text-[13.5px] text-sub">It could be the next LCL season or a domestic tournament in between. Date, teams, purse and player categories will appear here once the admins confirm them.</p>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{CATS.map(c => <div key={c} className="rounded-xl bg-card2 p-3 text-center"><span className={`rounded px-1.5 py-0.5 text-[10.5px] font-bold ${CAT_COL[c]}`}>{c}</span><div className="mt-1.5 text-[11.5px] text-mute">Player category</div></div>)}</div>
+    </div>
+
+    {V && sold.length > 0 && <>
+      <Section title="Last auction recap" eyebrow={last}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="card p-3 text-center"><div className="score text-[28px] text-gold">{sold.length}</div><div className="text-[11.5px] text-mute">players sold</div></div>
+          <div className="card p-3 text-center"><div className="score text-[28px] text-gold">{money(spend)}</div><div className="text-[11.5px] text-mute">total spent</div></div>
+          {(['Marque', 'Diamond'] as Cat[]).map(c => <div key={c} className="card p-3 text-center"><div className="score text-[28px] text-gold">{money(Math.round(avg(c)))}</div><div className="text-[11.5px] text-mute">average {c}</div></div>)}
+        </div>
+      </Section>
+      <Section title="Most expensive buys" eyebrow={last}><div className="card divide-y divide-line/60">{top.map((r, i) => <Link key={r.p.key} to={`/players/${r.p.slug}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-card2">
+        <span className="w-6 text-center text-[13px] font-bold text-mute">{i + 1}</span><Avatar p={r.p} size={38} />
+        <span className="min-w-0 flex-1"><b className="flex items-center gap-1.5 truncate text-[14px]">{r.p.name}{r.s9?.team && <TeamBadge t={r.s9.team} size={18} />}</b><span className="block text-[11.5px] text-mute">{r.s9?.cat || ''}</span></span>
+        <span className="score text-[20px] text-gold">{money(r.s9!.price)}</span></Link>)}</div></Section>
+      {V.buys.length > 0 && <Section title="Best buys" eyebrow="Most MVP points for the money"><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{V.buys.map(r => BUY(r))}</div></Section>}
+    </>}
+
+    {isAdmin && <Section title={<span className="flex items-center gap-2"><Lock size={17} className="text-gold" /> Player values — admins only</span>} eyebrow="For checking before the auction">
+      {!V ? <Empty title="Values appear once the season has scorecards" /> : <div className="space-y-3">
+        <div className="card flex gap-2.5 p-3 text-[12px] text-sub"><Info size={16} className="mt-0.5 shrink-0 text-gold" /><span>Only admins can see this list. A suggested category and price for every player from {last}: value score (0–100) = MVP points per match 40% · career rating 30% · current form 10% · matches played 10% · Player of the Match awards 10%. Categories keep the last auction’s sizes (Marque {V.sizes.Marque}, Diamond {V.sizes.Diamond}, Gold {V.sizes.Gold}, Silver {V.sizes.Silver}). Please verify before using — these are suggestions, not fixed prices.</span></div>
     <div className="flex flex-wrap gap-2"><div className="flex gap-1.5 overflow-x-auto no-scrollbar">{(['all', ...CATS] as const).map(c => <button key={c} onClick={() => { setCat(c); setN(40); }} className={`shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${cat === c ? 'border-gold bg-gold text-[#14100a]' : 'border-line bg-card2 text-sub'}`}>{c === 'all' ? 'All players' : c}</button>)}</div>
       <input className="input h-10 min-w-0 flex-1" placeholder="Search a player" value={qq} onChange={e => setQ(e.target.value)} /></div>
     <div className="card divide-y divide-line/60">{list.slice(0, n).map(r => { const was = r.s9?.cat as Cat | null, up = was ? CATS.indexOf(r.cat) < CATS.indexOf(was) : false, down = was ? CATS.indexOf(r.cat) > CATS.indexOf(was) : false;
       return <Link key={r.p.key} to={`/players/${r.p.slug}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-card2">
         <span className="w-7 text-center text-[13px] font-bold text-mute">{r.rank}</span><Avatar p={r.p} size={40} />
         <span className="min-w-0 flex-1"><b className="flex items-center gap-1.5 truncate text-[14px]">{r.p.name}{r.s9?.team && <TeamBadge t={r.s9.team} size={18} />}</b>
-          <span className="block truncate text-[11.5px] text-mute">{r.role} · S9: {r.o.m} m, {Math.round(r.mm)} MVP/m{r.o.potm ? `, ${r.o.potm} POTM` : ''}{r.s9?.price ? ` · paid ${money(r.s9.price)}` : ''}</span></span>
+          <span className="block truncate text-[11.5px] text-mute">{r.role} · {r.o.m} m, {Math.round(r.mm)} MVP/m{r.o.potm ? `, ${r.o.potm} POTM` : ''}{r.s9?.price ? ` · paid ${money(r.s9.price)}` : ''}</span></span>
         <span className="flex shrink-0 flex-col items-end gap-1"><span className={`rounded px-1.5 text-[10.5px] font-bold ${CAT_COL[r.cat]}`}>{up ? <ArrowUp size={10} className="inline" /> : down ? <ArrowDown size={10} className="inline" /> : was ? <Minus size={10} className="inline opacity-50" /> : null} {r.cat}</span>
           <span className="text-[12px] font-semibold text-gold">{money(r.range[0])}–{money(r.range[1])}</span></span>
         <span className="score w-10 text-right text-[22px] text-gold">{r.value}</span>
       </Link>; })}{!list.length && <p className="p-3 text-[13px] text-mute">No players match.</p>}</div>
     {list.length > n && <button className="btn-ghost w-full" onClick={() => setN(n + 60)}>Show more ({list.length - n})</button>}
-    <p className="text-center text-[11px] text-mute">↑ / ↓ = moved up or down a category from Season 9. Price ranges use the middle half of what Season 9 paid in each category.</p>
+    <p className="text-center text-[11px] text-mute">↑ / ↓ = moved up or down a category from the last auction. Price ranges use the middle half of what the last auction paid in each category.</p>
+      </div>}
+    </Section>}
   </div>;
 }

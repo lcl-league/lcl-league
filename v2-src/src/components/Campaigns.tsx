@@ -25,12 +25,15 @@ export default function Campaigns() {
     return () => clearTimeout(t);
   }, [session, list]);
   const fabs = list.filter(c => c.fab_label).slice(0, 3);
+  // the floating button shrinks to just its icon while the page is scrolled, so it never hides content for long
+  const [mini, setMini] = useState(false);
+  useEffect(() => { let t = 0; const on = () => { setMini(window.scrollY > 80); clearTimeout(t); t = window.setTimeout(() => setMini(false), 2500); }; window.addEventListener('scroll', on, { passive: true }); return () => { window.removeEventListener('scroll', on); clearTimeout(t); }; }, []);
   return <>
     {fabs.map((c, i) => <button key={c.id} type="button" onClick={() => { setOpen(c); community.hit(c.id, 'view'); }} aria-label={c.fab_label}
-      className={`cp-fab fixed left-3 z-[45] flex max-w-[calc(100vw-24px)] items-center gap-2 rounded-full border border-white/60 py-1.5 pl-1.5 pr-3.5 text-white transition hover:scale-[1.03] active:scale-95 lg:left-5 ${c.lang === 'ml' ? 'font-ml' : ''}`}
+      className={`cp-fab fixed left-3 z-[45] flex max-w-[calc(100vw-24px)] items-center rounded-full border border-white/60 p-1.5 text-white transition-all duration-300 hover:scale-[1.03] active:scale-95 lg:left-5 ${c.lang === 'ml' ? 'font-ml' : ''}`}
       style={{ ...(THEMES[c.theme] || THEMES.pink).vars, '--i': i, background: 'linear-gradient(90deg,var(--a),var(--b))', boxShadow: '0 8px 24px -6px color-mix(in srgb,var(--a) 60%,transparent)' } as CSSProperties}>
       <span className="cp-beat grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-[17px] leading-none">{c.icon}</span>
-      <span className="truncate text-[12.5px] font-semibold leading-none">{c.fab_label}</span>
+      <span className={`overflow-hidden whitespace-nowrap text-[12.5px] font-semibold leading-none transition-all duration-300 ${mini ? 'max-w-0 opacity-0' : 'max-w-[260px] pl-2 pr-2 opacity-100'}`}>{c.fab_label}</span>
     </button>)}
     {open && <CampaignDialog c={open} onClose={() => { mark(open); setOpen(null); }} />}
   </>;
