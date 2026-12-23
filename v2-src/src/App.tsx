@@ -20,6 +20,7 @@ import Top4 from './pages/Top4';
 import Feedback from './pages/Feedback';
 import Manage from './pages/Manage';
 import Today from './pages/Today';
+import Finale from './pages/Finale';
 import Compare from './pages/Compare';
 import { LOGO, Empty, Loading } from './components/ui';
 const Studio = lazy(() => import('./studio/Studio'));   // loaded only when someone opens the studio
@@ -68,6 +69,7 @@ function Gate() {
           <Route path="feedback" element={<Feedback />} />
           <Route path="manage" element={<Manage />} />
           <Route path="today" element={<Today />} />
+          <Route path="finale" element={<Finale />} />
           <Route path="compare" element={<Compare />} />
           <Route path="studio" element={<Suspense fallback={<Loading />}><Studio /></Suspense>} />
           <Route path="studio/:id" element={<Suspense fallback={<Loading />}><Studio /></Suspense>} />

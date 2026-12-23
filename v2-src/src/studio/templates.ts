@@ -26,7 +26,7 @@ export const STYLES: Style[] = [
 ];
 export const styleOf = (id: string) => STYLES.find(s => s.id === id) || STYLES[0];
 
-export type Category = 'matchday' | 'result' | 'potm' | 'table' | 'leaders' | 'birthday' | 'week';
+export type Category = 'matchday' | 'result' | 'potm' | 'table' | 'leaders' | 'birthday' | 'week' | 'champions';
 export const CATEGORIES: { id: Category; name: string; group: string; needs: 'fixture' | 'match' | 'tour' | 'player' }[] = [
   { id: 'matchday', name: 'Match Day (Team vs Team)', group: 'Match posters', needs: 'fixture' },
   { id: 'result', name: 'Match Result', group: 'Match posters', needs: 'match' },
@@ -34,7 +34,8 @@ export const CATEGORIES: { id: Category; name: string; group: string; needs: 'fi
   { id: 'leaders', name: 'Season Leaders (Orange & Purple Cap)', group: 'Player posters', needs: 'tour' },
   { id: 'birthday', name: 'Birthday Wish', group: 'Player posters', needs: 'player' },
   { id: 'table', name: 'Points Table', group: 'Tournament posters', needs: 'tour' },
-  { id: 'week', name: 'Weekly Roundup (Player & Team of the Week)', group: 'Tournament posters', needs: 'tour' }
+  { id: 'week', name: 'Weekly Roundup (Player & Team of the Week)', group: 'Tournament posters', needs: 'tour' },
+  { id: 'champions', name: 'Champions (after the final)', group: 'Tournament posters', needs: 'tour' }
 ];
 
 export type Meta = {
@@ -89,7 +90,7 @@ export const ICON = {
 };
 
 export function buildPoster(M: Model, s09: any, fixtures: any[], meta: Meta): Layer[] {
-  if (meta.cat === 'table' || meta.cat === 'leaders' || meta.cat === 'birthday' || meta.cat === 'week') return buildExtra(M, s09, meta);
+  if (meta.cat === 'table' || meta.cat === 'leaders' || meta.cat === 'birthday' || meta.cat === 'week' || meta.cat === 'champions') return buildExtra(M, s09, meta);
   const st = styleOf(meta.style), L: Layer[] = [], seed = meta.seed || 7;
   const fx = meta.fixture ? fixtures.find((f: any) => f.id === meta.fixture) : null;
   const m = meta.match ? M.byId.get(meta.match) : null;
@@ -298,6 +299,25 @@ function buildExtra(M: Model, s09: any, meta: Meta): Layer[] {
       });
     }
     L.push(T({ name: 'Footer', text: `${Wk.matches.length} MATCHES THIS WEEK`, x: 40, y: 1262, w: W - 80, size: 40, spacing: 3, fill: 'rgba(255,255,255,.75)', role: 'foot' }));
+    return L;
+  }
+  if (meta.cat === 'champions' && tour) {
+    const pt: any[] = LCL.pointsTable(M, tour), champ = tour._champ || pt[0]?.t; if (!champ) return L;
+    const fin = tour.matches.filter((m: any) => m._final).pop();
+    const b = brandOf(M, champ);
+    L.push(P({ name: 'Background', proc: 'bg', x: 0, y: 0, w: W, h: H, locked: true, role: 'bg', p: { look: 'trophy', a: b.c1, b: b.c3 || '#0b1f16', seed } }));
+    L.push(I({ name: 'LCL logo', src: 'data/brand/lcl-icon.png', mode: 'round', x: W / 2 - 75, y: 30, w: 150, h: 150, fit: 'contain', role: 'logo', glow: 'rgba(255,200,80,.6)', glowBlur: 26 }));
+    L.push(T({ name: 'Season', text: season, x: 40, y: 190, w: W - 80, size: 56, skew: -0.1, grad: [st.accent, st.accent2], stroke: '#1a1203', strokeW: 2, role: 'season' }));
+    L.push(T({ name: 'Title', text: 'CHAMPIONS', x: 40, y: 250, w: W - 80, size: 170, skew: -0.12, grad: ['#fff3c4', '#f5c842'], stroke: '#1a1203', strokeW: 4, glow: 'rgba(255,190,40,.75)', glowBlur: 40, role: 'title' }));
+    // the champion side's top three players by MVP points this season
+    const mvp = new Map<any, number>(); M.players.forEach((p: any) => p.matches.forEach((x: any) => { if (x.m._tour === tour && x.team === champ) mvp.set(p, (mvp.get(p) || 0) + LCL.mvpPoints(x)); }));
+    const top = [...mvp.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p).filter(p => playerPhoto(M, s09, p.key)).slice(0, 3);
+    const slots = [[W / 2 - 230, 470, 460, 560], [40, 560, 380, 470], [W - 420, 560, 380, 470]];
+    [1, 2, 0].forEach(i => { const p = top[i]; if (!p) return; const [x, y, w, h] = slots[i]; L.push(I({ name: p.name, src: playerPhoto(M, s09, p.key)!, mode: meta.mode || 'cut', x, y, w, h, glow: st.accent, glowBlur: 28, fadeBottom: .2, role: 'player-' + i })); });
+    L.push(I({ name: 'Crest', src: crestSrc(M, champ), x: W / 2 - 110, y: 960, w: 220, h: 220, fit: 'contain', role: 'crest-a', glow: 'rgba(255,210,80,.7)', glowBlur: 30 }));
+    L.push(P({ name: 'Name banner', proc: 'brush', x: 60, y: 1150, w: W - 120, h: 140, p: { color: b.c1, seed: seed + 3 }, role: 'brush-a' }));
+    L.push(T({ name: 'Team', text: champ.name.toUpperCase(), x: 60, y: 1168, w: W - 120, size: champ.name.length > 20 ? 64 : 84, skew: -0.1, fill: '#ffffff', glow: 'rgba(0,0,0,.6)', glowBlur: 10, role: 'team' }));
+    L.push(T({ name: 'Result', text: fin ? String(fin.resultText || '').toUpperCase() || 'WINNERS OF THE FINAL' : 'PREVIEW · FINAL ON 12 JAN', x: 40, y: 1295, w: W - 80, size: 34, weight: '700', spacing: 1, fill: 'rgba(255,255,255,.85)', role: 'res' }));
     return L;
   }
   if (meta.cat === 'birthday') {
