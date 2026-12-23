@@ -79,6 +79,7 @@ export default function Shell() {
       {isAdmin && <SideLink to="/manage" label="Management" Icon={Settings} onClick={close} />}
       {isAdmin && <SideLink to="/studio" label="Creative Studio" Icon={Wand2} onClick={close} />}
       {isAdmin && <SideLink to="/milestones" label="Milestones" Icon={Medal} onClick={close} />}
+      {isAdmin && <SideLink to="/periods" label="Monthly & yearly stats" Icon={CalendarCheck} onClick={close} />}
       {!isAdmin && profile?.role === 'team_owner' && <SideLink to="/manage" label="My team" Icon={Shield} onClick={close} />}
     </>
   );

@@ -27,6 +27,7 @@ const Top4 = lazyR(() => import('./pages/Top4'));
 const Family = lazyR(() => import('./pages/Family'));
 const Quiz = lazyR(() => import('./pages/Quiz'));
 const Milestones = lazyR(() => import('./pages/Milestones'));
+const Periods = lazyR(() => import('./pages/Periods'));
 const Feedback = lazyR(() => import('./pages/Feedback'));
 const Manage = lazyR(() => import('./pages/Manage'));
 import Today from './pages/Today';
@@ -80,6 +81,7 @@ function Gate() {
           <Route path="family" element={<Family />} />
           <Route path="quiz" element={<Quiz />} />
           <Route path="milestones" element={<AdminOnly><Milestones /></AdminOnly>} />
+          <Route path="periods" element={<AdminOnly><Periods /></AdminOnly>} />
           <Route path="feedback" element={<Feedback />} />
           <Route path="manage" element={<Manage />} />
           <Route path="today" element={<Today />} />
