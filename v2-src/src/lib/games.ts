@@ -17,7 +17,7 @@ export const lockAt = (m: PMatch) => { const t = Date.parse(m.starts_at); return
 export const isOpen = (m: PMatch) => m.open && Date.now() < lockAt(m);
 const PH_TEAM = /winner|loser|table\s*\d|\b\d+(st|nd|rd|th)\b|\btbd\b/i;
 export const realMatch = (m: PMatch) => !PH_TEAM.test(m.team_a + ' ' + m.team_b);
-export const tcase = (t: string) => String(t || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+export const tcase = (t: string) => String(t || '').toLowerCase().replace(/\bgaints\b/g, 'giants').replace(/\b\w/g, c => c.toUpperCase());
 
 export function indexFeed(feed: any) {
   const team: Record<string, any> = {}, player: Record<string, any> = {}, result: Record<string, Result> = {};
