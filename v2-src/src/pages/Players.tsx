@@ -7,6 +7,7 @@ import { Avatar, DataTable, Empty, Loading, PageHead, Pill, Section, Seg, Stat, 
 import { MiniBars } from '../components/charts';
 import { ThisIsMe } from '../components/PlayerLink';
 import { PlayerAbout } from '../components/MyPlayer';
+import PlayerBalls from '../components/PlayerBalls';
 
 const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 'Australia', ENG: 'England', NZ: 'New Zealand', RSA: 'South Africa', SL: 'Sri Lanka' };
 
@@ -135,12 +136,14 @@ export function PlayerProfile() {
         </div>
       </div>}
 
+      {tab === 'batting' && <PlayerBalls p={p} mode="bat" />}
       {tab === 'batting' && <DataTable rowKey={(s: any) => s.id} rows={[career, ...data.scopes.filter((s: any) => s.kind === 'intl' || s.kind === 'dom'), ...fmtRows].filter(Boolean)} cols={[
         { k: 'l', h: 'Level', l: true, f: (s: any) => <b>{s.label}</b> }, { k: 'm', h: 'M', f: (s: any) => s.s.m }, { k: 'i', h: 'Inns', f: (s: any) => s.s.inn },
         { k: 'r', h: 'Runs', f: (s: any) => <b className="text-ink">{n0(s.s.r)}</b>, v: (s: any) => s.s.r }, { k: 'hs', h: 'HS', f: (s: any) => sc(s.s).hs },
         { k: 'a', h: 'Avg', f: (s: any) => fx(sc(s.s).avg, 1) }, { k: 'sr', h: 'SR', f: (s: any) => fx(sc(s.s).sr, 1) }, { k: '50', h: '50s', f: (s: any) => s.s.f50 }, { k: '100', h: '100s', f: (s: any) => s.s.f100 },
         { k: '4', h: '4s', f: (s: any) => s.s.f4, hideSm: true }, { k: '6', h: '6s', f: (s: any) => s.s.s6, hideSm: true }
       ]} />}
+      {tab === 'bowling' && <PlayerBalls p={p} mode="bowl" />}
       {tab === 'bowling' && <DataTable rowKey={(s: any) => s.id} rows={[career, ...data.scopes.filter((s: any) => s.kind === 'intl' || s.kind === 'dom'), ...fmtRows].filter(Boolean)} cols={[
         { k: 'l', h: 'Level', l: true, f: (s: any) => <b>{s.label}</b> }, { k: 'm', h: 'M', f: (s: any) => s.s.m }, { k: 'i', h: 'Inns', f: (s: any) => s.s.winn },
         { k: 'w', h: 'Wkts', f: (s: any) => <b className="text-ink">{n0(s.s.w)}</b>, v: (s: any) => s.s.w }, { k: 'bb', h: 'Best', f: (s: any) => sc(s.s).bb },

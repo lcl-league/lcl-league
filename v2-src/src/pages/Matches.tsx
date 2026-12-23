@@ -7,6 +7,7 @@ import { dfmt, fx, plural } from '../lib/format';
 import { Avatar, DataTable, Empty, LiveDot, Loading, PageHead, Pill, PlayerLink, Section, Seg, TeamBadge, TeamLink } from '../components/ui';
 import { FixtureCard, MatchCard } from '../components/cards';
 import { Commentary } from '../components/Commentary';
+import MatchCharts, { hasCharts } from '../components/MatchCharts';
 import { ShareResultButton } from '../components/ShareCard';
 
 type F = { cat: string; fmt: string; tour: string; team: string };
@@ -78,7 +79,7 @@ export function Live() {
 export function MatchDetail() {
   const { id = '' } = useParams();
   const { M } = useData();
-  const [tab, setTab] = useState<'summary' | 'scorecard' | 'commentary' | 'partnerships' | 'fow' | 'info'>('summary');
+  const [tab, setTab] = useState<'summary' | 'scorecard' | 'commentary' | 'charts' | 'partnerships' | 'fow' | 'info'>('summary');
   const [inn, setInn] = useState(0);
   if (!M) return <Loading />;
   const m = M.byId.get(decodeURIComponent(id));
@@ -88,7 +89,7 @@ export function MatchDetail() {
   const potm = m.potm ? P(M, m.potm, m.date) : null;
   const hats = LCL.hatTricks(M).filter((h: any) => h.m === m);
   const hasParts = LCL.PARTNERSHIP_FORMATS.includes(m.format);
-  const tabs: [typeof tab, string][] = [['summary', 'Summary'], ['scorecard', 'Scorecard'], ['commentary', 'Commentary'], ...(hasParts ? [['partnerships', 'Partnerships']] as [typeof tab, string][] : []), ['fow', 'Fall of wickets'], ['info', 'Match info']];
+  const tabs: [typeof tab, string][] = [['summary', 'Summary'], ['scorecard', 'Scorecard'], ['commentary', 'Commentary'], ...(hasCharts(m) ? [['charts', 'Charts']] as [typeof tab, string][] : []), ...(hasParts ? [['partnerships', 'Partnerships']] as [typeof tab, string][] : []), ['fow', 'Fall of wickets'], ['info', 'Match info']];
   const innTabs = !m.lite && m.innings.length > 1 && (tab === 'scorecard' || tab === 'partnerships' || tab === 'fow' || tab === 'commentary') && (
     <Seg label="Innings" value={String(inn)} onChange={v => setInn(+v)} options={m.innings.map((x: any, k: number) => [String(k), `${x._team.code}${m.format === 'Test' ? (k < 2 ? ' 1st' : ' 2nd') : ''} · ${x.total}/${x.wkts}`])} />
   );
@@ -154,6 +155,7 @@ export function MatchDetail() {
       </div>}
 
       {tab === 'scorecard' && I && !m.lite && <Scorecard m={m} I={I} />}
+      {tab === 'charts' && <MatchCharts m={m} />}
       {tab === 'commentary' && !m.lite && <div className="space-y-4">
         {I && I.overSeq && <div className="card card-pad space-y-2">
           <div className="text-[13px] text-mute mb-1">Over by over</div>
