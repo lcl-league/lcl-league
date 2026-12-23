@@ -62,7 +62,7 @@ function buildNews(M: Model, fixtures: Fixture[]): Story[] {
   // Player of the Week, the Monday after the week ends
   try { const fw = LCL.featuredWeek(M); if (fw) { const W = LCL.weekAwards(M, fw.from), pd = new Date(Date.parse(fw.to) + 864e5).toISOString().slice(0, 10);
     if (W.player && age(pd) <= 14) { const o = W.player; const line = [o.b || o.r ? `${o.r} runs${o.b ? ` off ${o.b} balls` : ''}` : '', o.balls ? `${o.w} wkt${o.w === 1 ? '' : 's'} for ${o.rc}` : ''].filter(Boolean).join(', ') + ` in ${o.m} match${o.m > 1 ? 'es' : ''}${o.potm ? ` · Player of the Match ×${o.potm}` : ''}`;
-      out.push({ id: 'wk:' + fw.from, d: pd > today ? today : pd, type: 'Player of the Week', head: `Player of the Week: ${o.p.name}`, body: `${o.p.name}${o.team ? ` (${o.team.name})` : ''}: ${line}.`, ctx: `Week of ${dfmt(fw.from)}`, to: `/players/${o.p.slug}` }); } } } catch { /* */ }
+      out.push({ id: 'wk:' + fw.from, d: pd > today ? today : pd, type: 'Player of the Week', head: `Player of the Week: ${o.p.name}`, body: `${o.p.name}${o.team ? ` (${o.team.name})` : ''}: ${line}.`, ctx: `Week of ${dfmt(fw.from)}`, to: `/week?w=${fw.from}` }); } } } catch { /* */ }
   // on this day
   const md = today.slice(5), y = +today.slice(0, 4);
   M.matches.filter((m: any) => m.date && m.date.slice(5, 10) === md && +m.date.slice(0, 4) < y && m._winner).slice(-2).forEach((m: any) => { const s = matchStory(M, m), n = y - +m.date.slice(0, 4); out.push({ ...s, id: 'otd:' + m.id, d: today, type: 'On this day', head: `${n} year${n > 1 ? 's' : ''} ago: ${s.head}` }); });

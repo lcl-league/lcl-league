@@ -113,6 +113,7 @@ export default function Home() {
         )}
         <div className="space-y-6">
           <Link to="/awards" className="card flex items-center gap-3 border-gold/40 bg-gold/10 p-3 hover:bg-gold/15"><span className="text-[22px]">🏆</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Season Awards Race</b><span className="block text-[12px] text-sub">Orange Cap, Purple Cap, MVP, best fielder and more</span></span><span className="text-gold">›</span></Link>
+          <Link to="/week" className="card flex items-center gap-3 p-3 hover:bg-card2"><span className="text-[22px]">🗓️</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Weekly Roundup</b><span className="block text-[12px] text-sub">Player of the Week, Team of the Week, table movers and all results</span></span><span className="text-gold">›</span></Link>
           <Leaders title="Top run scorers" rows={L.runs.slice(0, 5)} val={(r: any) => r.bat.r} sub={(r: any) => `${r.bat.inn} inns · SR ${r.bat.sr ? r.bat.sr.toFixed(0) : '–'}`} icon={<Flame size={16} className="text-gold" />} />
           <Leaders title="Leading wicket-takers" rows={L.wkts.slice(0, 5)} val={(r: any) => r.bowl.w} sub={(r: any) => `Econ ${r.bowl.econ ? r.bowl.econ.toFixed(2) : '–'} · best ${r.bowl.bw}/${r.bowl.br}`} icon={<Zap size={16} className="text-blue" />} />
         </div>

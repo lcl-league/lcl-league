@@ -26,14 +26,15 @@ export const STYLES: Style[] = [
 ];
 export const styleOf = (id: string) => STYLES.find(s => s.id === id) || STYLES[0];
 
-export type Category = 'matchday' | 'result' | 'potm' | 'table' | 'leaders' | 'birthday';
+export type Category = 'matchday' | 'result' | 'potm' | 'table' | 'leaders' | 'birthday' | 'week';
 export const CATEGORIES: { id: Category; name: string; group: string; needs: 'fixture' | 'match' | 'tour' | 'player' }[] = [
   { id: 'matchday', name: 'Match Day (Team vs Team)', group: 'Match posters', needs: 'fixture' },
   { id: 'result', name: 'Match Result', group: 'Match posters', needs: 'match' },
   { id: 'potm', name: 'Player of the Match', group: 'Player posters', needs: 'match' },
   { id: 'leaders', name: 'Season Leaders (Orange & Purple Cap)', group: 'Player posters', needs: 'tour' },
   { id: 'birthday', name: 'Birthday Wish', group: 'Player posters', needs: 'player' },
-  { id: 'table', name: 'Points Table', group: 'Tournament posters', needs: 'tour' }
+  { id: 'table', name: 'Points Table', group: 'Tournament posters', needs: 'tour' },
+  { id: 'week', name: 'Weekly Roundup (Player & Team of the Week)', group: 'Tournament posters', needs: 'tour' }
 ];
 
 export type Meta = {
@@ -88,7 +89,7 @@ export const ICON = {
 };
 
 export function buildPoster(M: Model, s09: any, fixtures: any[], meta: Meta): Layer[] {
-  if (meta.cat === 'table' || meta.cat === 'leaders' || meta.cat === 'birthday') return buildExtra(M, s09, meta);
+  if (meta.cat === 'table' || meta.cat === 'leaders' || meta.cat === 'birthday' || meta.cat === 'week') return buildExtra(M, s09, meta);
   const st = styleOf(meta.style), L: Layer[] = [], seed = meta.seed || 7;
   const fx = meta.fixture ? fixtures.find((f: any) => f.id === meta.fixture) : null;
   const m = meta.match ? M.byId.get(meta.match) : null;
@@ -272,6 +273,31 @@ function buildExtra(M: Model, s09: any, meta: Meta): Layer[] {
     card(runs[0], 40, 'ORANGE CAP', String(runs[0]?.bat.r ?? ''), `RUNS · SR ${runs[0]?.bat.sr ? runs[0].bat.sr.toFixed(0) : '–'}`, '#ff9a1f', 'a', runs, (o: any) => `${o.bat.r}`);
     card(wk[0], W - 520, 'PURPLE CAP', String(wk[0]?.bowl.w ?? ''), `WICKETS · BEST ${wk[0]?.bowl.bw}/${wk[0]?.bowl.br}`, '#b46cff', 'b', wk, (o: any) => `${o.bowl.w}`);
     L.push(T({ name: 'Footer', text: `AFTER ${tour.matches.length} MATCHES`, x: 40, y: 1262, w: W - 80, size: 40, spacing: 3, fill: 'rgba(255,255,255,.75)', role: 'foot' }));
+    return L;
+  }
+  if (meta.cat === 'week') {
+    const fw: any = LCL.featuredWeek(M); if (!fw) return L;
+    const Wk: any = LCL.weekAwards(M, fw.from), o = Wk.player; if (!o) return L;
+    const dd = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).toUpperCase();
+    bg('#0f6b4a', '#1c3f9e'); header(L, st, `${dd(fw.from)} – ${dd(fw.to)}`, 'WEEK IN REVIEW');
+    const ph = playerPhoto(M, s09, o.p.key);
+    L.push(Rc({ name: 'POTW panel', x: 40, y: 230, w: W - 80, h: 470, radius: 30, fill: 'rgba(5,10,25,.55)', stroke: st.accent, strokeW: 3, role: 'pan-a' }));
+    if (ph) L.push(I({ name: o.p.name, src: ph, mode: meta.mode || 'cut', x: 50, y: 240, w: 450, h: 455, glow: st.accent, glowBlur: 26, fadeBottom: .15, role: 'player-a' }));
+    L.push(T({ name: 'POTW label', text: 'PLAYER OF THE WEEK', x: 500, y: 270, w: 520, size: 46, align: 'left', skew: -0.12, grad: [st.accent, st.accent2], role: 'lab-a' }));
+    L.push(T({ name: 'POTW name', text: o.p.name.toUpperCase(), x: 500, y: 330, w: 520, size: 78, align: 'left', skew: -0.12, fill: '#ffffff', glow: 'rgba(0,0,0,.6)', glowBlur: 10, role: 'name-a' }));
+    if (o.team) L.push(I({ name: 'Crest', src: crestSrc(M, o.team), x: 500, y: 430, w: 90, h: 90, fit: 'contain', role: 'crest-a' }));
+    const line = [o.b || o.r ? `${o.r} RUNS` : '', o.balls ? `${o.w}/${o.rc}` : ''].filter(Boolean).join('  ·  ');
+    L.push(T({ name: 'POTW stats', text: line, x: 605, y: 448, w: 420, size: 50, align: 'left', skew: -0.08, fill: '#ffffff', role: 'stat-a' }));
+    L.push(T({ name: 'POTW sub', text: `${o.m} MATCH${o.m > 1 ? 'ES' : ''}${o.potm ? ` · POTM ×${o.potm}` : ''}`, x: 500, y: 540, w: 520, size: 34, weight: '700', align: 'left', fill: 'rgba(255,255,255,.75)', role: 'sub-a' }));
+    const xi: any[] = Wk.xi || [];
+    if (xi.length) {
+      L.push(T({ name: 'XI title', text: 'TEAM OF THE WEEK', x: 40, y: 726, w: W - 80, size: 56, skew: -0.12, grad: [st.accent, st.accent2], stroke: '#1a1203', strokeW: 2, role: 'xit' }));
+      L.push(Rc({ name: 'XI panel', x: 40, y: 800, w: W - 80, h: 430, radius: 26, fill: 'rgba(5,10,25,.7)', stroke: 'rgba(255,255,255,.14)', strokeW: 2, role: 'xip' }));
+      xi.slice(0, 11).forEach((x, k) => { const c = k < 6 ? 0 : 1, r = k < 6 ? k : k - 6;
+        L.push(T({ name: 'XI ' + (k + 1), text: `${k + 1}. ${x.p.name}${x.captain ? ' (C)' : ''}`, x: 70 + c * 500, y: 826 + r * 66, w: 470, size: 38, weight: '700', align: 'left', fill: x.captain ? st.accent : '#ffffff', role: 'xi' + k }));
+      });
+    }
+    L.push(T({ name: 'Footer', text: `${Wk.matches.length} MATCHES THIS WEEK`, x: 40, y: 1262, w: W - 80, size: 40, spacing: 3, fill: 'rgba(255,255,255,.75)', role: 'foot' }));
     return L;
   }
   if (meta.cat === 'birthday') {
