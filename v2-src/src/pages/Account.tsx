@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { R } from '../lib/root';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search as SearchIcon, Bell, Check, Trash2, Camera, Loader2, LogOut, Moon, Sun, Shield, Trophy, Users, CalendarDays, BarChart3, ExternalLink } from 'lucide-react';
@@ -11,6 +11,8 @@ import { useTheme } from '../layout/Shell';
 import { AdminLinks, PlayerLinkCard } from '../components/PlayerLink';
 import { AdminEdits, MyPlayerCard, useMyPlayer } from '../components/MyPlayer';
 import { AdminActivity, AdminTeam } from '../components/AdminTeam';
+import { MissingPhotos } from '../components/MissingPhotos';
+const TodayPosters = lazy(() => import('../studio/TodayPosters'));   // poster engine loads only for admins
 
 // ---------------- global search ----------------
 export function SearchPage() {
@@ -202,8 +204,10 @@ export function Admin() {
         {ov?.totals && <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Alerts pushed</div><div className="score text-[34px]">{ov.totals.pushed}</div></div>}
       </div>
       {awaiting.length > 0 && <div className="card card-pad border-gold/40"><div className="font-semibold">Matches waiting for a scorecard</div>{awaiting.map(f => <div key={f.id} className="mt-1 text-[13.5px] text-sub">{dfmt(f.date)} · {f.A.name} v {f.B.name}</div>)}</div>}
+      <Suspense fallback={null}><TodayPosters compact /></Suspense>
       <AdminLinks />
       <AdminEdits />
+      <MissingPhotos />
       <AdminTeam />
       <AdminActivity />
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <a key={t} href={`${R}account.html?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}<ExternalLink size={13} className="text-mute" /></span><span className="block text-[12.5px] text-mute">{d}</span></span></a>)}</div></Section>

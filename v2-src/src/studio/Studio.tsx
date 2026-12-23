@@ -10,6 +10,7 @@ import { store, favs, lastUsed } from './store';
 import Editor, { shrinkFile } from './Editor';
 import './segment';
 import { AiAdmin } from './AiPanel';
+import TodayPosters from './TodayPosters';
 
 export default function Studio() {
   const { id } = useParams();
@@ -81,6 +82,7 @@ function Home({ M }: { M: Model }) {
 
   return <div className="space-y-6">
     <PageHead eyebrow="New" title="LCL Creative Studio" sub="Make match-day, result and award posters from LCL data in a few taps, then edit every part and download." />
+    <TodayPosters />
     <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
       <Section title="Generate poster" eyebrow="Step by step"><div className="card card-pad space-y-4">
         <label className="block"><span className="label">1 · Poster type</span><select className="select h-11 w-full" value={cat} onChange={e => setCat(e.target.value as Category)}>{CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.group} — {c.name}</option>)}</select></label>

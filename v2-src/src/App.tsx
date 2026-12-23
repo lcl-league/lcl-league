@@ -12,6 +12,7 @@ import Tournaments, { TournamentPage } from './pages/Tournaments';
 import Rankings, { Stats, Records } from './pages/Rankings';
 import { Admin, Notifications, Profile, Rules, SearchPage, Settings } from './pages/Account';
 import News from './pages/News';
+import Awards from './pages/Awards';
 import { LOGO, Empty, Loading } from './components/ui';
 const Studio = lazy(() => import('./studio/Studio'));   // loaded only when someone opens the studio
 
@@ -51,6 +52,7 @@ function Gate() {
           <Route path="profile" element={<Profile />} />
           <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<Admin />} />
+          <Route path="awards" element={<Awards />} />
           <Route path="studio" element={<Suspense fallback={<Loading />}><Studio /></Suspense>} />
           <Route path="studio/:id" element={<Suspense fallback={<Loading />}><Studio /></Suspense>} />
           <Route path="*" element={<Empty title="Page not found" icon="🧭">Use the menu to find your way.</Empty>} />
