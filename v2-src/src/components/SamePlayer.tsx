@@ -21,8 +21,18 @@ const api = {
 
 // every possible duplicate pair from the data check
 export function useDupPairs() {
-  const { M } = useData();
-  return useMemo(() => M ? ((LCL.dataChecks(M).pdfOnly || []) as any[]).filter(x => x.guess).map(x => [x.p, x.guess] as [any, any]) : [], [M]);
+  const { M, s09 } = useData();
+  return useMemo(() => {
+    if (!M) return [];
+    const out = ((LCL.dataChecks(M).pdfOnly || []) as any[]).filter(x => x.guess).map(x => [x.p, x.guess] as [any, any]);
+    // the season file lists one squad player under several scorecard names (e.g. "john", "johns"): those are candidates too
+    const notSame = new Set(M.cfg?.notSame || []), seen = new Set(out.map(([a, b]) => [a.key, b.key].sort().join('|')));
+    (s09?.teams || []).forEach((t: any) => (t.players || []).forEach((sp: any) => {
+      const ps = [...new Set((sp.keys || []).map((k: string) => M.players.get(M.canonKey(k))).filter(Boolean))] as any[];
+      for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { const k = [ps[i].key, ps[j].key].sort().join('|'); if (!seen.has(k) && !notSame.has(k)) { seen.add(k); out.push([ps[i], ps[j]]); } }
+    }));
+    return out;
+  }, [M, s09]);
 }
 function summary(p: any) {
   const ms = p.matches.filter((x: any) => !x.m.lite), teams = new Map<string, any>();
