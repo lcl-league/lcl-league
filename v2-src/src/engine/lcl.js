@@ -2222,7 +2222,7 @@ const LCL = (() => {
   }
 
   // ---------- match preview: head-to-head in the same format, best batters and bowlers against this opponent ----------
-  function matchPreview(model, aRaw, bRaw, fmt) {
+  function matchPreview(model, aRaw, bRaw, fmt, squads) {
     const tn = r => teamInfo(r, model.cfg).name, A = tn(aRaw), B = tn(bRaw);
     const pk = name => model.players.get(model.canonKey(name)) || null;
     const ms = model.matches.filter(m => m._teams.length === 2 && m._teams.some(t => t.name === A) && m._teams.some(t => t.name === B) && (!fmt || m.format === fmt));
@@ -2253,7 +2253,34 @@ const LCL = (() => {
       res.bowl[n] = [...bowl.values()].filter(x => x.team === n && x.balls).sort((x, y) => y.w - x.w || (x.r / Math.max(1, x.balls)) - (y.r / Math.max(1, y.balls))).slice(0, 5).map(x => ({ ...x, econ: x.balls ? x.r / (x.balls / 6) : null }));
     });
     res.duels = [...duel.values()].filter(d => d.n >= 2).sort((x, y) => y.n - x.n).slice(0, 6);
+    if (squads && squads[A] && squads[B]) squadView(model, res, A, B, squads, pk);
     return res;
+  }
+  // current squads only: each squad player's record against the other team in any match (whichever team he played for then),
+  // and key battles between players who are in the two squads now
+  function squadView(model, res, A, B, squads, pk) {
+    const bat = new Map(), bowl = new Map(), duel = new Map(), opp = { [A]: B, [B]: A };
+    model.matches.forEach(m => { if (m.lite || m._teams.length !== 2) return; m.innings.forEach(i => {
+      const bt = i._team && i._team.name, ft = i._opp && i._opp.name; if (!bt || !ft) return;
+      [A, B].forEach(n => { const o2 = opp[n];
+        if (ft === o2) i.batting.forEach(e => { if (e.placeholder) return; const p = pk(e.name); if (!p || !squads[n].has(p.key)) return; const k = p.key + '|' + n;
+          const o = bat.get(k) || { p, name: p.name, team: n, inns: 0, r: 0, b: 0, outs: 0, hs: -1, hsNo: false, f50: 0 };
+          if (e.b || e.out || e.r) { o.inns++; o.r += e.r || 0; o.b += e.b || 0; if (e.out) o.outs++; if ((e.r || 0) > o.hs) { o.hs = e.r || 0; o.hsNo = !e.out; } if ((e.r || 0) >= 50) o.f50++; } bat.set(k, o); });
+        if (bt === o2) i.bowling.forEach(e => { const p = pk(e.name); if (!p || !squads[n].has(p.key)) return; const k = p.key + '|' + n;
+          const o = bowl.get(k) || { p, name: p.name, team: n, inns: 0, w: 0, r: 0, balls: 0, bw: -1, br: 0 };
+          o.inns++; o.w += e.w || 0; o.r += e.r || 0; o.balls += e.balls || 0; if ((e.w || 0) > o.bw || ((e.w || 0) === o.bw && (e.r || 0) < o.br)) { o.bw = e.w || 0; o.br = e.r || 0; } bowl.set(k, o); });
+      });
+      // battles: a batter now in one squad dismissed by a bowler now in the other, in any match between them
+      i.batting.forEach(e => { if (e.placeholder || !e.out || !e.bowler || /run out|retired/i.test(e.kind || '')) return; const p = pk(e.name), bp = pk(e.bowler); if (!p || !bp) return;
+        [[A, B], [B, A]].forEach(([x, y]) => { if (!squads[x].has(p.key) || !squads[y].has(bp.key)) return; const dk = bp.key + '>' + p.key;
+          const d = duel.get(dk) || { bowler: bp.name, bp, bowlTeam: y, batter: p.name, p, batTeam: x, n: 0 }; d.n++; duel.set(dk, d); }); });
+    }); });
+    [A, B].forEach(n => {
+      res.bat[n] = [...bat.values()].filter(x => x.team === n && x.inns).sort((x, y) => y.r - x.r || x.b - y.b).slice(0, 5).map(x => ({ ...x, avg: x.outs ? x.r / x.outs : null, sr: x.b ? x.r / x.b * 100 : null }));
+      res.bowl[n] = [...bowl.values()].filter(x => x.team === n && x.balls).sort((x, y) => y.w - x.w || (x.r / Math.max(1, x.balls)) - (y.r / Math.max(1, y.balls))).slice(0, 5).map(x => ({ ...x, econ: x.balls ? x.r / (x.balls / 6) : null }));
+    });
+    res.duels = [...duel.values()].filter(d => d.n >= 2).sort((x, y) => y.n - x.n).slice(0, 6);
+    res.squads = true;
   }
 
   // ---------- Player and Team of the Week (Monday to Sunday, uploaded scorecards only) ----------

@@ -12,8 +12,9 @@ const plink = (p: any, name?: string) => p ? <PlayerLink p={p} /> : <span>{name}
 
 // ---------------- 1. match preview ----------------
 export function MatchPreview({ a, b, compact = false }: { a: string; b: string; compact?: boolean }) {
-  const { M } = useData(); const [open, setOpen] = useState(!compact);
-  const P = useMemo(() => M && open ? LCL.matchPreview(M, a, b) : null, [M, a, b, open]);
+  const { M, s09 } = useData(); const [open, setOpen] = useState(!compact);
+  const SQ = useSquads(a, b);
+  const P = useMemo(() => M && open ? LCL.matchPreview(M, a, b, undefined, SQ || undefined) : null, [M, a, b, open, SQ]);
   if (!M) return null;
   if (!open) return <button className="btn-ghost btn-sm w-full" onClick={() => setOpen(true)}>📋 Match preview</button>;
   if (!P) return null;
@@ -31,19 +32,37 @@ export function MatchPreview({ a, b, compact = false }: { a: string; b: string; 
     {P.full > 0 && <div className="flex gap-3">{side(A)}{side(B)}</div>}
     {P.duels.length > 0 && <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-mute">Key battles</div>{P.duels.slice(0, 3).map((d: any, i: number) => <div key={i} className="text-[12.5px]">{plink(d.bp, d.bowler)} has dismissed {plink(d.p, d.batter)} <b>{d.n}×</b></div>)}</div>}
     <PreviewMilestones a={a} b={b} />
+    {(P as any).squads && <div className="text-[11px] text-mute">Players: this season's squads only — each one's record against the other team in any match, whichever team he played for then.</div>}
     {P.last.length > 0 && <div className="text-[11.5px] text-mute">Last meeting: {P.last[0].text} ({dfmt(P.last[0].date)})</div>}
   </div>;
 }
 
-// players from either team close to a milestone (LCL marks and career totals)
+// the two teams' current squads (from the season file) as sets of player keys, keyed by the engine's team names
+export function useSquads(a: string, b: string) {
+  const { M, s09 } = useData();
+  return useMemo(() => {
+    if (!M || !s09?.teams) return null;
+    const up = (s: any) => String(s || '').toUpperCase().replace(/GAINTS/g, 'GIANTS').trim();
+    const out: Record<string, Set<string>> = {};
+    for (const raw of [a, b]) {
+      const ft = s09.teams.find((t: any) => up(t.name) === up(raw) || up(t.code) === up(raw)); if (!ft) return null;
+      const name = LCL.teamInfo(raw, M.cfg).name, set = new Set<string>();
+      (ft.players || []).forEach((sp: any) => (sp.keys || [sp.id]).forEach((k: string) => { const p = M.players.get(M.canonKey(k)); if (p) set.add(p.key); }));
+      out[name] = set;
+    }
+    return out;
+  }, [M, s09, a, b]);
+}
+// players in either squad close to a milestone (LCL marks and career totals)
 function PreviewMilestones({ a, b }: { a: string; b: string }) {
-  const { M } = useData(); const RW = useRecordWatch(80); const near = useMilestones();
+  const { M } = useData(); const RW = useRecordWatch(80); const near = useMilestones(); const SQ = useSquads(a, b);
   const up = (s: any) => String(s || '').toUpperCase().replace(/GAINTS/g, 'GIANTS');
   const teamOf = (p: any) => up(p.matches[p.matches.length - 1]?.team?.name);
   const side = new Set([up(a), up(b)]);
+  const inSide = (p: any) => SQ ? Object.values(SQ).some(s => s.has(p.key)) : side.has(teamOf(p));
   if (!M) return null;
-  const L = [...RW.filter((r: any) => r.kind === 'mark' && side.has(teamOf(r.p))).map((r: any) => ({ p: r.p, t: `needs ${r.need} for ${r.target.toLocaleString('en-IN')} ${r.l}` })),
-    ...near.filter(n => side.has(teamOf(n.p))).map(n => ({ p: n.p, t: `needs ${n.need} for ${n.target.toLocaleString('en-IN')} career ${n.what}` }))].slice(0, 4);
+  const L = [...RW.filter((r: any) => r.kind === 'mark' && inSide(r.p)).map((r: any) => ({ p: r.p, t: `needs ${r.need} for ${r.target.toLocaleString('en-IN')} ${r.l}` })),
+    ...near.filter(n => inSide(n.p)).map(n => ({ p: n.p, t: `needs ${n.need} for ${n.target.toLocaleString('en-IN')} career ${n.what}` }))].slice(0, 4);
   if (!L.length) return null;
   return <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-mute">Milestones in reach</div>{L.map((x, i) => <div key={i} className="text-[12.5px]">🎯 {plink(x.p)} <span className="text-sub">{x.t}</span></div>)}</div>;
 }
