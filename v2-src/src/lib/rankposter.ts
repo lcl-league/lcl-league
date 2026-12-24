@@ -62,3 +62,33 @@ export async function numbersPoster(o: { title: string; tiles: [string, string, 
   x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'From the uploaded scorecards · LCL website', 1300);
   return posterBlob(c);
 }
+
+// Challenge Arena posters: launch, and the week in the arena
+export async function arenaLaunchPoster() {
+  const [c, x] = await posterBase();
+  const glow = x.createRadialGradient(W / 2, 600, 40, W / 2, 600, 560); glow.addColorStop(0, 'rgba(255,110,40,.5)'); glow.addColorStop(1, 'rgba(255,110,40,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, 1150);
+  x.fillStyle = '#f5b942'; x.font = '700 38px Inter, sans-serif'; posterCenter(x, 'NEW ON THE LCL WEBSITE', 300);
+  x.font = '220px serif'; posterCenter(x, '🔥', 560);
+  x.fillStyle = '#fff'; posterFit(x, 'CHALLENGE ARENA', W - 120, 130); posterCenter(x, 'CHALLENGE ARENA', 720);
+  const lines = ['💬 Chat with every LCL member', '⚔️ Challenge a member on a real S09 match', '❤️ Back your side · 💬 talk it out', '🏆 Results from the official scorecards'];
+  x.font = '600 38px Inter, sans-serif'; lines.forEach((l, i) => { x.fillStyle = 'rgba(255,255,255,.9)'; posterCenter(x, l, 830 + i * 66); });
+  x.fillStyle = '#f5b942'; x.font = '800 44px Inter, sans-serif'; posterCenter(x, 'Menu → 🔥 Challenge Arena', 1160);
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'Just for fun — no money · lcl-league.github.io', 1290);
+  return posterBlob(c);
+}
+export async function arenaWeekPoster(w: any) {
+  const nice = (s: string) => String(s || '').toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase()).replace(/ Lcl\b/g, '');
+  const [c, x] = await posterBase();
+  x.fillStyle = '#f5b942'; x.font = '700 36px Inter, sans-serif'; posterCenter(x, '🔥 CHALLENGE ARENA', 300);
+  x.fillStyle = '#fff'; posterFit(x, 'THIS WEEK', W - 140, 110); posterCenter(x, 'THIS WEEK', 410);
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 34px Inter, sans-serif'; posterCenter(x, `${w.challenges} challenges · ${w.decided} decided · ${w.messages} messages`, 480);
+  const box = (y: number, t: string, a: string, b: string) => { x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect?.(90, y, W - 180, 200, 24); x.fill();
+    x.fillStyle = '#f5b942'; x.font = '700 30px Inter, sans-serif'; posterCenter(x, t, y + 52); x.fillStyle = '#fff'; posterFit(x, a, W - 240, 52, 800, 'Inter, sans-serif'); posterCenter(x, a, y + 118);
+    x.fillStyle = 'rgba(255,255,255,.65)'; posterFit(x, b, W - 240, 28, 500, 'Inter, sans-serif'); posterCenter(x, b, y + 166); };
+  let y = 540;
+  if (w.top) { box(y, '🏆 TOP OF THE WEEK', nice(w.top.name), `+${w.top.points} points`); y += 220; }
+  if (w.upset) { box(y, '😮 BIGGEST UPSET', `“${w.upset.statement}”`, `${nice(w.upset.winner)} won · ${w.upset.for} backers v ${w.upset.against}`); y += 220; }
+  if (w.rivalry) { box(y, '⚔️ RIVALRY OF THE WEEK', `${nice(w.rivalry.a)} v ${nice(w.rivalry.b)}`, `${w.rivalry.n} challenges`); }
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'Join in: Menu → 🔥 Challenge Arena · LCL website', 1290);
+  return posterBlob(c);
+}

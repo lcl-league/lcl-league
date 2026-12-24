@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { LCL, useData, type Model } from '../lib/data';
 import { dfmt } from '../lib/format';
 import { useMilestones } from './Week';
+import { ideasFor, useArenaCan } from '../lib/arena';
 import { Avatar, Empty, Loading, PageHead, PlayerLink, Section, Seg, TeamBadge } from './ui';
 
 // Features computed by the stats engine: match preview, record watch, streaks, ducks, series trophies,
@@ -32,6 +33,7 @@ export function MatchPreview({ a, b, compact = false }: { a: string; b: string; 
     {P.full > 0 && <div className="flex gap-3">{side(A)}{side(B)}</div>}
     {P.duels.length > 0 && <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-mute">Key battles</div>{P.duels.slice(0, 3).map((d: any, i: number) => <div key={i} className="text-[12.5px]">{plink(d.bp, d.bowler)} has dismissed {plink(d.p, d.batter)} <b>{d.n}×</b></div>)}</div>}
     <PreviewMilestones a={a} b={b} />
+    <ArenaIdeas a={a} b={b} />
     {(P as any).squads && <div className="text-[11px] text-mute">Players: this season's squads only — each one's record against the other team in any match, whichever team he played for then.</div>}
     {P.last.length > 0 && <div className="text-[11.5px] text-mute">Last meeting: {P.last[0].text} ({dfmt(P.last[0].date)})</div>}
   </div>;
@@ -54,6 +56,16 @@ export function useSquads(a: string, b: string) {
   }, [M, s09, a, b]);
 }
 // players in either squad close to a milestone (LCL marks and career totals)
+// 🔥 challenge ideas for this match (only when the Challenge Arena is open for this member)
+function ArenaIdeas({ a, b }: { a: string; b: string }) {
+  const { s09 } = useData(); const can = useArenaCan();
+  const ideas = useMemo(() => can ? ideasFor(s09, a, b).slice(0, 5) : [], [can, s09, a, b]);
+  if (!can || !ideas.length) return null;
+  const href = (f: Record<string, string>) => '/arena?' + new URLSearchParams({ tab: 'create', a, b, ...f }).toString();
+  return <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-mute">🔥 Challenge on this match</div>
+    <div className="mt-1 flex flex-wrap gap-1.5">{ideas.map((i, n) => <Link key={n} to={href(i.fill)} className="rounded-full border border-line bg-card px-2.5 py-1 text-[12px] hover:border-gold">{i.label}</Link>)}</div></div>;
+}
+
 function PreviewMilestones({ a, b }: { a: string; b: string }) {
   const { M } = useData(); const RW = useRecordWatch(80); const near = useMilestones(); const SQ = useSquads(a, b);
   const up = (s: any) => String(s || '').toUpperCase().replace(/GAINTS/g, 'GIANTS');

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Flag, Loader2, Share2 } from 'lucide-react';
-import { arena, BADGES, left, missing, nice, opWord, shareChallenge, STATUS, useArenaCan, type BoardRow, type Ch, type Opts, type Rival, type Room } from '../lib/arena';
+import { arena, BADGES, ideasFor, left, missing, nice, opWord, shareChallenge, STATUS, useArenaCan, type BoardRow, type Ch, type Opts, type Rival, type Room } from '../lib/arena';
 import { LCL, P, useData } from '../lib/data';
 import { Avatar, Empty, Loading, PageHead, Section, Seg } from '../components/ui';
 import ArenaChat from '../components/ArenaChat';
 import ArenaCard from '../components/ArenaCard';
+import { arenaWeekPoster } from '../lib/rankposter';
+import { sharePng } from '../lib/quizposter';
 import { useAuth } from '../lib/auth';
 
 type Tab = 'chat' | 'feed' | 'create' | 'board' | 'rivals' | 'mine' | 'rules';
@@ -38,7 +40,8 @@ export default function Arena() {
 
 function ChatTab() {
   const [q, setQ] = useSearchParams(); const [rooms, setRooms] = useState<Room[] | null>(null), [opts, setOpts] = useState<Opts | null>(null), [err, setErr] = useState('');
-  const room = q.get('room') || 'general';
+  const room = q.get('room') || 'general'; const [welcome, setWelcome] = useState<string | null>(null);
+  useEffect(() => { arena.welcome().then(setWelcome); }, []);
   useEffect(() => { const f = () => arena.rooms().then(setRooms).catch(e => setErr(e.message)); f(); const iv = setInterval(f, 30000); arena.options().then(setOpts).catch(() => { }); return () => clearInterval(iv); }, []);
   const cur = rooms?.find(r => r.room === room);
   return <div className="space-y-3">
@@ -50,6 +53,7 @@ function ChatTab() {
       {r.unread > 0 && r.room !== room && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[10px] font-bold text-white">{r.unread}</span>}
     </button>)}</div>
     <div className="text-[12.5px] text-mute">{cur?.kind === 'team' ? 'Only members of this team (and admins) can read this room.' : cur?.kind === 'match' ? 'Talk about this match before, during and after the game.' : 'Open to everyone in the Challenge Arena. Be friendly 🙂'}</div>
+    {room === 'general' && welcome && <div className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-[13px]">📌 {welcome}</div>}
     <ArenaChat key={room} room={room} members={opts?.members} placeholder="Message… (type @ to mention a member)" />
   </div>;
 }
@@ -103,9 +107,13 @@ const TYPES: [string, string, string][] = [
 function Create() {
   const { s09, M } = useData(); const nav = useNavigate(); const [q] = useSearchParams();
   const [o, setO] = useState<Opts | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ type: q.get('player') ? 'runs' : 'team', match: '', vs: q.get('vs') || '', player: q.get('player') || '', player2: '', team: '', op: 'gt', val: '30', h2h: 'runs', text: '' });
-  useEffect(() => { arena.options().then(x => { setO(x); setF(v => ({ ...v, match: v.match || x.matches[0]?.match_id || '' })); }).catch(e => setErr(e.message)); }, []);
+  const [f, setF] = useState({ type: q.get('type') || (q.get('player') ? 'runs' : 'team'), match: '', vs: q.get('vs') || '', player: q.get('player') || '', player2: q.get('player2') || '', team: q.get('team') || '', op: q.get('op') || 'gt', val: q.get('val') || '30', h2h: q.get('h2h') || 'runs', text: '' });
+  useEffect(() => { arena.options().then(x => { setO(x);
+    const A = (q.get('a') || '').toUpperCase(), B = (q.get('b') || '').toUpperCase();
+    const pre = A && B ? x.matches.find(mm => [mm.team_a.toUpperCase(), mm.team_b.toUpperCase()].sort().join() === [A, B].sort().join()) : null;
+    setF(v => ({ ...v, match: v.match || pre?.match_id || x.matches[0]?.match_id || '' })); }).catch(e => setErr(e.message)); }, []);
   const m = o?.matches.find(x => x.match_id === f.match);
+  const ideas = useMemo(() => m ? ideasFor(s09, m.team_a, m.team_b) : [], [m, s09]);
   const up = (s: string) => String(s || '').toUpperCase().replace(/GIANTS/g, 'GAINTS');
   const squad = useMemo((): { id: string; name: string; team: string }[] => { if (!m || !s09?.teams) return [] as { id: string; name: string; team: string }[];
     return s09.teams.filter((t: any) => [up(m.team_a), up(m.team_b)].includes(up(t.name))).flatMap((t: any) => (t.players || []).map((p: any) => ({ id: p.id, name: p.name, team: t.name }))); }, [m, s09]);
@@ -129,6 +137,8 @@ function Create() {
   return <div className="card card-pad space-y-3.5">
     {S('1 · What kind of challenge?', <div className="grid gap-2 sm:grid-cols-2">{TYPES.map(([k, l, d]) => <button key={k} onClick={() => setF({ ...f, type: k })} className={`rounded-xl border p-2.5 text-left ${f.type === k ? 'border-gold bg-gold/10' : 'border-line'}`}><b className="block text-[13.5px]">{l}</b><span className="text-[11.5px] text-mute">{d}</span></button>)}</div>)}
     {S('2 · Match', <select className="select" value={f.match} onChange={e => setF({ ...f, match: e.target.value, player: '', player2: '', team: '' })}>{o.matches.map(x => <option key={x.match_id} value={x.match_id}>{nice(x.team_a)} v {nice(x.team_b)} · {new Date(x.starts_at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</option>)}</select>)}
+    {ideas.length > 0 && <div><span className="mb-1 block text-[12px] font-bold uppercase tracking-wider text-mute">💡 Quick ideas (from this season's form)</span>
+      <div className="flex flex-wrap gap-1.5">{ideas.map((i, n) => <button key={n} onClick={() => setF(v => ({ ...v, player: '', player2: '', team: '', ...i.fill }))} className="rounded-full border border-line bg-card2 px-3 py-1.5 text-[12.5px] hover:border-gold">{i.label}</button>)}</div></div>}
     {kind !== 'team' && S('3 · Who are you challenging?', <select className="select" value={f.vs} onChange={set('vs')}><option value="">Pick a member…</option>{o.members.map(x => <option key={x.id} value={x.id}>{nice(x.name)}{x.team ? ` · ${nice(x.team)}` : ''}</option>)}</select>)}
     {kind === 'team' && m && S('3 · Which team will win?', <div className="grid grid-cols-2 gap-2">{[m.team_a, m.team_b].map(t => <button key={t} onClick={() => setF({ ...f, team: t })} className={`rounded-xl border p-2.5 text-[13.5px] font-semibold ${f.team === t ? 'border-gold bg-gold/10' : 'border-line'}`}>{M ? LCL.teamInfo(t, M.cfg).name : nice(t)}</button>)}</div>)}
     {kind === 'team_total' && m && S('4 · Team', <select className="select" value={f.team} onChange={set('team')}><option value="">Pick a team…</option>{[m.team_a, m.team_b].map(t => <option key={t} value={t}>{nice(t)}</option>)}</select>)}
@@ -158,6 +168,7 @@ function Board() {
   if (!rows) return <Loading />;
   const c = CATS.find(x => x[0] === cat)!; const list = rows.filter(r => c[2](r) > 0).sort((a, b) => c[2](b) - c[2](a));
   return <div className="space-y-3">
+    <WeekCard />
     <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">{CATS.map(([k, l]) => <button key={k} onClick={() => setCat(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${cat === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{l}</button>)}</div>
     {!list.length ? <Empty title="No results yet" icon="🏆">The table fills in after the first challenges are decided.</Empty> :
       <div className="card divide-y divide-line/70">{list.map((r, i) => <div key={r.user} className="flex items-center gap-3 px-3 py-2.5">
@@ -165,6 +176,20 @@ function Board() {
         <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{nice(r.name)}</b><span className="text-[11.5px] text-mute">{r.played} played · {r.won} won · {r.lost} lost{r.played ? ` · ${Math.round(100 * r.won / r.played)}%` : ''}{r.streak > 1 ? ` · 🔥 ${r.streak} in a row` : ''}</span></span>
         <b className="text-[15px] text-gold">{c[3](r)}</b></div>)}</div>}
     <p className="text-[12px] text-mute">Points: win a challenge +10 · right team pick +5 · 3 wins in a row +10 · 5 in a row +25. Nothing for creating challenges or commenting. Challenge points never touch the cricket rankings.</p>
+  </div>;
+}
+
+function WeekCard() {
+  const [w, setW] = useState<any>(null), [busy, setBusy] = useState(false);
+  useEffect(() => { arena.week().then(setW); }, []);
+  if (!w || (!w.challenges && !w.decided)) return null;
+  const share = async () => { setBusy(true); try { const b = await arenaWeekPoster(w); await sharePng(b, 'lcl-arena-week.png', 'LCL Challenge Arena — this week'); } finally { setBusy(false); } };
+  return <div className="card p-3 text-[13px]">
+    <div className="flex items-center justify-between"><b className="text-[11.5px] uppercase tracking-wider text-gold">📅 This week in the arena</b><button className="btn-ghost btn-sm" disabled={busy} onClick={share}><Share2 size={13} /> Poster</button></div>
+    <div className="mt-1.5 space-y-1"><div>{w.challenges} challenges · {w.decided} decided · {w.messages} messages</div>
+      {w.top && <div>🏆 Top: <b>{nice(w.top.name)}</b> +{w.top.points}</div>}
+      {w.upset && <div>😮 Upset: “{w.upset.statement}” — {nice(w.upset.winner)} won with {w.upset.for} backer{w.upset.for === 1 ? '' : 's'} against {w.upset.against}</div>}
+      {w.rivalry && <div>⚔️ Rivalry of the week: {nice(w.rivalry.a)} v {nice(w.rivalry.b)} ({w.rivalry.n})</div>}</div>
   </div>;
 }
 

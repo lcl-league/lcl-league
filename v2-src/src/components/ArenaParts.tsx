@@ -51,6 +51,7 @@ export function AdminArena() {
       {!open ? <button className="btn-ghost w-full" onClick={() => setOpen(true)}>Open Challenge Arena controls</button> : !d ? <Loader2 className="animate-spin" /> : d.missing ? <p>Run <b>supabase/arena.sql</b> in Supabase to set it up.</p> : <>
         <div className={`rounded-xl p-2.5 ${s.audience === 'admins' ? 'bg-gold/15' : 'bg-pitch/15'}`}><b>Who can use it now: {s.audience === 'admins' ? '🧪 Admins only (testing)' : s.audience === 'linked' ? '✅ Linked members' : '✅ Every member'}</b>
           <div className="mt-2 flex flex-wrap gap-2">{[['admins', 'Admins only'], ['linked', 'Open to linked members'], ['all', 'Open to every member']].map(([k, l]) => <button key={k} disabled={busy || s.audience === k} className={s.audience === k ? 'btn-gold btn-sm' : 'btn-ghost btn-sm'} onClick={() => { if (confirm(`Set the Challenge Arena to: ${l}?`)) run('settings', { audience: k }); }}>{l}</button>)}</div></div>
+        <LaunchPack />
         <div className="grid grid-cols-3 gap-2 text-center sm:grid-cols-5">{[['Messages', d.counts.messages], ['Today', d.counts.messages_today], ['Challenges', d.counts.challenges], ['Open', d.counts.open], ['Chatting', d.counts.members]].map(([l, v]) => <div key={l} className="rounded-xl bg-card2 p-2"><div className="score text-[18px]">{v}</div><div className="text-[10.5px] uppercase text-mute">{l}</div></div>)}</div>
         <div className="text-[12px] text-mute">Results job: {d.auto?.last_run ? new Date(d.auto.last_run).toLocaleTimeString() : 'not run yet'} · {d.auto?.last_note || ''}</div>
         <div className="flex flex-wrap gap-2"><label className="flex items-center gap-1.5"><input type="checkbox" checked={s.chat_on} onChange={e => run('settings', { chat_on: e.target.checked })} /> Chat on</label>
@@ -76,4 +77,44 @@ export function AdminArena() {
       {msg && <p className="text-[12.5px] text-sub">{msg}</p>}
     </div>
   </Section>;
+}
+
+const LAUNCH_EN = `🔥 *NEW: LCL CHALLENGE ARENA* 🔥
+
+The LCL website now has its own arena for all of us:
+💬 *Chat* with every LCL member — general, match and team rooms
+⚔️ *Challenge* a member on a real S09 match — "Sreeraj will not score more than 50", "RCB will beat MI"…
+❤️ *Back your side* and talk it out in the comments
+🏆 Results come straight from the official scorecards — win points, badges and climb the leaderboard
+
+Open the website → Menu → 🔥 Challenge Arena
+${'https://lcl-league.github.io/lcl-league/#/arena'}
+
+Just for fun — no money, keep it friendly 🤝`;
+const LAUNCH_ML = `🔥 *പുതിയത്: LCL CHALLENGE ARENA* 🔥
+
+💬 എല്ലാ LCL അംഗങ്ങളുമായും *ചാറ്റ്* ചെയ്യാം
+⚔️ S09 മത്സരങ്ങളിൽ ഒരു അംഗത്തെ *ചലഞ്ച്* ചെയ്യാം
+❤️ നിങ്ങളുടെ ടീമിനെ / കളിക്കാരനെ *പിന്തുണയ്ക്കാം*
+🏆 ഫലം ഔദ്യോഗിക സ്കോർകാർഡിൽ നിന്ന് — പോയിന്റുകളും ബാഡ്ജുകളും നേടാം
+
+വെബ്സൈറ്റ് → Menu → 🔥 Challenge Arena
+https://lcl-league.github.io/lcl-league/#/arena
+
+വെറും വിനോദത്തിന് — പണമില്ല, സൗഹൃദത്തോടെ 🤝`;
+function LaunchPack() {
+  const [w, setW] = useState<string | null>(null), [note, setNote] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { arena.welcome().then(setW); }, []);
+  const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); setNote('Copied ✓'); } catch { setNote('Could not copy — use Share'); } };
+  const wa = (t: string) => window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  return <details className="rounded-xl border border-line p-2.5"><summary className="cursor-pointer font-semibold">🚀 Launch pack (WhatsApp message, poster, welcome note)</summary>
+    <div className="mt-2 space-y-2.5">
+      {[['English', LAUNCH_EN], ['Malayalam', LAUNCH_ML]].map(([l, t]) => <div key={l}><div className="text-[11px] font-bold uppercase text-mute">{l}</div>
+        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-card2 p-2 text-[12px]">{t}</pre>
+        <div className="mt-1 flex gap-2"><button className="btn-ghost btn-sm" onClick={() => copy(t)}>Copy</button><button className="btn-ghost btn-sm" onClick={() => wa(t)}>Share on WhatsApp</button></div></div>)}
+      <button className="btn-ghost btn-sm w-full" disabled={busy} onClick={async () => { setBusy(true); try { const { arenaLaunchPoster } = await import('../lib/rankposter'); const { sharePng } = await import('../lib/quizposter'); await sharePng(await arenaLaunchPoster(), 'lcl-challenge-arena.png', 'LCL Challenge Arena'); } finally { setBusy(false); } }}>🖼️ Launch poster</button>
+      {w !== null && <div><div className="text-[11px] font-bold uppercase text-mute">📌 Pinned welcome note in General chat</div>
+        <textarea className="input mt-1 h-20 py-2 text-[12.5px]" maxLength={400} defaultValue={w} onBlur={async e => { if (e.target.value !== w) { try { await arena.adminWelcome(e.target.value); setW(e.target.value); setNote('Welcome note saved ✓'); } catch (x: any) { setNote(x.message); } } }} /></div>}
+      {note && <p className="text-[12px] text-sub">{note}</p>}
+    </div></details>;
 }

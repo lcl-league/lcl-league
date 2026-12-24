@@ -81,6 +81,9 @@ export const arena = {
     const iv = setInterval(emit, 2000); let last = 0;
     return { typing: () => { const n = Date.now(); if (n - last > 2500) { last = n; ch.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, name: me.name } }); } }, off: () => { clearInterval(iv); sb.removeChannel(ch); } };
   },
+  async welcome(): Promise<string | null> { if (TEST) return '👋 Welcome to the LCL Challenge Arena! Keep it friendly.'; const r = await sb.rpc('arena_welcome'); return r.error ? null : (r.data as any); },
+  async week(): Promise<any | null> { if (TEST) return { challenges: 6, decided: 4, messages: 40, top: { name: 'Fahad Lcl', points: 20 }, upset: { statement: 'Sreeraj will score fewer than 20 runs', winner: 'Sreeraj', for: 2, against: 7 }, rivalry: { a: 'Fahad Lcl', b: 'Sreeraj', n: 2 } }; const r = await sb.rpc('arena_week_get'); return r.error ? null : r.data; },
+  async adminWelcome(t: string) { if (TEST) return; ok(await sb.rpc('arena_admin_welcome', { p_text: t })); },
   async admin(): Promise<any> { if (TEST) return { settings: { audience: 'admins', chat_on: true, challenges_on: true, pts_win: 10, pts_predict: 5, pts_streak3: 10, pts_streak5: 25, blocked_words: ['fool'] }, auto: { last_run: iso(-3), last_note: 'ok · 0 decided' }, counts: { messages: 12, messages_today: 5, challenges: 3, open: 2, members: 4 }, reports: [], review: [], bans: [] }; const r = await sb.rpc('arena_admin'); if (r.error) { if (missing(r.error.message)) return { missing: true }; throw new Error(r.error.message); } return r.data; },
   async adminDo(action: string, p: any = {}) { if (TEST) return; ok(await sb.rpc('arena_admin_do', { p_action: action, p })); },
   // live: any new or changed message in this room (the room is then reloaded through arena_messages_get)
@@ -104,6 +107,34 @@ export const opWord = (op: string | null) => ({ gt: 'more than', gte: 'at least'
 export const left = (iso: string) => { const ms = Date.parse(iso) - Date.now(); if (ms <= 0) return 'closed'; const m = Math.round(ms / 6e4); if (m < 60) return `${m} min left`; const h = Math.floor(m / 60); if (h < 48) return `${h} h ${m % 60} min left`; return `${Math.floor(h / 24)} days left`; };
 
 export const BADGES: Record<string, [string, string]> = {
+  starter: ['⚔️', 'First challenge thrown'],
   first: ['🥇', 'First challenge win'], five: ['🖐️', 'Five challenge wins'], ten: ['🔟', 'Ten challenge wins'],
   predictor: ['🎯', 'Prediction expert (10 right picks)'], rival: ['👑', 'Rivalry champion'], unbeaten: ['🔥', 'Unbeaten — 5 wins in a row']
 };
+
+// quick challenge ideas for a match, from this season's scorecards (s09.json results): who is in form
+export type Idea = { label: string; fill: Record<string, string> };
+export function ideasFor(s09: any, a: string, b: string): Idea[] {
+  if (!s09?.teams) return [];
+  const up = (x: string) => String(x || '').toUpperCase().replace(/GIANTS/g, 'GAINTS');
+  const teams = s09.teams.filter((t: any) => [up(a), up(b)].includes(up(t.name)));
+  const st = new Map<string, { r: number; bi: number; w: number; wi: number; s6: number }>();
+  (s09.results || []).forEach((res: any) => Object.entries(res.lines || {}).forEach(([id, l]: [string, any]) => {
+    const x = st.get(id) || { r: 0, bi: 0, w: 0, wi: 0, s6: 0 }; if ('r' in l) { x.r += l.r || 0; x.bi++; x.s6 += l.s6 || 0; } if ('w' in l) { x.w += l.w || 0; x.wi++; } st.set(id, x); }));
+  const r5 = (v: number) => Math.max(10, Math.round(v / 5) * 5);
+  const out: Idea[] = [];
+  const nm = (n: string) => nice(n);
+  out.push({ label: `🛡️ ${nm(a)} will win`, fill: { type: 'team', team: a } }, { label: `🛡️ ${nm(b)} will win`, fill: { type: 'team', team: b } });
+  const bats: { id: string; name: string; avg: number; team: string }[] = [], bowls: typeof bats = [], hit: typeof bats = [];
+  teams.forEach((t: any) => (t.players || []).forEach((p: any) => { const x = st.get(p.id); if (!x) return;
+    if (x.bi >= 2) bats.push({ id: p.id, name: p.name, avg: x.r / x.bi, team: t.name });
+    if (x.wi >= 2) bowls.push({ id: p.id, name: p.name, avg: x.w / x.wi, team: t.name });
+    if (x.bi >= 2) hit.push({ id: p.id, name: p.name, avg: x.s6 / x.bi, team: t.name }); }));
+  bats.sort((p, q) => q.avg - p.avg); bowls.sort((p, q) => q.avg - p.avg); hit.sort((p, q) => q.avg - p.avg);
+  [up(a), up(b)].forEach(T => { const p = bats.find(x => up(x.team) === T); if (p) out.push({ label: `🏏 ${nm(p.name)} will score at least ${r5(p.avg)}`, fill: { type: 'runs', player: p.id, op: 'gte', val: String(r5(p.avg)) } }); });
+  if (bowls[0]) out.push({ label: `🎯 ${nm(bowls[0].name)} will take at least 2 wickets`, fill: { type: 'wickets', player: bowls[0].id, op: 'gte', val: '2' } });
+  if (hit[0] && hit[0].avg >= 0.8) out.push({ label: `💥 ${nm(hit[0].name)} will hit at least 2 sixes`, fill: { type: 'sixes', player: hit[0].id, op: 'gte', val: '2' } });
+  const ba = bats.find(x => up(x.team) === up(a)), bb = bats.find(x => up(x.team) === up(b));
+  if (ba && bb) out.push({ label: `⚔️ ${nm(ba.name)} will outscore ${nm(bb.name)}`, fill: { type: 'h2h', player: ba.id, player2: bb.id, h2h: 'runs' } });
+  return out;
+}
