@@ -152,7 +152,10 @@ const LCLParser = (() => {
         m.innings.push(cur); mode = 'bat'; continue;
       }
       if (!cur) continue;
-      if (/^Over Comparison$/i.test(t) || /^Match report created from/i.test(t)) { if (mode === 'fow') closeFow(); mode = null; continue; }
+      // page header/footer lines: a table can continue on the next page, so keep the current mode
+      if (/^Match report created from/i.test(t) || /^Download 'STUMPS/i.test(t) || /^STUMPS$/.test(t)) continue;
+      if (/^Over Comparison$/i.test(t)) { if (mode === 'fow') closeFow(); mode = null; continue; }
+      if (/^Bowler O M R W/i.test(t)) { if (mode === 'fow') closeFow(); mode = 'bowl'; continue; }
       if (mode === 'bat') {
         { const ex2 = /^Extras\s*\(([^)]*)\)\s*(\d+)\s+(Overs|Balls)\s+([\d.]+)/.exec(t);
           if (ex2) { cur.extras = +ex2[2]; cur.extrasText = '(' + ex2[1].trim() + ')';

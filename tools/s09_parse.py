@@ -81,8 +81,9 @@ def parse(path):
     result = {'margin': int(r.group(2)), 'type': 'runs' if r.group(3).startswith('run') else 'wickets', 'winner': r.group(1)} if r else {'type': 'other', 'text': resultText}
     inns = []
     for n, sec in enumerate(re.split(r'\d(?:st|nd) Innings Scorecard', t)[1:3], 1):
-        sec = sec.split('Over Comparison')[0].split("Download 'STUMPS")[0]
-        lines = sec.splitlines()
+        # a table can continue on the next page: drop the page header lines instead of stopping there
+        sec = sec.split('Over Comparison')[0]
+        lines = [l for l in sec.splitlines() if not re.search(r"Download 'STUMPS|Match report created from|^\s*STUMPS\s*$", l)]
         team = re.match(r'\s*(.+?)\s{3,}R\s+B\s+4s', [l for l in lines if re.search(r'\sR\s+B\s+4s\s+6s\s+SR', l)][0]).group(1).strip()
         bat, bowl, fow = [], [], []
         mode = 'bat'
