@@ -18,6 +18,30 @@ def season_locks():
     except urllib.error.HTTPError as e:
         if e.code == 404: return []   # season lock not installed yet
         raise
+def merges():
+    """Approved "is this also you?" answers: {same: [{from, to, name}], different: [{a, b}]} (None before dec24c.sql is installed)."""
+    rq = urllib.request.Request(SB + '/rest/v1/rpc/same_player_merges', data=b'{}', method='POST', headers={'apikey': KEY, 'Content-Type': 'application/json'})
+    try: return json.load(urllib.request.urlopen(rq, timeout=30))
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return None
+        raise
+def kk(n): return ' '.join(str(n or '').lower().split())
+def apply_merges(d, mg):
+    """Write approved merges into config.aliases (duplicate name -> the linked player's name) and config.notSame. True if changed."""
+    if not mg: return False
+    cfg = d.setdefault('config', {}); al = dict(cfg.get('aliases') or {}); before = json.dumps([cfg.get('aliases') or {}, cfg.get('notSame') or []], sort_keys=True)
+    for x in mg.get('same') or []:
+        src, to = kk(x.get('from')), kk(x.get('to'))
+        if not src or not to or src == to: continue
+        name = x.get('name') if kk(x.get('name')) == to else to
+        name = al.get(to, name)                      # the linked player may itself be an alias of a longer name
+        al[src] = name
+        for k, v in list(al.items()):                # anything that pointed at the old name follows it
+            if kk(v) == src: al[k] = name
+    cfg['aliases'] = al
+    cfg['notSame'] = sorted({'|'.join(sorted([kk(x.get('a')), kk(x.get('b'))])) for x in mg.get('different') or [] if x.get('a') and x.get('b')})
+    return json.dumps([cfg['aliases'], cfg['notSame']], sort_keys=True) != before
+
 def arch_file(k): return os.path.join(ARCH, ''.join(c if c.isalnum() or c in '-_' else '-' for c in k) + '.json')
 def missing_archives(lk): return [l for l in lk if not os.path.exists(arch_file(l['tour_key']))]
 def enforce_locks(d, lk):
@@ -45,14 +69,16 @@ def todo(q, st):
     return out
 
 def main():
-    q = queue(); st = load_state(); work = todo(q, st); lk = season_locks()
-    if '--check' in sys.argv:
-        print('work=' + ('1' if work or missing_archives(lk) else '0')); return
+    q = queue(); st = load_state(); work = todo(q, st); lk = season_locks(); mg = merges()
     d = json.load(open(LEAGUE)); now = datetime.datetime.now(datetime.timezone.utc)
-    if not work:
+    merged = apply_merges(d, mg)
+    if '--check' in sys.argv:
+        print('work=' + ('1' if work or missing_archives(lk) or merged else '0')); return
+    if not work and not merged:
         if missing_archives(lk):
             enforce_locks(d, lk); print('CHANGED'); return   # only new season copies; league.json is unchanged
         print('nothing to do'); return
+    if merged: print('player merges updated:', len((mg or {}).get('same') or []), 'same,', len((mg or {}).get('different') or []), 'different')
     from s09_parse import parse
     locked = {r: l['name'] for l in lk for r in l['raws']}
     enforce_locks(d, lk)   # archive newly locked seasons before anything changes

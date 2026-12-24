@@ -1,3 +1,4 @@
+import { AdminSamePlayers, SamePlayerCard } from '../components/SamePlayer';
 import { setLang, useLangSetting } from '../lib/lang';
 import { QuietCard } from '../components/Extras24';
 import { COLOR, FRAME, TITLE_OF, useMyLooks } from '../lib/more';
@@ -144,6 +145,7 @@ export function Profile() {
       </section>
       {msg && <div className="card card-pad text-[13.5px]">{msg}</div>}
       <MyPlayerCard />
+      <SamePlayerCard />
       <PlayerLinkCard />
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Edit profile"><div className="card card-pad space-y-4">
@@ -364,6 +366,7 @@ export function Admin() {
       <div id="a-next" className="scroll-mt-24">
         <NextSeason />
       </div>
+      <div id="a-same" className="scroll-mt-24"><AdminSamePlayers /></div>
       <div id="a-checks" className="scroll-mt-24">
         <Suspense fallback={null}><DataChecks /></Suspense>
       </div>

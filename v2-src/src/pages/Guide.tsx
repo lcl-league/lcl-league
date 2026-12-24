@@ -5,7 +5,7 @@ import { Empty, PageHead, Section } from '../components/ui';
 
 // ---------------- What's new ----------------
 // Bump WN_VERSION whenever an entry is added: members who haven't opened this page since see the dot and the Home card.
-export const WN_VERSION = '2026-12-24b';
+export const WN_VERSION = '2026-12-24c';
 const WN_KEY = 'lcl.whatsnew.seen';
 export const whatsNewUnseen = () => { try { return localStorage.getItem(WN_KEY) !== WN_VERSION; } catch { return false; } };
 export const markWhatsNewSeen = () => { try { localStorage.setItem(WN_KEY, WN_VERSION); window.dispatchEvent(new Event('lcl:whatsnew')); } catch { /* */ } };
@@ -13,6 +13,7 @@ export const markWhatsNewSeen = () => { try { localStorage.setItem(WN_KEY, WN_VE
 type Item = [string, string, string, string];   // emoji, title, what it does, link
 const NEWS: [string, Item[]][] = [
   ['24 December 2026', [
+    ['👥', 'Is this also you?', 'Linked players: if the scorecards have your name under another spelling, confirm it on your Profile and an admin merges it, so all your runs and wickets count together.', '/profile'],
     ['📈', 'Rankings show who climbed', 'Every player now shows how many places he moved since last week, his rating change and last week\'s rank, plus the biggest climbers and drops.', '/rankings'],
     ['🧢', 'Team of the Week', 'The best LCL XI from each ranking week, on the Rankings page, with a poster to share.', '/rankings'],
     ['🔔', '"You moved up" alerts', 'Linked players get a notification every Tuesday night with their new rankings.', '/settings'],
@@ -75,6 +76,7 @@ const GUIDE: [string, string, Step[]][] = [
   ['🗓️ Every week', 'Housekeeping', [
     ['Read the Monday summary', 'Admins get a summary notification every Monday: new members, Gold given and spent, scorecards still to upload, and player links, profile updates, quiz reports and feedback waiting for you.', '/notifications'],
     ['Approve player links', 'Members who say "this is me" on a player page wait for approval. Only approve people you know.', '/admin?go=links'],
+    ['Approve "same player" answers', 'Linked players confirm whether a similar name is them. Check both profiles (teams, dates) and approve; "same" merges the names in a few minutes, "different" clears the warning.', '/admin?go=same'],
     ['Add missing photos', 'Players without a photo are listed; ask them for one.', '/admin?go=photos'],
     ['Look at the automatic jobs', 'Admin → "Automatic jobs & backup": every job should be green. The head admin should download a backup now and then (no phone numbers or emails are in it).', '/admin?go=ops'],
     ['Feedback inbox', 'Reply to members\' feedback; they get your answer as a notification.', '/admin?go=games'],
