@@ -7,7 +7,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import GoldChip from '../components/GoldChip';
 import Welcome from '../components/Welcome';
 import Campaigns from '../components/Campaigns';
-import { ShareFab, Watermark } from '../components/ShareGuard';
+import { ShareFab } from '../components/ShareGuard';
 import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
@@ -112,7 +112,6 @@ export default function Shell() {
       <Welcome />
       <Campaigns />
       <ShareFab />
-      {!isAdmin && <Watermark name={profile?.full_name || ''} />}
       <LinkNudge />
       {/* top bar */}
       <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
