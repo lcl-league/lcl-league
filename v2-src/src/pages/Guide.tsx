@@ -5,7 +5,7 @@ import { Empty, PageHead, Section } from '../components/ui';
 
 // ---------------- What's new ----------------
 // Bump WN_VERSION whenever an entry is added: members who haven't opened this page since see the dot and the Home card.
-export const WN_VERSION = '2026-12-24c';
+export const WN_VERSION = '2026-12-24d';
 const WN_KEY = 'lcl.whatsnew.seen';
 export const whatsNewUnseen = () => { try { return localStorage.getItem(WN_KEY) !== WN_VERSION; } catch { return false; } };
 export const markWhatsNewSeen = () => { try { localStorage.setItem(WN_KEY, WN_VERSION); window.dispatchEvent(new Event('lcl:whatsnew')); } catch { /* */ } };
@@ -13,6 +13,10 @@ export const markWhatsNewSeen = () => { try { localStorage.setItem(WN_KEY, WN_VE
 type Item = [string, string, string, string];   // emoji, title, what it does, link
 const NEWS: [string, Item[]][] = [
   ['24 December 2026', [
+    ['📖', 'Season guide', 'Every team of the season: captain, squad, last season\'s finish, where it stands now and the players to watch.', '/season-guide'],
+    ['🏅', 'Fan of the Season', 'One ranking that combines predictions and fantasy — play both to climb.', '/play?tab=board'],
+    ['📜', 'Team history', 'On every team page: each season\'s finish, captain, top run-scorer and top wicket-taker.', '/teams'],
+    ['🧢', 'Player teams by season', 'Player pages now show each team with its seasons and years, like "KKR (LCL Season 4–9)".', '/players'],
     ['👥', 'Is this also you?', 'Linked players: if the scorecards have your name under another spelling, confirm it on your Profile and an admin merges it, so all your runs and wickets count together.', '/profile'],
     ['📈', 'Rankings show who climbed', 'Every player now shows how many places he moved since last week, his rating change and last week\'s rank, plus the biggest climbers and drops.', '/rankings'],
     ['🧢', 'Team of the Week', 'The best LCL XI from each ranking week, on the Rankings page, with a poster to share.', '/rankings'],
@@ -77,6 +81,8 @@ const GUIDE: [string, string, Step[]][] = [
     ['Read the Monday summary', 'Admins get a summary notification every Monday: new members, Gold given and spent, scorecards still to upload, and player links, profile updates, quiz reports and feedback waiting for you.', '/notifications'],
     ['Approve player links', 'Members who say "this is me" on a player page wait for approval. Only approve people you know.', '/admin?go=links'],
     ['Approve "same player" answers', 'Linked players confirm whether a similar name is them. Check both profiles (teams, dates) and approve; "same" merges the names in a few minutes, "different" clears the warning.', '/admin?go=same'],
+    ['Chase players who haven\'t linked', 'Admin → "Players not linked yet" lists this season\'s squad players without an account link, with a WhatsApp reminder to copy.', '/admin?go=notlinked'],
+    ['Look at page usage', 'Admin → "Page usage" shows which pages members open (counts only). Pages nobody uses can be hidden from the menu.', '/admin?go=usage'],
     ['Add missing photos', 'Players without a photo are listed; ask them for one.', '/admin?go=photos'],
     ['Look at the automatic jobs', 'Admin → "Automatic jobs & backup": every job should be green. The head admin should download a backup now and then (no phone numbers or emails are in it).', '/admin?go=ops'],
     ['Feedback inbox', 'Reply to members\' feedback; they get your answer as a notification.', '/admin?go=games'],

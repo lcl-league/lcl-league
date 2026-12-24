@@ -1,3 +1,4 @@
+import { pagePath, trackPage } from '../lib/usage';
 import { whatsNewUnseen } from '../pages/Guide';
 import { RankAlertRunner } from '../components/Week';
 import { tr, useLangSetting } from '../lib/lang';
@@ -20,7 +21,7 @@ import { photoOf, useData } from '../lib/data';
 export const NAV: [string, string, any][] = [
   ['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/calendar', 'Calendar', CalendarRange], ['/umpires', 'Umpire duties', Gavel], ['/tournaments', 'Tournaments', Trophy],
   ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
-  ['/records', 'Records', Activity], ['/grounds', 'Grounds', MapPin], ['/hall-of-fame', 'Hall of Fame', Landmark], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/finale', 'Season Finale', Trophy], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel], ['/rules', 'Rule Book', ScrollText], ['/family', 'Family Corner', HeartHandshake], ['/studio', 'Creative Studio', Wand2]
+  ['/records', 'Records', Activity], ['/grounds', 'Grounds', MapPin], ['/hall-of-fame', 'Hall of Fame', Landmark], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/season-guide', 'Season guide', BookOpen], ['/finale', 'Season Finale', Trophy], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel], ['/rules', 'Rule Book', ScrollText], ['/family', 'Family Corner', HeartHandshake], ['/studio', 'Creative Studio', Wand2]
 ];
 const GAMES: [string, string, any][] = [['/today', 'Match Day', CalendarCheck], ['/my-team', 'My Team', UsersRound], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/spend', 'Gold shop', ShoppingBag], ['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/leagues', 'Mini-leagues', Users], ['/top4', 'Top 4 Pick', ListOrdered], ['/playoff-picks', 'Playoff picks', Trophy], ['/quiz', 'Quiz', Brain]];
 const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/notifications', 'Notifications', Bell], ['/profile', 'Profile', UserRound], ['/settings', 'Settings', Settings]];
@@ -72,6 +73,7 @@ export default function Shell() {
   const unread = useUnread();
   const lang = useLangSetting();
   const loc = useLocation(), nav = useNavigate();
+  useEffect(() => { if (profile) trackPage(pagePath(loc.pathname, loc.search)); }, [loc.pathname, loc.search, !!profile]);
   useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); }, [loc.pathname]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !/input|textarea|select/i.test((e.target as HTMLElement).tagName))) { e.preventDefault(); nav('/search'); } };

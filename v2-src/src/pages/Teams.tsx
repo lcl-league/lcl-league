@@ -1,3 +1,4 @@
+import TeamHistory from '../components/TeamHistory';
 import { useMemo, useState } from 'react';
 import { R } from '../lib/root';
 import { Link, useParams } from 'react-router-dom';
@@ -38,7 +39,7 @@ export default function Teams() {
 export function TeamProfile() {
   const { id = '' } = useParams();
   const { M, s09, fixtures } = useData();
-  const [tab, setTab] = useState<'overview' | 'squad' | 'fixtures' | 'results' | 'stats' | 'records'>('overview');
+  const [tab, setTab] = useState<'overview' | 'squad' | 'fixtures' | 'results' | 'stats' | 'records' | 'history'>('overview');
   const t = M ? [...M.teams.values()].find((x: any) => x.id === id) : null;
   const d = useMemo(() => {
     if (!M || !t) return null;
@@ -73,7 +74,7 @@ export function TeamProfile() {
         </div>
       </section>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><Stat label="Played" value={d.r.p} /><Stat label="Won" value={d.r.w} accent /><Stat label="Lost" value={d.r.l} /><Stat label="Win %" value={`${Math.round(d.r.pct * 100)}%`} /></div>
-      <div className="seg w-full">{([['overview', 'Overview'], ['squad', 'Squad'], ['fixtures', `Fixtures${up.length ? ` (${up.length})` : ''}`], ['results', 'Results'], ['stats', 'Statistics'], ['records', 'Records']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="seg w-full">{([['overview', 'Overview'], ['squad', 'Squad'], ['fixtures', `Fixtures${up.length ? ` (${up.length})` : ''}`], ['results', 'Results'], ['stats', 'Statistics'], ['records', 'Records'], ['history', 'History']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'overview' && <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
@@ -107,6 +108,7 @@ export function TeamProfile() {
         <Section title="Most runs"><DataTable rank rows={d.agg.filter((r: any) => r.bat.r > 0).sort((a: any, b: any) => b.bat.r - a.bat.r)} limit={10} rowKey={(r: any) => r.p.key} cols={[{ k: 'p', h: 'Player', l: true, f: (r: any) => <span className="flex items-center gap-2"><Avatar p={r.p} size={28} /><PlayerLink p={r.p} /></span> }, { k: 'm', h: 'M', f: (r: any) => r.m }, { k: 'r', h: 'Runs', f: (r: any) => <b>{n0(r.bat.r)}</b> }, { k: 'hs', h: 'HS', f: (r: any) => r.bat.hs }]} /></Section>
         <Section title="Most wickets"><DataTable rank rows={d.agg.filter((r: any) => r.bowl.w > 0).sort((a: any, b: any) => b.bowl.w - a.bowl.w)} limit={10} rowKey={(r: any) => r.p.key} cols={[{ k: 'p', h: 'Player', l: true, f: (r: any) => <span className="flex items-center gap-2"><Avatar p={r.p} size={28} /><PlayerLink p={r.p} /></span> }, { k: 'm', h: 'M', f: (r: any) => r.m }, { k: 'w', h: 'Wkts', f: (r: any) => <b>{r.bowl.w}</b> }, { k: 'bb', h: 'Best', f: (r: any) => `${r.bowl.bw}/${r.bowl.br}` }]} /></Section>
       </div>}
+      {tab === 'history' && <TeamHistory t={t} />}
       {tab === 'records' && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[['Highest total', d.rec.highestTotal[0], (x: any) => `${x.inn.total}/${x.inn.wkts}`], ['Lowest all out', d.rec.lowestAllOut[0], (x: any) => `${x.inn.total}`], ['Highest chase', d.rec.highestChase[0], (x: any) => `${x.inn.total}/${x.inn.wkts}`]].map(([l, x, f]: any) => x && <Link key={l} to={`/matches/${encodeURIComponent(x.m.id)}`} className="card card-pad hover:border-gold/50"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">{l}</div><div className="score text-[34px] text-gold">{f(x)}</div><div className="text-[12px] text-mute">v {x.inn._opp?.name} · {dfmt(x.m.date)}</div></Link>)}
         {[['Highest score', d.rec.highestScore[0], (x: any) => `${x.e.r}${x.e.out ? '' : '*'}`], ['Best bowling', d.rec.bestFigures[0], (x: any) => `${x.e.w}/${x.e.r}`]].map(([l, x, f]: any) => x && <Link key={l} to={`/matches/${encodeURIComponent(x.m.id)}`} className="card card-pad hover:border-gold/50"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">{l}</div><div className="score text-[34px] text-gold">{f(x)}</div><div className="text-[12px] text-mute">{x.e.name} · {dfmt(x.m.date)}</div></Link>)}

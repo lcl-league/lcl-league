@@ -1,3 +1,4 @@
+import { NotLinked, UsageReport } from '../components/Growth';
 import { AdminSamePlayers, SamePlayerCard } from '../components/SamePlayer';
 import { setLang, useLangSetting } from '../lib/lang';
 import { QuietCard } from '../components/Extras24';
@@ -366,6 +367,8 @@ export function Admin() {
       <div id="a-next" className="scroll-mt-24">
         <NextSeason />
       </div>
+      <div id="a-usage" className="scroll-mt-24"><UsageReport /></div>
+      <div id="a-notlinked" className="scroll-mt-24"><NotLinked /></div>
       <div id="a-same" className="scroll-mt-24"><AdminSamePlayers /></div>
       <div id="a-checks" className="scroll-mt-24">
         <Suspense fallback={null}><DataChecks /></Suspense>

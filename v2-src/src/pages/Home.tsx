@@ -1,3 +1,4 @@
+import { LinkProfileCard } from '../components/Growth';
 import { WhatsNewCard } from './Guide';
 import { HotStreaks, RecordWatch } from '../components/Insights';
 import OffSeason from '../components/OffSeason';
@@ -66,6 +67,7 @@ export default function Home() {
       <InstallBanner />
       <AuctionLiveBanner />
       <WhatsNewCard />
+      <LinkProfileCard />
       <OffSeason />
       {/* games: one tap from the home page */}
       <MatchDayBanner />

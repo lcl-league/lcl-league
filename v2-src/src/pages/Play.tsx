@@ -123,6 +123,7 @@ function Board({ G }: { G: Games }) {
       <div className="card p-3 text-center"><div className="score text-[28px] leading-none text-gold">{meP >= 0 ? '#' + (meP + 1) : '–'}</div><div className="mt-1 text-[11px] uppercase tracking-wide text-mute">You in predictions</div></div>
       <div className="card p-3 text-center"><div className="score text-[28px] leading-none text-gold">{meF >= 0 ? '#' + (meF + 1) : '–'}</div><div className="mt-1 text-[11px] uppercase tracking-wide text-mute">You in fantasy</div></div>
     </div>
+    <FanOfSeason pred={pred} fan={fan} />
     <div className="grid gap-5 md:grid-cols-2">
       <Section title="🎯 Predictions"><Table rows={pred} /></Section>
       <Section title="⭐ Fantasy"><Table rows={fan} /></Section>
@@ -134,4 +135,26 @@ function Board({ G }: { G: Games }) {
     </Section>}
     <p className="text-center text-[11.5px] text-mute">Members are shown by first name. Picks become visible to others once a match starts. <Link to="/play" className="link">Make your picks</Link></p>
   </>;
+}
+
+// Fan of the Season: predictions and fantasy combined. Each table gives up to 100 points by position
+// (1st = 100, last ≈ 0), so both games count the same however their point scales differ.
+function FanOfSeason({ pred, fan }: { pred: BoardRow[]; fan: BoardRow[] }) {
+  const rows = useMemo(() => {
+    const by = new Map<string, { who: string; name: string; me: boolean; p: number | null; f: number | null; pts: number }>();
+    const add = (L: BoardRow[], k: 'p' | 'f') => L.forEach((r, i) => { const o = by.get(r.who) || { who: r.who, name: r.name, me: !!r.me, p: null, f: null, pts: 0 }; by.set(r.who, o); const v = Math.round(100 * (L.length - i) / L.length); o[k] = i + 1; o.pts += v; });
+    add(pred, 'p'); add(fan, 'f');
+    return [...by.values()].sort((a, b) => b.pts - a.pts || (a.p ?? 999) - (b.p ?? 999));
+  }, [pred, fan]);
+  if (rows.length < 3) return null;
+  const me = rows.findIndex(r => r.me), show = rows.slice(0, 10);
+  if (me >= 10) show.push(rows[me]);
+  return <Section title="🏅 Fan of the Season" eyebrow={me >= 0 ? `You are #${me + 1} of ${rows.length}` : `${rows.length} fans`}>
+    <div className="card divide-y divide-line/60">{show.map(r => { const i = rows.indexOf(r); return <div key={r.who} className={`flex items-center gap-3 px-3 py-2.5 ${r.me ? 'bg-gold/10' : ''}`}>
+      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[12px] font-bold ${i < 3 ? 'bg-gold text-[#14100a]' : 'bg-card2 text-sub'}`}>{i === 0 ? '👑' : i + 1}</span>
+      <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{r.name}{r.me && <span className="ml-1.5 rounded bg-gold/20 px-1.5 text-[10.5px] text-gold">YOU</span>}</b>
+        <span className="text-[11.5px] text-mute">Predictions {r.p ? '#' + r.p : '–'} · Fantasy {r.f ? '#' + r.f : '–'}</span></span>
+      <span className="score text-[22px] text-gold">{r.pts}</span></div>; })}</div>
+    <p className="mt-1.5 text-[11.5px] text-mute">Predictions and fantasy count equally: 1st place in a table gives 100 points, the last gives the fewest. Play both to climb. The leader at the end of the season is the Fan of the Season.</p>
+  </Section>;
 }
