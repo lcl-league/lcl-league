@@ -19,9 +19,14 @@ import { currentTour } from '../lib/hooks';
 
 const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 'Australia', ENG: 'England', NZ: 'New Zealand', RSA: 'South Africa', SL: 'Sri Lanka' };
 
-// "2021–2025" or "2023" from a player's matches
-const yearsOf = (xs: any[]) => { const ys = xs.map(x => String(x.m.date || '').slice(0, 4)).filter(Boolean).sort(); return !ys.length ? '' : ys[0] === ys[ys.length - 1] ? ys[0] : `${ys[0]}–${ys[ys.length - 1]}`; };
+// numbers to ranges: [1,3,4,5,7,8] -> "1, 3–5, 7–8"
+const ranges = (ns: number[], fmt: (a: number, b: number) => string) => { const u = [...new Set(ns)].sort((a, b) => a - b), out: string[] = [];
+  for (let i = 0; i < u.length; i++) { let j = i; while (j + 1 < u.length && u[j + 1] === u[j] + 1) j++; out.push(j === i ? String(u[i]) : fmt(u[i], u[j])); i = j; } return out.join(', '); };
+// years a player played for a team, with gaps: "2020–22, 2024–27"
+const yearsOf = (xs: any[]) => ranges(xs.map(x => +String(x.m.date || '').slice(0, 4)).filter(Boolean), (a, b) => `${a}–${String(b).slice(2)}`);
 const shortTour = (n: string) => String(n || '').replace(/Legendary Cricket League/i, 'LCL').replace(/\bSeason\s*0?(\d+)/i, 'Season $1');
+// "LCL Season 4" -> { league: "LCL", n: 4 }
+const seasonOf = (n: string) => { const t = shortTour(n), m = t.match(/^(.*?)\s*Season\s*(\d+)\s*$/i); return m ? { league: m[1].trim() || t, n: +m[2] } : { league: t, n: null as number | null }; };
 export default function Players() {
   const { M } = useData();
   const [q, setQ] = useState(''), [role, setRole] = useState('all'), [sort, setSort] = useState<'ovr' | 'm' | 'name'>('ovr'), [n, setN] = useState(36);
@@ -117,10 +122,12 @@ export function PlayerProfile() {
   const fmtRows = data.scopes.filter((s: any) => s.kind === 'fmt' || s.kind === 'comp');
   const tourRows = data.scopes.filter((s: any) => s.kind === 'tour');
   const teamRows = data.scopes.filter((s: any) => s.kind === 'team');
-  // domestic teams, one row per team and season (newest first), counted from the scorecards
-  const domRows = (() => { const by = new Map<string, any>(); p.matches.forEach((x: any) => { if (x.m._cat !== 'Domestic' || !x.team || !x.m._tour) return; const k = x.m._tour.key + '|' + x.team.name;
-    const o = by.get(k) || { k, team: x.team, tour: x.m._tour, m: 0, r: 0, w: 0, last: '' }; by.set(k, o); o.m++; x.bat.forEach(({ e }: any) => { o.r += e.r || 0; }); x.bowl.forEach(({ e }: any) => { o.w += e.w || 0; }); if (String(x.m.date) > o.last) o.last = String(x.m.date); });
-    return [...by.values()].sort((a, b) => b.last.localeCompare(a.last)); })();
+  // domestic teams: one row per team and league, its seasons combined ("LCL Season 1, 3–5, 7–8"), newest first
+  const domRows = (() => { const by = new Map<string, any>(); p.matches.forEach((x: any) => { if (x.m._cat !== 'Domestic' || !x.team || !x.m._tour) return; const so = seasonOf(x.m._tour.name), k = so.league + '|' + x.team.name;
+    const o = by.get(k) || { k, team: x.team, league: so.league, ns: [] as number[], other: new Set<string>(), tours: new Map<string, any>(), m: 0, r: 0, w: 0, last: '' }; by.set(k, o);
+    if (so.n != null) o.ns.push(so.n); else o.other.add(shortTour(x.m._tour.name)); o.tours.set(x.m._tour.key, x.m._tour);
+    o.m++; x.bat.forEach(({ e }: any) => { o.r += e.r || 0; }); x.bowl.forEach(({ e }: any) => { o.w += e.w || 0; }); if (String(x.m.date) > o.last) o.last = String(x.m.date); });
+    return [...by.values()].map(o => ({ ...o, label: [o.ns.length ? `${o.league} Season ${ranges(o.ns, (a, b) => `${a}–${b}`)}` : '', ...o.other].filter(Boolean).join(', ') })).sort((a, b) => b.last.localeCompare(a.last)); })();
 
   return (
     <div className="space-y-5">
@@ -177,7 +184,7 @@ export function PlayerProfile() {
             {teamRows.length > 0 && domRows.length > 0 && <div className="mt-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">International</div>}
             {teamRows.map((s: any) => { const t = [...M.teams.values()].find((x: any) => x.name === s.label), y = yearsOf(p.matches.filter((x: any) => x.m._cat === 'International' && x.team && x.team.name === s.label)); return <div key={s.id} className="flex items-center gap-2 py-1.5 text-[13px]">{t && <TeamBadge t={t} size={24} />}<span className="min-w-0 flex-1">{t ? <TeamLink t={t} /> : s.label}{y && <span className="ml-1 text-mute">({y})</span>}</span><span className="shrink-0 text-mute">{s.s.m} m · {n0(s.s.r)} r · {s.s.w} w</span></div>; })}
             {domRows.length > 0 && <div className="mt-2 text-[10.5px] font-bold uppercase tracking-wider text-mute">Domestic</div>}
-            {domRows.map((r: any) => <div key={r.k} className="flex items-center gap-2 py-1.5 text-[13px]"><TeamBadge t={r.team} size={24} /><span className="min-w-0 flex-1"><TeamLink t={r.team} /> <Link to={`/tournaments/${encodeURIComponent(r.tour.key)}`} className="text-mute hover:text-gold">({shortTour(r.tour.name)})</Link></span><span className="shrink-0 text-mute">{r.m} m · {n0(r.r)} r · {r.w} w</span></div>)}
+            {domRows.map((r: any) => <div key={r.k} className="flex items-center gap-2 py-1.5 text-[13px]"><TeamBadge t={r.team} size={24} /><span className="min-w-0 flex-1"><TeamLink t={r.team} /> <span className="text-mute">({r.label})</span></span><span className="shrink-0 text-mute">{r.m} m · {n0(r.r)} r · {r.w} w</span></div>)}
           </div>}
         </div>
       </div>}
