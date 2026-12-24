@@ -2,6 +2,7 @@ import { LinkProfileCard } from '../components/Growth';
 import { WhatsNewCard } from './Guide';
 import { GoldReadyCard } from '../components/GoldChip';
 import { ForYou, MiniFixtures, MiniResults, Shortcuts, ThisWeek } from '../components/HomeParts';
+import { ArenaHome } from '../components/ArenaParts';
 import { HotStreaks, RecordWatch } from '../components/Insights';
 import OffSeason from '../components/OffSeason';
 import { SponsorStrip } from '../components/Sponsors';
@@ -132,6 +133,7 @@ export default function Home() {
       </div>
 
       <ThisWeek />
+      <ArenaHome />
 
       {/* middle: season leaders + table */}
       <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">

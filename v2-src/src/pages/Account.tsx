@@ -1,5 +1,6 @@
 import { NotLinked, UsageReport } from '../components/Growth';
 import { ScorecardHealth } from '../components/Health';
+import { AdminArena } from '../components/ArenaParts';
 import { AdminSamePlayers, SamePlayerCard } from '../components/SamePlayer';
 import { setLang, useLangSetting } from '../lib/lang';
 import { QuietCard } from '../components/Extras24';
@@ -370,6 +371,7 @@ export function Admin() {
       </div>
       <div id="a-usage" className="scroll-mt-24"><UsageReport /></div>
       <div id="a-notlinked" className="scroll-mt-24"><NotLinked /></div>
+      <div id="a-arena" className="scroll-mt-24"><AdminArena /></div>
       <div id="a-same" className="scroll-mt-24"><AdminSamePlayers /></div>
       <div id="a-health" className="scroll-mt-24"><ScorecardHealth /></div>
       <div id="a-checks" className="scroll-mt-24">

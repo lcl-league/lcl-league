@@ -1,0 +1,233 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Flag, Loader2, Share2 } from 'lucide-react';
+import { arena, left, missing, nice, opWord, shareChallenge, STATUS, useArenaCan, type BoardRow, type Ch, type Opts, type Rival, type Room } from '../lib/arena';
+import { LCL, P, useData } from '../lib/data';
+import { Avatar, Empty, Loading, PageHead, Section, Seg } from '../components/ui';
+import ArenaChat from '../components/ArenaChat';
+import ArenaCard from '../components/ArenaCard';
+import { useAuth } from '../lib/auth';
+
+type Tab = 'chat' | 'feed' | 'create' | 'board' | 'rivals' | 'mine' | 'rules';
+const TABS: [Tab, string][] = [['chat', '💬 Chat'], ['feed', '⚔️ Challenges'], ['create', '➕ Create'], ['board', '🏆 Leaderboard'], ['rivals', '👥 Rivalries'], ['mine', '📜 My history'], ['rules', '📘 Rules']];
+
+function Gate({ children }: { children: React.ReactNode }) {
+  const can = useArenaCan();
+  if (can === null) return <Loading />;
+  if (can === undefined) return <Empty title="Challenge Arena is not set up yet" icon="🔥">An admin needs to run supabase/arena.sql in Supabase.</Empty>;
+  if (!can) return <Empty title="Challenge Arena opens soon" icon="🔥">It is being tested by the admins. You'll get an alert when it opens.</Empty>;
+  return <>{children}</>;
+}
+
+export default function Arena() {
+  const [q, setQ] = useSearchParams();
+  const tab = (q.get('tab') as Tab) || (q.get('room') ? 'chat' : 'feed');
+  const go = (t: Tab) => { const n = new URLSearchParams(); n.set('tab', t); setQ(n, { replace: true }); };
+  return <Gate><div className="space-y-4">
+    <PageHead eyebrow="Friendly cricket rivalry" title="🔥 Challenge Arena" sub="Chat with LCL members, challenge each other on real S09 matches, back your side and climb the leaderboard. Results come from the official scorecards. Just for fun — no money involved." />
+    <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">{TABS.map(([k, l]) => <button key={k} onClick={() => go(k)} className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{l}</button>)}</div>
+    {tab === 'chat' && <ChatTab />}
+    {tab === 'feed' && <Feed />}
+    {tab === 'create' && <Create />}
+    {tab === 'board' && <Board />}
+    {tab === 'rivals' && <Rivals />}
+    {tab === 'mine' && <Feed mine />}
+    {tab === 'rules' && <Rules />}
+  </div></Gate>;
+}
+
+function ChatTab() {
+  const [q, setQ] = useSearchParams(); const [rooms, setRooms] = useState<Room[] | null>(null), [opts, setOpts] = useState<Opts | null>(null), [err, setErr] = useState('');
+  const room = q.get('room') || 'general';
+  useEffect(() => { const f = () => arena.rooms().then(setRooms).catch(e => setErr(e.message)); f(); const iv = setInterval(f, 30000); arena.options().then(setOpts).catch(() => { }); return () => clearInterval(iv); }, []);
+  const cur = rooms?.find(r => r.room === room);
+  return <div className="space-y-3">
+    {err && <p className="text-red">{err}</p>}
+    <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">{(rooms || []).map(r => <button key={r.room} onClick={() => { const n = new URLSearchParams(q); n.set('tab', 'chat'); n.set('room', r.room); setQ(n, { replace: true }); }}
+      className={`relative shrink-0 rounded-xl border px-3 py-1.5 text-left text-[12.5px] ${r.room === room ? 'border-gold bg-gold/10' : 'border-line bg-card'}`}>
+      <b className="block max-w-[200px] truncate">{nice(r.title.replace(/^(\S+) /, '$1 ')) || r.title}</b>
+      <span className="block max-w-[200px] truncate text-[11px] text-mute">{r.last ? `${nice(r.last.name)}: ${r.last.body}` : r.kind === 'match' && r.at ? new Date(r.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'No messages yet'}</span>
+      {r.unread > 0 && r.room !== room && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[10px] font-bold text-white">{r.unread}</span>}
+    </button>)}</div>
+    <div className="text-[12.5px] text-mute">{cur?.kind === 'team' ? 'Only members of this team (and admins) can read this room.' : cur?.kind === 'match' ? 'Talk about this match before, during and after the game.' : 'Open to everyone in the Challenge Arena. Be friendly 🙂'}</div>
+    <ArenaChat key={room} room={room} members={opts?.members} placeholder="Message… (type @ to mention a member)" />
+  </div>;
+}
+
+function Feed({ mine = false }: { mine?: boolean }) {
+  const [f, setF] = useState(mine ? 'mine' : 'all'), [list, setList] = useState<Ch[] | null>(null), [err, setErr] = useState(''), [more, setMore] = useState(true), [waiting, setWaiting] = useState<Ch[]>([]);
+  useEffect(() => { setList(null); arena.feed(f).then(x => { setList(x); setMore(x.length >= 20); }).catch(e => setErr(e.message)); arena.feed('pending').then(setWaiting).catch(() => { }); }, [f]);
+  const next = async () => { if (!list?.length) return; const x = await arena.feed(f, list[list.length - 1].id); setMore(x.length >= 20); setList([...list, ...x]); };
+  const opts: [string, string][] = mine ? [['mine', 'All mine'], ['done', 'Finished']] : [['all', 'All'], ['active', 'Active'], ['trending', '🔥 Trending'], ['team', 'Team'], ['mine', 'Mine'], ['done', 'Completed']];
+  return <div className="space-y-3">
+    {!mine && waiting.length > 0 && <div className="card border-gold/50 bg-gold/10 p-3"><b className="text-[14px]">⚔️ {waiting.length} challenge{waiting.length > 1 ? 's' : ''} waiting for your answer</b>
+      <div className="mt-2 space-y-2">{waiting.map(c => <Link key={c.id} to={`/arena/c/${c.id}`} className="block rounded-xl bg-card px-3 py-2 text-[13px]"><b>{nice(c.creator_name)}</b>: “{c.statement}” · <span className="text-gold">Answer ›</span></Link>)}</div></div>}
+    <Seg label="Show" value={f} onChange={setF} options={opts} />
+    {err && <p className="text-red">{missing(err) ? 'Run supabase/arena.sql first.' : err}</p>}
+    {list === null ? <Loading /> : !list.length ? <Empty title={f === 'trending' ? 'Nothing trending yet' : 'No challenges here yet'} icon="⚔️"><Link to="/arena?tab=create" className="btn-gold mt-3 inline-flex">➕ Create a challenge</Link></Empty>
+      : <div className="grid gap-3 md:grid-cols-2">{list.map(c => <ArenaCard key={c.id} c={c} />)}</div>}
+    {list && more && f !== 'trending' && list.length >= 20 && <button className="btn-ghost w-full" onClick={next}>Load more</button>}
+  </div>;
+}
+
+// ---------------- create ----------------
+const TYPES: [string, string, string][] = [
+  ['team', '🛡️ Team rivalry / match winner', 'Say which team will win. Open to everyone: members back a side.'],
+  ['runs', '🏏 Runs', 'A player will score more than / at least / fewer than / no more than N runs.'],
+  ['wickets', '🎯 Wickets', 'A player will take … N wickets.'],
+  ['sixes', '💥 Sixes', 'A player will hit … N sixes.'],
+  ['fours', '4️⃣ Fours', 'A player will hit … N fours.'],
+  ['team_total', '📊 Team total', 'A team will score … N runs.'],
+  ['h2h', '⚔️ Head to head', 'One player will score more runs / take more wickets / hit more sixes than another.'],
+  ['custom', '✍️ Custom', 'Your own words. An admin checks the result after the match.']
+];
+function Create() {
+  const { s09, M } = useData(); const nav = useNavigate(); const [q] = useSearchParams();
+  const [o, setO] = useState<Opts | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ type: q.get('player') ? 'runs' : 'team', match: '', vs: q.get('vs') || '', player: q.get('player') || '', player2: '', team: '', op: 'gt', val: '30', h2h: 'runs', text: '' });
+  useEffect(() => { arena.options().then(x => { setO(x); setF(v => ({ ...v, match: v.match || x.matches[0]?.match_id || '' })); }).catch(e => setErr(e.message)); }, []);
+  const m = o?.matches.find(x => x.match_id === f.match);
+  const up = (s: string) => String(s || '').toUpperCase().replace(/GIANTS/g, 'GAINTS');
+  const squad = useMemo((): { id: string; name: string; team: string }[] => { if (!m || !s09?.teams) return [] as { id: string; name: string; team: string }[];
+    return s09.teams.filter((t: any) => [up(m.team_a), up(m.team_b)].includes(up(t.name))).flatMap((t: any) => (t.players || []).map((p: any) => ({ id: p.id, name: p.name, team: t.name }))); }, [m, s09]);
+  const pn = (id: string) => squad.find((p: any) => p.id === id)?.name || (M && P(M, id)?.name) || id;
+  const kind = ['runs', 'wickets', 'sixes', 'fours'].includes(f.type) ? 'player' : f.type;
+  const unit = f.type === 'runs' ? 'runs' : f.type === 'team_total' ? 'runs' : f.type;
+  const preview = !m ? '' : kind === 'team' ? (f.team ? `${nice(f.team)} will beat ${nice(f.team === m.team_a ? m.team_b : m.team_a)}` : '')
+    : kind === 'player' ? (f.player ? `${nice(pn(f.player))} will ${f.type === 'runs' ? 'score' : f.type === 'wickets' ? 'take' : 'hit'} ${opWord(f.op)} ${f.val} ${unit}` : '')
+    : kind === 'team_total' ? (f.team ? `${nice(f.team)} will score ${opWord(f.op)} ${f.val} runs` : '')
+    : kind === 'h2h' ? (f.player && f.player2 ? `${nice(pn(f.player))} will ${f.h2h === 'runs' ? 'score more runs' : f.h2h === 'wickets' ? 'take more wickets' : 'hit more sixes'} than ${nice(pn(f.player2))}` : '')
+    : f.text.trim();
+  const opNote = { gt: `${+f.val + 1} or more`, gte: `${f.val} or more`, lt: `${+f.val - 1} or fewer`, lte: `${f.val} or fewer` }[f.op];
+  const publish = async () => { setBusy(true); setErr('');
+    try { const id = await arena.create({ kind, match_id: f.match, opponent: kind === 'team' ? null : f.vs, player: f.player || null, player_name: f.player ? pn(f.player) : null, player2: f.player2 || null, player2_name: f.player2 ? pn(f.player2) : null,
+        team: f.team || null, metric: kind === 'h2h' ? f.h2h : kind === 'player' ? f.type : null, op: f.op, val: f.val, statement: f.text });
+      nav(`/arena/c/${id}`); } catch (e: any) { setErr(e.message); } setBusy(false); };
+  if (!o) return err ? <p className="text-red">{err}</p> : <Loading />;
+  if (!o.matches.length) return <Empty title="No upcoming match to challenge on" icon="🏏">Challenges open when the next S09 fixtures are set.</Empty>;
+  const S = (l: string, el: React.ReactNode) => <label className="block"><span className="mb-1 block text-[12px] font-bold uppercase tracking-wider text-mute">{l}</span>{el}</label>;
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  return <div className="card card-pad space-y-3.5">
+    {S('1 · What kind of challenge?', <div className="grid gap-2 sm:grid-cols-2">{TYPES.map(([k, l, d]) => <button key={k} onClick={() => setF({ ...f, type: k })} className={`rounded-xl border p-2.5 text-left ${f.type === k ? 'border-gold bg-gold/10' : 'border-line'}`}><b className="block text-[13.5px]">{l}</b><span className="text-[11.5px] text-mute">{d}</span></button>)}</div>)}
+    {S('2 · Match', <select className="select" value={f.match} onChange={e => setF({ ...f, match: e.target.value, player: '', player2: '', team: '' })}>{o.matches.map(x => <option key={x.match_id} value={x.match_id}>{nice(x.team_a)} v {nice(x.team_b)} · {new Date(x.starts_at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</option>)}</select>)}
+    {kind !== 'team' && S('3 · Who are you challenging?', <select className="select" value={f.vs} onChange={set('vs')}><option value="">Pick a member…</option>{o.members.map(x => <option key={x.id} value={x.id}>{nice(x.name)}{x.team ? ` · ${nice(x.team)}` : ''}</option>)}</select>)}
+    {kind === 'team' && m && S('3 · Which team will win?', <div className="grid grid-cols-2 gap-2">{[m.team_a, m.team_b].map(t => <button key={t} onClick={() => setF({ ...f, team: t })} className={`rounded-xl border p-2.5 text-[13.5px] font-semibold ${f.team === t ? 'border-gold bg-gold/10' : 'border-line'}`}>{M ? LCL.teamInfo(t, M.cfg).name : nice(t)}</button>)}</div>)}
+    {kind === 'team_total' && m && S('4 · Team', <select className="select" value={f.team} onChange={set('team')}><option value="">Pick a team…</option>{[m.team_a, m.team_b].map(t => <option key={t} value={t}>{nice(t)}</option>)}</select>)}
+    {(kind === 'player' || kind === 'h2h') && S(kind === 'h2h' ? '4 · First player' : '4 · Player', <select className="select" value={f.player} onChange={set('player')}><option value="">Pick a player…</option>{squad.map((p: any) => <option key={p.id} value={p.id}>{nice(p.name)} · {nice(p.team)}</option>)}</select>)}
+    {kind === 'h2h' && <>{S('Second player', <select className="select" value={f.player2} onChange={set('player2')}><option value="">Pick a player…</option>{squad.filter((p: any) => p.id !== f.player).map((p: any) => <option key={p.id} value={p.id}>{nice(p.name)} · {nice(p.team)}</option>)}</select>)}
+      {S('Compare', <select className="select" value={f.h2h} onChange={set('h2h')}><option value="runs">More runs</option><option value="wickets">More wickets</option><option value="sixes">More sixes</option></select>)}</>}
+    {(kind === 'player' || kind === 'team_total') && <div className="grid grid-cols-2 gap-2">
+      {S('Condition', <select className="select" value={f.op} onChange={set('op')}><option value="gt">More than</option><option value="gte">At least</option><option value="lt">Fewer than</option><option value="lte">No more than</option></select>)}
+      {S('Number', <input className="input" type="number" min={0} max={kind === 'team_total' ? 999 : 500} value={f.val} onChange={set('val')} />)}
+      <p className="col-span-2 -mt-1 text-[12px] text-mute">= {opNote} {unit}. If the player doesn't {f.type === 'wickets' ? 'bowl' : 'bat'}, the challenge is cancelled with no points.</p></div>}
+    {kind === 'custom' && S('4 · Your challenge', <textarea className="input h-20 py-2" maxLength={160} placeholder="e.g. Sreeraj will be Player of the Match" value={f.text} onChange={set('text')} />)}
+    {preview && <div className="rounded-xl border border-gold/40 bg-gold/10 p-3"><div className="text-[11px] font-bold uppercase tracking-wider text-gold">Preview</div><b className="text-[15px]">“{preview}”</b>
+      <div className="mt-1 text-[12px] text-sub">{kind === 'team' ? 'Everyone can back a side. Right picks get points after the scorecard is in.' : `${nice(o.members.find(x => x.id === f.vs)?.name) || 'Your opponent'} must accept before the match starts. You win if this comes true; they win if it doesn't.`} Closes at the start of the match{m ? ` (${left(m.starts_at)})` : ''}.</div></div>}
+    {err && <p className="text-[13px] text-red">{err}</p>}
+    <button className="btn-gold w-full" disabled={busy || !preview || (kind !== 'team' && !f.vs)} onClick={publish}>{busy && <Loader2 size={16} className="animate-spin" />}🔥 Publish challenge</button>
+  </div>;
+}
+
+// ---------------- leaderboard ----------------
+function Board() {
+  const { M } = useData(); const [rows, setRows] = useState<BoardRow[] | null>(null), [cat, setCat] = useState('points'), [err, setErr] = useState('');
+  useEffect(() => { arena.board().then(setRows).catch(e => setErr(e.message)); }, []);
+  const CATS: [string, string, (r: BoardRow) => number, (r: BoardRow) => string][] = [
+    ['points', '🏆 Champion', r => r.points, r => `${r.points} pts`], ['won', '🔥 Most wins', r => r.won, r => `${r.won} won`], ['predicted', '🎯 Predictions', r => r.predicted, r => `${r.predicted} right`],
+    ['made', '⚔️ Most active', r => r.made, r => `${r.made} made`], ['best', '💪 Best streak', r => r.best, r => `${r.best} in a row`], ['support', '❤️ Most backed', r => r.support, r => `${r.support} backers`]];
+  if (err) return <p className="text-red">{err}</p>;
+  if (!rows) return <Loading />;
+  const c = CATS.find(x => x[0] === cat)!; const list = rows.filter(r => c[2](r) > 0).sort((a, b) => c[2](b) - c[2](a));
+  return <div className="space-y-3">
+    <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">{CATS.map(([k, l]) => <button key={k} onClick={() => setCat(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${cat === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{l}</button>)}</div>
+    {!list.length ? <Empty title="No results yet" icon="🏆">The table fills in after the first challenges are decided.</Empty> :
+      <div className="card divide-y divide-line/70">{list.map((r, i) => <div key={r.user} className="flex items-center gap-3 px-3 py-2.5">
+        <span className={`w-6 text-center font-bold ${i < 3 ? 'text-gold' : 'text-mute'}`}>{i + 1}</span><Avatar p={r.key && M ? P(M, r.key) || undefined : undefined} name={nice(r.name)} size={36} />
+        <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{nice(r.name)}</b><span className="text-[11.5px] text-mute">{r.played} played · {r.won} won · {r.lost} lost{r.played ? ` · ${Math.round(100 * r.won / r.played)}%` : ''}{r.streak > 1 ? ` · 🔥 ${r.streak} in a row` : ''}</span></span>
+        <b className="text-[15px] text-gold">{c[3](r)}</b></div>)}</div>}
+    <p className="text-[12px] text-mute">Points: win a challenge +10 · right team pick +5 · 3 wins in a row +10 · 5 in a row +25. Nothing for creating challenges or commenting. Challenge points never touch the cricket rankings.</p>
+  </div>;
+}
+
+function Rivals() {
+  const { M } = useData(); const me = useAuth().session?.user?.id; const [rows, setRows] = useState<Rival[] | null>(null), [err, setErr] = useState('');
+  useEffect(() => { arena.rivalries().then(setRows).catch(e => setErr(e.message)); }, []);
+  if (err) return <p className="text-red">{err}</p>;
+  if (!rows) return <Loading />;
+  if (!rows.length) return <Empty title="No rivalries yet" icon="👥">A rivalry starts when two members challenge each other.</Empty>;
+  const av = (k: string | null, n: string) => <Avatar p={k && M ? P(M, k) || undefined : undefined} name={nice(n)} size={42} />;
+  return <div className="grid gap-3 md:grid-cols-2">{rows.map(r => <div key={r.a + r.b} className={`card p-3 ${r.mine ? 'border-gold/50' : ''}`}>
+    <div className="flex items-center gap-2">{av(r.a_key, r.a_name)}<b className="min-w-0 flex-1 truncate">{nice(r.a_name)}</b><span className="text-[18px]">⚔️</span><b className="min-w-0 flex-1 truncate text-right">{nice(r.b_name)}</b>{av(r.b_key, r.b_name)}</div>
+    <div className="mt-2 flex items-center justify-center gap-4"><span className="score text-[30px] text-gold">{r.a_wins}</span><span className="text-mute">–</span><span className="score text-[30px] text-blue">{r.b_wins}</span></div>
+    <div className="text-center text-[12px] text-mute">{r.total} decided · {r.active} active{r.last_winner ? ` · last won by ${nice(r.last_winner)}` : ''}</div>
+    {r.mine && <Link to={`/arena?tab=create&vs=${r.a === me ? r.b : r.a}`} className="btn-ghost btn-sm mt-2 w-full">🔥 Challenge again</Link>}
+  </div>)}</div>;
+}
+
+function Rules() {
+  return <div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
+    <h3 className="text-[16px] font-bold">📘 Challenge Arena guidelines</h3>
+    <p>🤝 It's friendly cricket banter. Tease the game, never the person. No abuse, insults about family, religion or region, and no spam. Bad words are blocked, and admins can remove messages and pause members.</p>
+    <p>⚔️ A challenge to a member starts only when they <b>accept</b> it. You can cancel your own challenge until it is accepted. Everything closes when the match starts.</p>
+    <p>🔢 <b>More than 50</b> = 51 or more · <b>At least 50</b> = 50 or more · <b>Fewer than 50</b> = 49 or less · <b>No more than 50</b> = 50 or less.</p>
+    <p>📋 Results come only from the official LCL scorecard after it is uploaded. Backers and comments never decide a result. If the player doesn't bat (or bowl, for wickets), the match has no result, or the scorecard never comes, the challenge is cancelled with no points. Custom challenges are checked by an admin.</p>
+    <p>🏆 Points: +10 for winning a challenge, +5 for a right team pick, +10 bonus for 3 wins in a row, +25 for 5 in a row. Points are just for fun — <b>no money, Gold or prizes</b> — and they never change the cricket stats or rankings.</p>
+    <p>🚩 See something wrong? Tap the flag on a message to report it to the admins.</p>
+  </div>;
+}
+
+// ---------------- one challenge ----------------
+export function ArenaChallenge() {
+  const { id = '0' } = useParams(); const { M } = useData();
+  const [c, setC] = useState<Ch | null | undefined>(undefined), [err, setErr] = useState(''), [busy, setBusy] = useState(''), [n, setN] = useState(0);
+  useEffect(() => { arena.get(+id).then(setC).catch(e => { setErr(e.message); setC(null); }); }, [id, n]);
+  useEffect(() => { const iv = setInterval(() => setN(x => x + 1), 30000); return () => clearInterval(iv); }, []);
+  const run = async (k: string, f: () => Promise<any>) => { setBusy(k); setErr(''); try { await f(); setN(x => x + 1); } catch (e: any) { setErr(e.message); } setBusy(''); };
+  if (c === undefined) return <Gate><Loading /></Gate>;
+  if (!c) return <Gate><Empty title="Challenge not found" icon="⚔️">{err}</Empty></Gate>;
+  const open = ['pending', 'active'].includes(c.status) && Date.parse(c.closes_at) > Date.now();
+  const sideA = c.opponent ? nice(c.creator_name) : nice(c.team), sideB = c.opponent ? nice(c.opponent_name) : nice(c.team === c.team_a ? c.team_b : c.team_a);
+  const team = (r: string) => M ? LCL.teamInfo(r, M.cfg).name : nice(r);
+  const [ic, st] = STATUS[c.status] || ['', c.status];
+  const sup = (s: 'a' | 'b') => (c.supporters || []).filter(x => x.side === s);
+  return <Gate><div className="space-y-4">
+    <Link to="/arena?tab=feed" className="text-[13px] text-sub">‹ Challenge Arena</Link>
+    <div className="card overflow-hidden">
+      <div className="bg-gradient-to-br from-deep to-blue/40 p-4 text-white">
+        <div className="flex justify-between text-[11px] font-bold uppercase tracking-wider"><span className="text-gold">{c.opponent ? '🔥 Player challenge' : '🔥 Team rivalry'}</span><span>{ic} {st}</span></div>
+        <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+          <div>{c.opponent ? <Avatar p={c.creator_key && M ? P(M, c.creator_key) || undefined : undefined} name={sideA} size={56} className="mx-auto" /> : <div className="text-[34px]">🛡️</div>}<b className="mt-1 block text-[14px]">{sideA}</b><span className="text-[11px] opacity-70">{c.opponent ? 'Challenger' : 'Will win'}</span></div>
+          <span className="text-[28px]">⚔️</span>
+          <div>{c.opponent ? <Avatar p={c.opponent_key && M ? P(M, c.opponent_key) || undefined : undefined} name={sideB} size={56} className="mx-auto" /> : <div className="text-[34px]">🛡️</div>}<b className="mt-1 block text-[14px]">{sideB}</b><span className="text-[11px] opacity-70">{c.opponent ? 'Opponent' : 'Will win'}</span></div>
+        </div>
+        <p className="mt-3 rounded-xl bg-white/10 px-3 py-2.5 text-center text-[16px] font-bold">“{c.statement}”</p>
+        <div className="mt-2 text-center text-[12px] opacity-80">🏏 {team(c.team_a)} v {team(c.team_b)} · {open ? `⏱ ${left(c.closes_at)}` : `closed ${new Date(c.closes_at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</div>
+      </div>
+      <div className="space-y-3 p-3">
+        {c.status === 'completed' && <div className="rounded-xl border border-gold/50 bg-gold/10 p-3 text-center"><div className="text-[18px] font-extrabold text-gold">🏆 {c.opponent ? `${nice(c.winner_name).toUpperCase()} WINS THE CHALLENGE!` : c.outcome ? `${sideA.toUpperCase()} WON — IT CAME TRUE` : `${sideB.toUpperCase()} WON`}</div>
+          {c.actual?.text && <div className="mt-1 text-[13px]">Actual: <b>{c.actual.text}</b></div>}{c.actual?.result && <div className="text-[12px] text-mute">{nice(c.actual.result)}</div>}
+          {!!c.points?.length && <div className="mt-1 text-[12px] text-sub">Points: {c.points.map(p => `${nice(p.name)} +${p.points}`).join(' · ')}</div>}</div>}
+        {c.status === 'void' && <div className="rounded-xl bg-card2 p-3 text-center text-[13px]">⚪ {c.void_reason || 'No result'} — no points.</div>}
+        {c.status === 'awaiting' && <div className="rounded-xl bg-card2 p-3 text-center text-[13px]">⏳ Closed. The result comes automatically when the official scorecard is uploaded.</div>}
+        {c.status === 'disputed' && <div className="rounded-xl bg-card2 p-3 text-center text-[13px]">⚠️ An admin is checking the result.</div>}
+        {c.me === 'opponent' && c.status === 'pending' && open && <div className="grid grid-cols-2 gap-2"><button className="btn-gold" disabled={!!busy} onClick={() => run('acc', () => arena.respond(c.id, 'accept'))}>✅ Accept challenge</button><button className="btn-ghost text-red" disabled={!!busy} onClick={() => run('rej', () => arena.respond(c.id, 'reject'))}>❌ Reject</button></div>}
+        {c.me === 'creator' && (c.status === 'pending' || (c.kind === 'team' && c.status === 'active' && c.sup_a + c.sup_b <= 1)) && open && <button className="btn-ghost w-full" disabled={!!busy} onClick={() => { if (confirm('Cancel this challenge?')) run('can', () => arena.respond(c.id, 'cancel')); }}>Cancel my challenge</button>}
+        <div>
+          <div className="flex justify-between text-[12.5px] font-semibold"><span>❤️ {c.sup_a} back {sideA}</span><span>{c.sup_b} back {sideB} 🔥</span></div>
+          <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-card2"><span className="bg-gold" style={{ width: `${c.sup_a + c.sup_b ? 100 * c.sup_a / (c.sup_a + c.sup_b) : 50}%` }} /><span className="flex-1 bg-blue/70" /></div>
+          {open && !c.me && <div className="mt-2 grid grid-cols-2 gap-2">
+            <button className={c.my_side === 'a' ? 'btn-gold' : 'btn-ghost'} disabled={!!busy} onClick={() => run('a', () => arena.support(c.id, c.my_side === 'a' ? '' : 'a'))}>{c.my_side === 'a' ? '✓ ' : '❤️ '}Back {sideA}</button>
+            <button className={c.my_side === 'b' ? 'btn-gold' : 'btn-ghost'} disabled={!!busy} onClick={() => run('b', () => arena.support(c.id, c.my_side === 'b' ? '' : 'b'))}>{c.my_side === 'b' ? '✓ ' : '🔥 '}Back {sideB}</button></div>}
+          {open && !c.me && <p className="mt-1 text-center text-[11.5px] text-mute">One side each; you can change it until the match starts.{c.kind === 'team' ? ' A right pick earns +5 points.' : ' Backing is for fun — it never decides the result.'}</p>}
+          <div className="mt-2 grid grid-cols-2 gap-2 text-[12px] text-sub">{(['a', 'b'] as const).map(s => <div key={s}>{sup(s).slice(0, 12).map((x, i) => <span key={i} className="mb-1 mr-1 inline-block rounded-full bg-card2 px-2 py-0.5">{nice(x.name)}</span>)}{sup(s).length > 12 ? `+${sup(s).length - 12}` : ''}</div>)}</div>
+        </div>
+        <div className="flex gap-2"><button className="btn-ghost flex-1" onClick={() => shareChallenge(c)}><Share2 size={15} /> Share on WhatsApp</button>
+          {c.opponent && c.me && ['completed', 'void', 'rejected', 'expired'].includes(c.status) && <Link className="btn-ghost flex-1" to={`/arena?tab=create&vs=${c.me === 'creator' ? c.opponent : c.creator}`}>🔥 Rematch</Link>}
+          {!c.me && <button className="btn-ghost" aria-label="Report this challenge" onClick={async () => { const r = prompt('Why are you reporting this challenge?'); if (r !== null) { await arena.report(null, r, c.id).catch(() => { }); alert('Thanks — the admins will look at it.'); } }}><Flag size={15} /></button>}
+        </div>
+        {err && <p className="text-[13px] text-red">{err}</p>}
+      </div>
+    </div>
+    <Section title="💬 Discussion"><div id="talk" /><ArenaChat room={`ch:${c.id}`} height="46dvh" placeholder="Say something about this challenge…" /></Section>
+  </div></Gate>;
+}

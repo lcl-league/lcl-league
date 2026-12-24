@@ -1,5 +1,6 @@
 import { DismissalCard } from '../components/Week';
 import { StumpsCheck } from '../components/StumpsCheck';
+import { ArenaProfile } from '../components/ArenaParts';
 import { BadgeShelf, PlayerWatch, RankHistory } from '../components/Insights';
 import { CareerStory, HofBadge, SeasonWrapped } from '../components/Legacy';
 import { sb } from '../lib/supabase';
@@ -177,6 +178,7 @@ export function PlayerProfile() {
             <div className="mt-2 flex gap-6">{r.b && <div><div className="score text-[28px]">#{r.b.rank}</div><div className="text-[11.5px] text-mute">Batting · {r.b.rating}</div></div>}{r.w && <div><div className="score text-[28px]">#{r.w.rank}</div><div className="text-[11.5px] text-mute">Bowling · {r.w.rating}</div></div>}</div>
           </Link>)}</div></Section>}
           <DismissalCard p={p} />
+          <ArenaProfile p={p} />
           {isAdmin && <StumpsCheck p={p} />}
         </div>
         <div className="space-y-4">

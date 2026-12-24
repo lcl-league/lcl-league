@@ -40,6 +40,8 @@ const Spend = lazyR(() => import('./pages/Spend'));
 const MyTeam = lazyR(() => import('./pages/MyTeam'));
 const Leagues = lazyR(() => import('./pages/Leagues'));
 const Streaks = lazyR(() => import('./components/Insights').then(m => ({ default: m.StreaksPage })));
+const ArenaPage = lazyR(() => import('./pages/Arena'));
+const ArenaChallengePage = lazyR(() => import('./pages/Arena').then(m => ({ default: m.ArenaChallenge })));
 const Ducks = lazyR(() => import('./components/Insights').then(m => ({ default: m.DucksPage })));
 const Trophies = lazyR(() => import('./components/Insights').then(m => ({ default: m.TrophiesPage })));
 const WhatsNew = lazyR(() => import('./pages/Guide').then(m => ({ default: m.WhatsNew })));
@@ -124,6 +126,8 @@ function Gate() {
           <Route path="leagues" element={<Leagues />} />
           <Route path="streaks" element={<Streaks />} />
           <Route path="ducks" element={<Ducks />} />
+          <Route path="arena" element={<ArenaPage />} />
+          <Route path="arena/c/:id" element={<ArenaChallengePage />} />
           <Route path="trophies" element={<Trophies />} />
           <Route path="rankings/how" element={<RankingsHow />} />
           <Route path="captains" element={<Captains />} />

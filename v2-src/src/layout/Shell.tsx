@@ -8,6 +8,7 @@ import GoldChip from '../components/GoldChip';
 import Welcome from '../components/Welcome';
 import Campaigns from '../components/Campaigns';
 import { ShareFab } from '../components/ShareGuard';
+import { useArenaCan } from '../lib/arena';
 import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
@@ -67,6 +68,7 @@ function SideLink({ to, label, Icon, onClick, dot }: { to: string; label: string
 
 export default function Shell() {
   const { profile, photo: own, isAdmin, signOut } = useAuth();
+  const arenaCan = useArenaCan();
   const { M, fixtures } = useData();
   const { p: me } = useMyPlayer();
   const photo = own || (me && M ? photoOf(M, me) : null);   // linked players show their player photo
@@ -89,6 +91,7 @@ export default function Shell() {
   const navList = (close?: () => void): ReactNode => (
     <>
       <SideLink to="/" label="Home" Icon={Home} onClick={close} />
+      {arenaCan && <SideLink to="/arena" label="Challenge Arena" Icon={Flame} onClick={close} />}
       {GROUPS.map(([g, items]) => <details key={g} open={items.some(([to]) => isOn(to)) || undefined} className="group/nav">
         <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.16em] text-mute hover:text-ink [&::-webkit-details-marker]:hidden">{tr(g)}<ChevronDown size={14} className="transition group-open/nav:rotate-180" /></summary>
         {items.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} dot={to === '/whats-new' && wn} />)}

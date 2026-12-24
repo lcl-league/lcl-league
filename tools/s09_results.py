@@ -80,7 +80,9 @@ for m in S9:
   results.append({'match': m['id'], 'ids': [fid(fday, a, b), fid(fday, b, a)], 'date': m['date'], 'a': a, 'b': b,
     'winner': (m.get('result') or {}).get('winner'), 'text': m.get('resultText'), 'potm': potm_id,
     'top_bat': [s['id'] for s in bats if s['r'] == mr and mr > 0], 'top_bowl': [s['id'] for s in bowls if s['w'] == mw and mw > 0],
-    'points': pts, 'lines': {s['id']: ({'r': s['r'], 'b': s['b']} if s['bat'] else {}) | ({'w': s['w'], 'rc': s['rc'], 'balls': s['balls']} if s['bowl'] else {}) for s in stats.values()}})
+    'points': pts, 'lines': {s['id']: ({'r': s['r'], 'b': s['b'], 's6': s['s6'], 'f4': s['f4'], 'out': s['out']} if s['bat'] else {}) | ({'w': s['w'], 'rc': s['rc'], 'balls': s['balls']} if s['bowl'] else {}) for s in stats.values()},
+    # for Challenge Arena checks: each team's total, and how the match ended
+    'totals': {i['team']: i.get('total', 0) for i in m['innings']}, 'rtype': (m.get('result') or {}).get('type')})
 # anyone who has batted, bowled or been in a line-up this season is no longer "yet to play"
 _played = {k for r in results for k in (r.get('points') or {})}
 try:

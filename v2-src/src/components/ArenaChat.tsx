@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CornerUpLeft, Flag, Loader2, Send, Trash2, X } from 'lucide-react';
+import { arena, nice, REACTS, type Msg, type Opts } from '../lib/arena';
+import { P, useData } from '../lib/data';
+import { useAuth } from '../lib/auth';
+import { Avatar } from './ui';
+
+// One chat room (general, a match, a team, or a challenge's discussion). Messages live in Supabase;
+// new ones arrive by Realtime (with a 20-second refresh as a backup). Nothing is kept only on the phone.
+const day = (s: string) => new Date(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const tm = (s: string) => new Date(s).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+export default function ArenaChat({ room, height = '62dvh', members, placeholder = 'Message…' }: { room: string; height?: string; members?: Opts['members']; placeholder?: string }) {
+  const { M } = useData(); const { isAdmin } = useAuth();
+  const [msgs, setMsgs] = useState<Msg[] | null>(null), [err, setErr] = useState(''), [text, setText] = useState(''), [reply, setReply] = useState<Msg | null>(null);
+  const [live, setLive] = useState('connecting'), [more, setMore] = useState(true), [busy, setBusy] = useState(false), [pick, setPick] = useState<number | null>(null);
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const box = useRef<HTMLDivElement>(null), stick = useRef(true), input = useRef<HTMLTextAreaElement>(null);
+  const load = useCallback(async () => {
+    try { const m = await arena.messages(room); setErr(''); setMsgs(old => { const pend = (old || []).filter(x => x.pending || x.failed); return [...m, ...pend.filter(p => !m.some(x => x.mine && x.body === p.body))]; }); setMore(m.length >= 40);
+      const last = m[m.length - 1]; if (last) arena.read(room, last.id); }
+    catch (e: any) { setErr(e.message); }
+  }, [room]);
+  useEffect(() => { setMsgs(null); stick.current = true; load(); const iv = setInterval(load, 20000); const off = arena.live(room, load, s => setLive(s));
+    const on = () => { setOnline(true); load(); }, offl = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', offl);
+    return () => { clearInterval(iv); off(); window.removeEventListener('online', on); window.removeEventListener('offline', offl); }; }, [room, load]);
+  useEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs]);
+  const older = async () => { if (!msgs?.length) return; const b = box.current, h = b?.scrollHeight || 0; const m = await arena.messages(room, msgs[0].id); setMore(m.length >= 40); stick.current = false; setMsgs(x => [...m, ...(x || [])]); requestAnimationFrame(() => { if (b) b.scrollTop = b.scrollHeight - h; }); };
+  const send = async () => {
+    const body = text.trim(); if (!body || busy) return;
+    const temp: Msg = { id: -Date.now(), user: 'me', name: 'You', key: null, body, deleted: false, at: new Date().toISOString(), mine: true, reply: reply ? { id: reply.id, name: reply.name, body: reply.body } : null, reacts: {}, my_reacts: [], pending: true };
+    setBusy(true); stick.current = true; setMsgs(x => [...(x || []), temp]); setText(''); const rp = reply?.id; setReply(null);
+    try { await arena.send(room, body, rp); setMsgs(x => (x || []).filter(m => m.id !== temp.id)); await load(); }
+    catch (e: any) { setMsgs(x => (x || []).map(m => m.id === temp.id ? { ...m, pending: false, failed: true } : m)); setText(body); setErr(e.message); }
+    setBusy(false); input.current?.focus();
+  };
+  const react = async (m: Msg, e: string) => { setPick(null); try { await arena.react(m.id, e); load(); } catch (x: any) { setErr(x.message); } };
+  const del = async (m: Msg) => { if (!confirm(m.mine ? 'Delete your message?' : 'Remove this message (admin)?')) return; try { await arena.del(m.id); load(); } catch (x: any) { setErr(x.message); } };
+  const report = async (m: Msg) => { const r = prompt('Why are you reporting this message? (admins will check it)'); if (r === null) return; try { await arena.report(m.id, r); alert('Thanks — the admins will look at it.'); } catch (x: any) { setErr(x.message); } };
+  // @mention suggestions while typing
+  const tag = /@([A-Za-z0-9._]*)$/.exec(text)?.[1];
+  const sugg = useMemo(() => tag === undefined || !members ? [] : members.filter(m => m.name.toLowerCase().replace(/\s/g, '').startsWith(tag.toLowerCase())).slice(0, 5), [tag, members]);
+  const person = (m: Msg) => m.key && M ? P(M, m.key) : null;
+  let lastDay = '';
+  return <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card">
+    {(!online || (live !== 'SUBSCRIBED' && live !== 'connecting')) && <div className="bg-gold/15 px-3 py-1.5 text-[12px] text-ink">{!online ? '📴 You are offline — messages will not send until you are back online.' : '🔄 Live updates paused — refreshing every 20 seconds.'}</div>}
+    <div ref={box} onScroll={e => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }} className="flex-1 space-y-1 overflow-y-auto overscroll-contain px-2.5 py-3" style={{ height, minHeight: 220 }}>
+      {msgs === null ? <div className="grid h-full place-items-center text-mute"><Loader2 className="animate-spin" /></div> : <>
+        {more && msgs.length >= 40 && <button className="mx-auto mb-2 block rounded-full bg-card2 px-3 py-1 text-[12px] text-sub" onClick={older}>Load older messages</button>}
+        {!msgs.length && <div className="grid h-full place-items-center text-center text-[13px] text-mute">No messages yet.<br />Say hello 👋</div>}
+        {msgs.map(m => { const d = day(m.at), sep = d !== lastDay; lastDay = d; const rs = Object.entries(m.reacts || {});
+          return <div key={m.id}>
+            {sep && <div className="my-2 text-center"><span className="rounded-full bg-card2 px-2.5 py-0.5 text-[11px] text-mute">{d}</span></div>}
+            <div className={`group flex items-end gap-2 ${m.mine ? 'flex-row-reverse' : ''}`}>
+              {!m.mine && <Avatar p={person(m) || undefined} name={nice(m.name)} size={30} />}
+              <div className={`relative max-w-[80%] rounded-2xl px-3 py-2 text-[14px] leading-snug ${m.mine ? 'rounded-br-md bg-gold/20' : 'rounded-bl-md bg-card2'} ${m.failed ? 'ring-1 ring-red' : ''}`}>
+                {!m.mine && <div className="mb-0.5 text-[11.5px] font-bold text-gold">{nice(m.name)}</div>}
+                {m.reply && <div className="mb-1 rounded-lg border-l-2 border-gold/60 bg-black/10 px-2 py-1 text-[12px] text-sub"><b>{nice(m.reply.name)}</b>: {m.reply.body || 'deleted message'}</div>}
+                {m.deleted ? <i className="text-mute">Message deleted</i> : <span className="whitespace-pre-wrap break-words">{(m.body || '').split(/(@[A-Za-z][A-Za-z0-9._]+)/).map((x, i) => x.startsWith('@') ? <b key={i} className="text-blue">{x}</b> : x)}</span>}
+                <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[10.5px] text-mute">{m.pending ? 'sending…' : m.failed ? <span className="text-red">not sent</span> : tm(m.at)}</div>
+                {rs.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{rs.map(([e, n]) => <button key={e} onClick={() => react(m, e)} className={`rounded-full px-1.5 text-[12px] ${m.my_reacts.includes(e) ? 'bg-gold/30' : 'bg-black/10'}`}>{e} {n}</button>)}</div>}
+                {pick === m.id && <div className="absolute -top-10 z-10 flex gap-1 rounded-full border border-line bg-card px-2 py-1 shadow-lg" style={m.mine ? { right: 0 } : { left: 0 }}>{REACTS.map(e => <button key={e} className="text-[18px] hover:scale-125" onClick={() => react(m, e)}>{e}</button>)}</div>}
+              </div>
+              {!m.deleted && !m.pending && m.id > 0 && <div className="flex shrink-0 flex-col gap-0.5 text-mute opacity-70">
+                <button aria-label="React" className="text-[14px]" onClick={() => setPick(pick === m.id ? null : m.id)}>☺</button>
+                <button aria-label="Reply" onClick={() => { setReply(m); input.current?.focus(); }}><CornerUpLeft size={14} /></button>
+                {(m.mine || isAdmin) ? <button aria-label="Delete" onClick={() => del(m)}><Trash2 size={13} /></button> : <button aria-label="Report" onClick={() => report(m)}><Flag size={13} /></button>}
+              </div>}
+            </div>
+          </div>; })}
+      </>}
+    </div>
+    {err && <div className="flex items-start gap-2 bg-red/10 px-3 py-1.5 text-[12.5px] text-red"><span className="flex-1">{err}</span><button onClick={() => setErr('')}><X size={14} /></button></div>}
+    {reply && <div className="flex items-center gap-2 border-t border-line bg-card2 px-3 py-1.5 text-[12px]"><CornerUpLeft size={13} className="text-gold" /><span className="min-w-0 flex-1 truncate">Replying to <b>{nice(reply.name)}</b>: {reply.body}</span><button onClick={() => setReply(null)}><X size={14} /></button></div>}
+    {sugg.length > 0 && <div className="flex flex-wrap gap-1.5 border-t border-line px-3 py-1.5">{sugg.map(s => <button key={s.id} className="rounded-full bg-card2 px-2 py-0.5 text-[12px]" onClick={() => setText(text.replace(/@[A-Za-z0-9._]*$/, '@' + nice(s.name).replace(/\s/g, '') + ' '))}>@{nice(s.name)}</button>)}</div>}
+    <div className="sticky bottom-0 flex items-end gap-2 border-t border-line bg-card p-2">
+      <textarea ref={input} rows={1} value={text} maxLength={500} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+        placeholder={placeholder} className="input max-h-28 min-h-[42px] flex-1 resize-none py-2.5 text-[14px]" />
+      <button aria-label="Send" disabled={!text.trim() || busy || !online} onClick={send} className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-gold text-deep disabled:opacity-40">{busy ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}</button>
+    </div>
+  </div>;
+}
