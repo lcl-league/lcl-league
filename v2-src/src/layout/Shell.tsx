@@ -1,4 +1,5 @@
 import { pagePath, trackPage } from '../lib/usage';
+import { reloadIfNewer } from '../lib/update';
 import { whatsNewUnseen } from '../pages/Guide';
 import { RankAlertRunner } from '../components/Week';
 import { tr, useLangSetting } from '../lib/lang';
@@ -73,7 +74,7 @@ export default function Shell() {
   const unread = useUnread();
   const lang = useLangSetting();
   const loc = useLocation(), nav = useNavigate();
-  useEffect(() => { if (profile) trackPage(pagePath(loc.pathname, loc.search)); }, [loc.pathname, loc.search, !!profile]);
+  useEffect(() => { reloadIfNewer(); if (profile) trackPage(pagePath(loc.pathname, loc.search)); }, [loc.pathname, loc.search, !!profile]);
   useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); }, [loc.pathname]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !/input|textarea|select/i.test((e.target as HTMLElement).tagName))) { e.preventDefault(); nav('/search'); } };

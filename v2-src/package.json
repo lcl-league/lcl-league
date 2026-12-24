@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && VITE_ROOT=./ vite build --outDir ../_newsite && node ../tools/keep_assets.mjs && cp ../_newsite/index.html ../index.html",
+    "build": "tsc --noEmit && VITE_ROOT=./ vite build --outDir ../_newsite && node ../tools/keep_assets.mjs && cp ../_newsite/index.html ../index.html && cp ../_newsite/version.json ../version.json",
     "preview": "vite preview"
   },
   "dependencies": {

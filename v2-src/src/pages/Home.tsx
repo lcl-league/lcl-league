@@ -1,5 +1,6 @@
 import { LinkProfileCard } from '../components/Growth';
 import { WhatsNewCard } from './Guide';
+import { GoldReadyCard } from '../components/GoldChip';
 import { ForYou, MiniFixtures, MiniResults, Shortcuts, ThisWeek } from '../components/HomeParts';
 import { HotStreaks, RecordWatch } from '../components/Insights';
 import OffSeason from '../components/OffSeason';
@@ -69,6 +70,7 @@ export default function Home() {
     <div className="space-y-6">
       <InstallBanner />
       <AuctionLiveBanner />
+      <GoldReadyCard />
       <WhatsNewCard />
       <LinkProfileCard />
       <OffSeason />
