@@ -8,6 +8,7 @@ import GoldChip from '../components/GoldChip';
 import Welcome from '../components/Welcome';
 import Campaigns from '../components/Campaigns';
 import { ShareFab } from '../components/ShareGuard';
+import { MaintGate } from '../components/Maintenance';
 import { useArenaCan } from '../lib/arena';
 import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -143,7 +144,7 @@ export default function Shell() {
           <button onClick={signOut} className="mt-4 flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-mute hover:bg-card2 hover:text-red"><LogOut size={18} />Sign out</button>
         </aside>
         <main className="min-w-0 flex-1 px-3 pb-28 pt-4 sm:px-5 lg:pb-10">
-          <div key={loc.pathname} className="page-enter mx-auto max-w-[1160px]"><ErrorBoundary><Suspense fallback={<Loading />}><Outlet /></Suspense><RankAlertRunner /></ErrorBoundary></div>
+          <div key={loc.pathname} className="page-enter mx-auto max-w-[1160px]"><ErrorBoundary><Suspense fallback={<Loading />}><MaintGate><Outlet /></MaintGate></Suspense><RankAlertRunner /></ErrorBoundary></div>
         </main>
       </div>
 

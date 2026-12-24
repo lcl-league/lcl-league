@@ -129,3 +129,8 @@ html, body { overflow-x: clip; }
 /* readability on phones: the smallest labels are raised a little (applies site-wide) */
 .text-\[10px\], .text-\[10\.5px\] { font-size: 11.5px; }
 .text-\[11px\], .text-\[11\.5px\] { font-size: 12px; }
+
+/* Christmas maintenance screen: falling snow */
+@keyframes lcl-snow { 0% { transform: translateY(0) rotate(0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translateY(105vh) rotate(240deg); opacity: 0; } }
+.lcl-snow { animation: lcl-snow 10s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .lcl-snow { animation: none; display: none; } }

@@ -79,6 +79,7 @@
     Promise.all([live, file]).then(([l, f]) => {
       const ok = j => j && !j.cancelled && Date.parse(j.to) > Date.now();
       cfg = ok(l) ? Object.assign({ notice_hours: 12 }, l, { title: l.title || 'Website maintenance', message_ml: l.message_ml || '' }) : f;
+      if (cfg && cfg.app) return;   // the new site shows this maintenance itself (it knows who is an admin)
       window.LCL_MAINT = cfg; window.dispatchEvent(new Event('lcl-maint-cfg'));
       tick(); setInterval(tick, 1000);
     });
