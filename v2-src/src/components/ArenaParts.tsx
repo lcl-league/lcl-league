@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { arena, BADGES, nice, STATUS, useArenaCan, type BoardRow, type Ch } from '../lib/arena';
+import { arena, BADGES, monthName, nice, STATUS, thisMonth, useArenaCan, type BoardRow, type Ch } from '../lib/arena';
 import { Section } from './ui';
 import ArenaCard from './ArenaCard';
 
@@ -18,6 +18,7 @@ export function ArenaProfile({ p }: { p: any }) {
       <div className="text-[12.5px] text-sub">Current streak {s.streak || 0} · best {s.best || 0}</div>
       {b.length > 0 && <div className="flex flex-wrap gap-1.5">{b.map(k => BADGES[k] && <span key={k} className="rounded-full bg-gold/15 px-2.5 py-1 text-[12px]">{BADGES[k][0]} {BADGES[k][1]}</span>)}</div>}
       {(d.recent || []).slice(0, 3).map((c: Ch) => <ArenaCard key={c.id} c={c} compact />)}
+      {!d.me && d.can && d.user && <H2H other={d.user} />}
       {!d.me && d.can && <Link to={`/arena?tab=create&vs=${d.user}&player=${encodeURIComponent(p.key)}`} className="btn-gold w-full">🔥 Challenge {nice(d.name)}</Link>}
     </div>
   </Section>;
@@ -25,16 +26,18 @@ export function ArenaProfile({ p }: { p: any }) {
 
 // 🔥 Hot challenges on the Home page (three most active, the leader, recent chat)
 export function ArenaHome() {
-  const can = useArenaCan(); const [hot, setHot] = useState<Ch[] | null>(null), [lead, setLead] = useState<BoardRow | null>(null), [wait, setWait] = useState(0);
+  const can = useArenaCan(); const [hot, setHot] = useState<Ch[] | null>(null), [lead, setLead] = useState<BoardRow | null>(null), [wait, setWait] = useState(0), [wk, setWk] = useState<{ name: string; points: number } | null>(null), [mon, setMon] = useState<{ name: string; points: number } | null>(null);
   useEffect(() => { if (!can) return; arena.feed('trending').then(x => setHot(x.length ? x.slice(0, 3) : null)).catch(() => { });
-    arena.board().then(b => setLead(b.find(r => r.points > 0) || null)).catch(() => { }); arena.feed('pending').then(x => setWait(x.length)).catch(() => { }); }, [can]);
+    arena.board().then(b => setLead(b.find(r => r.points > 0) || null)).catch(() => { }); arena.week().then(w => setWk(w?.top || null)).catch(() => { }); arena.boardMonth(thisMonth()).then(r => setMon(r[0] || null)).catch(() => { }); arena.feed('pending').then(x => setWait(x.length)).catch(() => { }); }, [can]);
   if (!can) return null;
   return <Section title="🔥 Hot challenges" eyebrow="Challenge Arena" action={<Link to="/arena" className="text-[13px] text-gold">Explore ›</Link>}>
     <div className="space-y-2">
       {wait > 0 && <Link to="/arena?tab=feed" className="card block border-gold/50 bg-gold/10 p-3 text-[13.5px]">⚔️ <b>{wait} challenge{wait > 1 ? 's' : ''}</b> waiting for your answer ›</Link>}
       {hot ? <div className="grid gap-2 md:grid-cols-3">{hot.map(c => <ArenaCard key={c.id} c={c} compact />)}</div>
         : <Link to="/arena?tab=create" className="card block p-3 text-[13.5px] text-sub">No challenges yet — <b className="text-gold">throw the first one ›</b></Link>}
-      {lead && <div className="card p-3 text-[13px]">🏆 Current challenge leader: <b>{nice(lead.name)}</b> · {lead.points} pts · {lead.won} won</div>}
+      {(wk || mon || lead) && <Link to="/arena?tab=board" className="card grid grid-cols-2 gap-2 p-3 text-[12.5px]">
+        <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-gold">👑 Leader this week</div><b className="text-[14px]">{wk ? nice(wk.name) : '—'}</b>{wk && <span className="text-mute"> +{wk.points}</span>}</div>
+        <div><div className="text-[10.5px] font-bold uppercase tracking-wider text-gold">🏆 {monthName(thisMonth()).split(' ')[0]} season</div><b className="text-[14px]">{mon ? nice(mon.name) : lead ? nice(lead.name) : '—'}</b><span className="text-mute"> {mon ? `${mon.points} pts` : lead ? `${lead.points} pts all-time` : ''}</span></div></Link>}
       <Link to="/arena" className="btn-gold w-full">EXPLORE CHALLENGE ARENA</Link>
     </div>
   </Section>;
@@ -117,4 +120,16 @@ function LaunchPack() {
         <textarea className="input mt-1 h-20 py-2 text-[12.5px]" maxLength={400} defaultValue={w} onBlur={async e => { if (e.target.value !== w) { try { await arena.adminWelcome(e.target.value); setW(e.target.value); setNote('Welcome note saved ✓'); } catch (x: any) { setNote(x.message); } } }} /></div>}
       {note && <p className="text-[12px] text-sub">{note}</p>}
     </div></details>;
+}
+
+// my record against this member
+function H2H({ other }: { other: string }) {
+  const [h, setH] = useState<Awaited<ReturnType<typeof arena.h2h>>>(null);
+  useEffect(() => { arena.h2h(other).then(setH); }, [other]);
+  if (!h || (!h.total && !h.active)) return null;
+  return <div className="rounded-xl border border-gold/40 bg-gold/5 p-3 text-center">
+    <div className="text-[11px] font-bold uppercase tracking-wider text-gold">⚔️ You v {nice(h.name)}</div>
+    <div className="mt-1 flex items-center justify-center gap-4"><span><span className="score text-[28px] text-gold">{h.me}</span><span className="block text-[10.5px] text-mute">You</span></span><span className="text-mute">–</span><span><span className="score text-[28px] text-blue">{h.them}</span><span className="block text-[10.5px] text-mute">{nice(h.name)}</span></span></div>
+    <div className="text-[12px] text-mute">{h.total} decided{h.active ? ` · ${h.active} still open` : ''}{h.last ? ` · last: ${nice(h.last.winner)} won “${h.last.statement}”` : ''}</div>
+  </div>;
 }

@@ -82,6 +82,7 @@ function Feed({ mine = false }: { mine?: boolean }) {
       {hl.matches.length > 0 && <div><div className="mb-1 text-[11.5px] font-bold uppercase tracking-wider text-gold">{hl.matches.some(c => c.pinned) ? '📌' : '🏏'} Challenge of the match</div><div className="grid gap-2 md:grid-cols-2">{hl.matches.slice(0, 4).map(c => <ArenaCard key={c.id} c={c} compact />)}</div></div>}
     </div>}
     {mine && <MyCorner />}
+    {!mine && !hits && f === 'all' && <DailyPick />}
     {!mine && !hits && f === 'all' && <OpenStrip />}
     {!hits && <Seg label="Show" value={f} onChange={setF} options={opts} />}
     {err && <p className="text-red">{missing(err) ? 'Run the Challenge Arena SQL files (12 arena.sql, 13 arena2.sql) first.' : err}</p>}
@@ -348,4 +349,24 @@ function OpenStrip() {
   if (!list.length) return null;
   return <div className="card border-gold/40 p-3"><b className="text-[13px]">🎯 Open challenges — anyone can accept</b>
     <div className="mt-2 space-y-1.5">{list.slice(0, 4).map(c => <Link key={c.id} to={`/arena/c/${c.id}`} className="block rounded-xl bg-card2 px-3 py-2 text-[13px]"><b>{nice(c.creator_name)}</b>: “{c.statement}” · <span className="text-gold">Accept ›</span></Link>)}</div></div>;
+}
+
+// one ready-made call per match: everyone agrees or disagrees; decided from the official scorecard
+export function DailyPick() {
+  const [d, setD] = useState<Awaited<ReturnType<typeof arena.daily>>>(null), [err, setErr] = useState(''), [n, setN] = useState(0);
+  useEffect(() => { arena.daily().then(setD); }, [n]);
+  if (!d || (!d.open.length && !d.recent.length)) return null;
+  const vote = async (id: number, a: boolean) => { setErr(''); try { await arena.dailyVote(id, a); setN(x => x + 1); } catch (e: any) { setErr(e.message); } };
+  const last = d.recent.find(x => x.status === 'done');
+  return <div className="card border-blue/40 p-3">
+    <div className="flex items-center justify-between"><b className="text-[11.5px] uppercase tracking-wider text-gold">🎯 Daily pick — agree or disagree?</b>{d.me && d.me.played > 0 && <span className="text-[11.5px] text-mute">You: {d.me.right}/{d.me.played} right</span>}</div>
+    {d.open.map(p => { const tot = p.agree + p.disagree, pc = tot ? Math.round(100 * p.agree / tot) : 50;
+      return <div key={p.id} className="mt-2"><p className="rounded-xl bg-card2 px-3 py-2 text-[14.5px] font-bold">“{p.statement}”</p>
+        <div className="mt-1.5 grid grid-cols-2 gap-2"><button className={p.mine === true ? 'btn-gold' : 'btn-ghost'} onClick={() => vote(p.id, true)}>👍 Agree{p.mine !== null ? ` · ${p.agree}` : ''}</button><button className={p.mine === false ? 'btn-gold' : 'btn-ghost'} onClick={() => vote(p.id, false)}>👎 Disagree{p.mine !== null ? ` · ${p.disagree}` : ''}</button></div>
+        {p.mine !== null && <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-card2"><span className="bg-gold" style={{ width: `${pc}%` }} /><span className="flex-1 bg-blue/70" /></div>}
+        <div className="mt-1 text-[11.5px] text-mute">⏱ {left(p.closes_at)} · the in-form batter from this season's scorecards · you can change your answer until the match starts</div></div>; })}
+    {last && <div className="mt-2 text-[12.5px] text-sub">Last pick: “{last.statement}” — {nice(last.player_name)} scored <b>{last.actual}</b>, {last.outcome ? 'it came true ✅' : 'it didn’t ❌'}{last.mine !== null ? (last.mine === last.outcome ? ' · you called it 🎉' : ' · you missed it') : ''}</div>}
+    {d.top.length > 0 && <div className="mt-1 text-[11.5px] text-mute">Best callers: {d.top.slice(0, 3).map(t => `${nice(t.name)} ${t.right}/${t.played}`).join(' · ')}</div>}
+    {err && <p className="mt-1 text-[12.5px] text-red">{err}</p>}
+  </div>;
 }

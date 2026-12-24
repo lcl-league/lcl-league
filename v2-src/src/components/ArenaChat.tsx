@@ -57,6 +57,7 @@ export default function ArenaChat({ room, height = '62dvh', members, placeholder
         {msgs.map(m => { const d = day(m.at), sep = d !== lastDay; lastDay = d; const rs = Object.entries(m.reacts || {});
           return <div key={m.id}>
             {sep && <div className="my-2 text-center"><span className="rounded-full bg-card2 px-2.5 py-0.5 text-[11px] text-mute">{d}</span></div>}
+            {m.sys ? <div className="my-1.5 flex justify-center"><div className="max-w-[90%] rounded-xl border border-gold/40 bg-gold/10 px-3 py-1.5 text-center text-[12.5px] font-semibold">{m.body}<span className="ml-1.5 text-[10.5px] font-normal text-mute">{tm(m.at)}</span></div></div> : 
             <div className={`group flex items-end gap-2 ${m.mine ? 'flex-row-reverse' : ''}`}>
               {!m.mine && <Avatar p={person(m) || undefined} name={nice(m.name)} size={30} />}
               <div className={`relative max-w-[80%] rounded-2xl px-3 py-2 text-[14px] leading-snug ${m.mine ? 'rounded-br-md bg-gold/20' : 'rounded-bl-md bg-card2'} ${m.failed ? 'ring-1 ring-red' : ''}`}>
@@ -74,7 +75,7 @@ export default function ArenaChat({ room, height = '62dvh', members, placeholder
                 {(m.mine || isAdmin) ? <button aria-label="Delete" onClick={() => del(m)}><Trash2 size={13} /></button> : <button aria-label="Report" onClick={() => report(m)}><Flag size={13} /></button>}
                 {!m.mine && !m.muted && <button aria-label="Mute this member" title="Mute this member" onClick={() => muteUser(m)}><BellOff size={13} /></button>}
               </div>}
-            </div>
+            </div>}
           </div>; })}
       </>}
     </div>

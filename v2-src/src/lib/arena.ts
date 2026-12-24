@@ -9,7 +9,7 @@ export const missing = (m: string) => /function|schema cache|does not exist/i.te
 
 export type Msg = { id: number; user: string; name: string; key: string | null; body: string | null; deleted: boolean; at: string; mine: boolean;
   reply: { id: number; name: string; body: string | null } | null; reacts: Record<string, number>; my_reacts: string[]; pending?: boolean; failed?: boolean;
-  muted?: boolean; poll?: Poll | null };
+  muted?: boolean; poll?: Poll | null; sys?: boolean };
 export type Poll = { id: number; q: string; options: string[]; counts: Record<string, number>; mine: number | null; closes_at: string | null };
 export type Room = { room: string; title: string; kind: string; at: string | null; last: { id: number; body: string; name: string; at: string } | null; unread: number };
 export type Ch = { id: number; kind: 'player' | 'h2h' | 'team_total' | 'team' | 'custom'; status: string; statement: string;
@@ -91,6 +91,13 @@ export const arena = {
   async fanwars(month?: string): Promise<{ team: string; points: number; fans: number; top: string | null }[]> { if (TEST) return [{ team: 'ROYAL CHALLENGERS BANGALORE', points: 60, fans: 3, top: 'Fahad Lcl' }, { team: 'MUMBAI INDIANS', points: 25, fans: 2, top: 'Sreeraj' }]; return ok<any>(await sb.rpc('arena_fanwars', { p_month: month ?? null })) || []; },
   async boardMonth(month: string): Promise<{ user: string; name: string; key: string | null; points: number; won: number; played: number; predicted: number }[]> { if (TEST) return [{ user: 't', name: 'Fahad Lcl', key: 'fahad lcl', points: 30, won: 2, played: 2, predicted: 0 }]; return ok<any>(await sb.rpc('arena_board_month', { p_month: month })) || []; },
   async champions(): Promise<{ month: string; user: string; name: string; key: string | null; points: number }[]> { if (TEST) return [{ month: '2026-11', user: 't', name: 'Fahad Lcl', key: 'fahad lcl', points: 30 }]; const r = await sb.rpc('arena_champions'); return r.error ? [] : (r.data as any) || []; },
+  async daily(): Promise<{ open: Daily[]; recent: Daily[]; me: { right: number; played: number } | null; top: { name: string; right: number; played: number }[] } | null> {
+    if (TEST) return { open: [{ id: 1, match_id: 'm1', player: 'sreeraj', player_name: 'Sreeraj', team: 'MUMBAI INDIANS', val: 30, statement: 'Sreeraj will score at least 30 runs', closes_at: iso(150), status: 'open', outcome: null, actual: null, agree: 6, disagree: 3, mine: null }], recent: [{ id: 0, match_id: 'm0', player: 'fahad lcl', player_name: 'Fahad Lcl', team: 'ROYAL CHALLENGERS BANGALORE', val: 25, statement: 'Fahad Lcl will score at least 25 runs', closes_at: iso(-1500), status: 'done', outcome: true, actual: 34, agree: 4, disagree: 5, mine: true }], me: { right: 3, played: 4 }, top: [{ name: 'Fahad Lcl', right: 3, played: 4 }] };
+    const r = await sb.rpc('arena_daily_get'); return r.error ? null : r.data as any; },
+  async dailyVote(id: number, agree: boolean) { if (TEST) return; ok(await sb.rpc('arena_daily_vote', { p_id: id, p_agree: agree })); },
+  async h2h(other: string): Promise<{ name: string; me: number; them: number; total: number; active: number; last: { id: number; statement: string; winner: string } | null } | null> {
+    if (TEST) return { name: 'Sreeraj', me: 5, them: 3, total: 8, active: 1, last: { id: 3, statement: 'Sreeraj will score fewer than 20 runs', winner: 'Fahad Lcl' } };
+    const r = await sb.rpc('arena_h2h', { p_other: other }); return r.error ? null : r.data as any; },
   async welcome(): Promise<string | null> { if (TEST) return '👋 Welcome to the LCL Challenge Arena! Keep it friendly.'; const r = await sb.rpc('arena_welcome'); return r.error ? null : (r.data as any); },
   async week(): Promise<any | null> { if (TEST) return { challenges: 6, decided: 4, messages: 40, top: { name: 'Fahad Lcl', points: 20 }, upset: { statement: 'Sreeraj will score fewer than 20 runs', winner: 'Sreeraj', for: 2, against: 7 }, rivalry: { a: 'Fahad Lcl', b: 'Sreeraj', n: 2 } }; const r = await sb.rpc('arena_week_get'); return r.error ? null : r.data; },
   async adminWelcome(t: string) { if (TEST) return; ok(await sb.rpc('arena_admin_welcome', { p_text: t })); },
@@ -158,3 +165,5 @@ export const STICKERS: Record<string, [string, string]> = {
 export const sticker = (body: string | null) => { const m = /^:stk:([a-z]+)$/.exec(body || ''); return m && STICKERS[m[1]] ? STICKERS[m[1]] : null; };
 export const thisMonth = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 7);
 export const monthName = (m: string) => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+export type Daily = { id: number; match_id: string; player: string; player_name: string; team: string | null; val: number; statement: string; closes_at: string; status: string; outcome: boolean | null; actual: number | null; agree: number; disagree: number; mine: boolean | null };

@@ -112,3 +112,22 @@ export async function arenaResultPoster(c: any) {
   x.fillStyle = 'rgba(255,255,255,.5)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'Just for fun — no money · lcl-league.github.io', 1290);
   return posterBlob(cv);
 }
+
+// a player's year in LCL as a share poster
+export async function yearPoster(s: { year: string; name: string; matches: number; wins: number; runs: number; outs: number; hs: number; hsNo: boolean; fifties: number; hundreds: number; sixes: number; wkts: number; bb: [number, number] | null; potm: number; teams: string[] }) {
+  const nice = (t: string) => String(t || '').toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase()).replace(/ Lcl\b/g, '').trim();
+  const [cv, x] = await posterBase();
+  const glow = x.createRadialGradient(W / 2, 560, 40, W / 2, 560, 560); glow.addColorStop(0, 'rgba(245,185,66,.4)'); glow.addColorStop(1, 'rgba(245,185,66,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, 1200);
+  x.fillStyle = '#f5b942'; x.font = '700 38px Inter, sans-serif'; posterCenter(x, `🎉 MY ${s.year} IN LCL`, 300);
+  x.fillStyle = '#fff'; posterFit(x, nice(s.name).toUpperCase(), W - 140, 110); posterCenter(x, nice(s.name).toUpperCase(), 420);
+  x.fillStyle = 'rgba(255,255,255,.65)'; posterFit(x, s.teams.map(nice).join(' · '), W - 200, 32, 600, 'Inter, sans-serif'); posterCenter(x, s.teams.map(nice).join(' · '), 480);
+  const tiles: [string, string][] = [[String(s.matches), 'MATCHES'], [String(s.runs), 'RUNS'], [String(s.wkts), 'WICKETS'], [`${s.hs}${s.hsNo ? '*' : ''}`, 'BEST SCORE'],
+    [s.bb ? `${s.bb[0]}/${s.bb[1]}` : '–', 'BEST BOWLING'], [String(s.sixes), 'SIXES'], [String(s.wins), 'WINS'], [String(s.potm), 'PLAYER OF MATCH'], [`${s.fifties}/${s.hundreds}`, '50s / 100s']];
+  const cw = (W - 180 - 40) / 3, ch = 170;
+  tiles.forEach(([v, l], i) => { const cx = 90 + (i % 3) * (cw + 20), cy = 560 + Math.floor(i / 3) * (ch + 20);
+    x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.roundRect?.(cx, cy, cw, ch, 22); x.fill();
+    x.fillStyle = '#f5b942'; x.font = '800 66px Inter, sans-serif'; x.textAlign = 'center'; x.fillText(v, cx + cw / 2, cy + 92);
+    x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '700 22px Inter, sans-serif'; x.fillText(l, cx + cw / 2, cy + 138); x.textAlign = 'left'; });
+  x.fillStyle = 'rgba(255,255,255,.5)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'From the official LCL scorecards · lcl-league.github.io', 1290);
+  return posterBlob(cv);
+}
