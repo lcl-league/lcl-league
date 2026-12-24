@@ -6,7 +6,7 @@ import { NextSeason, SeasonLocks } from '../components/AdminExtras';
 import { lazyR } from '../lib/lazy';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { R } from '../lib/root';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search as SearchIcon, Bell, Check, Trash2, Camera, Loader2, LogOut, Moon, Sun, Shield, Trophy, Users, CalendarDays, BarChart3, ExternalLink } from 'lucide-react';
 import { LCL, photoOf, useData } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -305,6 +305,8 @@ export function Admin() {
   const [act, setAct] = useState<any>(null), [queue, setQueue] = useState<any[] | null>(null), [ov, setOv] = useState<any>(null);
   const [nt, setNt] = useState({ title: '', body: '', category: 'website', url: '' }), [nmsg, setNmsg] = useState(''), [sending, setSending] = useState(false);
   useEffect(() => { if (!isAdmin) return; api.activity().then(setAct).catch(() => { }); api.scQueue().then(setQueue).catch(() => setQueue([])); api.notifyOverview().then(setOv).catch(() => { }); }, [isAdmin]);
+  const go = new URLSearchParams(useLocation().search).get('go');
+  useEffect(() => { if (!go || !M) return; const t = setTimeout(() => document.getElementById('a-' + go)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 600); return () => clearTimeout(t); }, [go, M]);
   if (!isAdmin) return <Empty title="Administrators only" icon="🔒">This section is for LCL administrators.</Empty>;
   if (!M) return <Loading />;
   const awaiting = fixtures.filter(f => f.status === 'awaiting');
@@ -317,41 +319,73 @@ export function Admin() {
   return (
     <div className="space-y-5">
       <PageHead eyebrow="Administrators only" title="Admin dashboard" sub={`Data last updated ${updated ? ago(updated) : '–'}. Cricket data is read-only here; changes go through the existing admin tools and the scorecard import.`} />
+      <Link to="/admin-guide" className="card flex items-center gap-3 border-gold/40 p-3.5 hover:bg-card2"><span className="text-[24px]">📘</span><span className="min-w-0 flex-1"><b className="block">Admin guide</b><span className="text-[12.5px] text-mute">What to do on match night, every Tuesday, at season end and on auction day, with a link to each tool.</span></span><span className="text-gold">›</span></Link>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[['Matches', M.matches.length], ['Players', M.players.size], ['Teams', M.teams.size], ['Tournaments', M.tours.size]].map(([l, v]) => <div key={l as string} className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">{l}</div><div className="score text-[34px]">{Number(v).toLocaleString()}</div></div>)}
         {act && <><div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Online now</div><div className="score text-[34px] text-pitch">{act.online_now}</div></div><div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Sign-ins today</div><div className="score text-[34px]">{act.logins_today}</div></div></>}
         <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Scorecards awaited</div><div className={`score text-[34px] ${awaiting.length ? 'text-gold' : ''}`}>{awaiting.length}</div></div>
         {ov?.totals && <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Alerts pushed</div><div className="score text-[34px]">{ov.totals.pushed}</div></div>}
       </div>
-      <SharedScorecard />
-      <QuickResultAdmin awaiting={awaiting} />
-      <Suspense fallback={null}><TodayPosters compact /></Suspense>
+      <div id="a-shared" className="scroll-mt-24">
+        <SharedScorecard />
+      </div>
+      <div id="a-quick" className="scroll-mt-24">
+        <QuickResultAdmin awaiting={awaiting} />
+      </div>
+      <div id="a-posters" className="scroll-mt-24">
+        <Suspense fallback={null}><TodayPosters compact /></Suspense>
+      </div>
       <PasswordHelp />
-      <MilestonesCard />
-      <RankTopsCard />
+      <div id="a-milestones" className="scroll-mt-24">
+        <MilestonesCard />
+      </div>
+      <div id="a-ranktops" className="scroll-mt-24">
+        <RankTopsCard />
+      </div>
       <Suspense fallback={null}><AdminQuiz /></Suspense>
-      <AdminLinks />
+      <div id="a-links" className="scroll-mt-24">
+        <AdminLinks />
+      </div>
       <AdminEdits />
-      <MissingPhotos />
+      <div id="a-photos" className="scroll-mt-24">
+        <MissingPhotos />
+      </div>
       <AdminTeam />
       <AdminActivity />
-      <Suspense fallback={null}><AdminGames /></Suspense>
-      <AdminSponsors />
-      <SeasonLocks head={!!(profile as any)?.head_admin} />
-      <NextSeason />
-      <Suspense fallback={null}><DataChecks /></Suspense>
-      <Suspense fallback={null}><GoldReport /></Suspense>
-      <Suspense fallback={null}><RankAlertsAdmin /></Suspense>
-      <Suspense fallback={null}><AdminOps /></Suspense>
+      <div id="a-games" className="scroll-mt-24">
+        <Suspense fallback={null}><AdminGames /></Suspense>
+      </div>
+      <div id="a-sponsors" className="scroll-mt-24">
+        <AdminSponsors />
+      </div>
+      <div id="a-locks" className="scroll-mt-24">
+        <SeasonLocks head={!!(profile as any)?.head_admin} />
+      </div>
+      <div id="a-next" className="scroll-mt-24">
+        <NextSeason />
+      </div>
+      <div id="a-checks" className="scroll-mt-24">
+        <Suspense fallback={null}><DataChecks /></Suspense>
+      </div>
+      <div id="a-gold" className="scroll-mt-24">
+        <Suspense fallback={null}><GoldReport /></Suspense>
+      </div>
+      <div id="a-rankalerts" className="scroll-mt-24">
+        <Suspense fallback={null}><RankAlertsAdmin /></Suspense>
+      </div>
+      <div id="a-ops" className="scroll-mt-24">
+        <Suspense fallback={null}><AdminOps /></Suspense>
+      </div>
+      <div id="a-tools" className="scroll-mt-24" />
       <Section title="Management tools"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map(([l, d, t, I]) => <Link key={t} to={`/manage?tab=${t}`} className="card card-pad flex items-start gap-3 hover:border-gold/50"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold"><I size={20} /></span><span className="flex-1"><span className="flex items-center gap-1.5 font-semibold">{l}</span><span className="block text-[12.5px] text-mute">{d}</span></span></Link>)}</div></Section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Send a notification"><div className="card card-pad space-y-3">
+        <div id="a-notify" className="scroll-mt-24"><Section title="Send a notification"><div className="card card-pad space-y-3">
           <input className="input" placeholder="Title" maxLength={80} value={nt.title} onChange={e => setNt({ ...nt, title: e.target.value })} />
           <textarea className="input h-24 py-3" placeholder="Message" maxLength={300} value={nt.body} onChange={e => setNt({ ...nt, body: e.target.value })} />
           <div className="flex gap-2"><select className="select flex-1" value={nt.category} onChange={e => setNt({ ...nt, category: e.target.value })}>{['website', 'match', 'tournament', 'leaderboard', 'festival'].map(c => <option key={c} value={c}>{c}</option>)}</select><input className="input h-10 flex-[2]" placeholder="Link (optional)" value={nt.url} onChange={e => setNt({ ...nt, url: e.target.value })} /></div>
           {nmsg && <p className="text-[13px] text-sub">{nmsg}</p>}
           <button className="btn-gold" disabled={sending || nt.title.trim().length < 2 || nt.body.trim().length < 2} onClick={() => { if (confirm(`Send “${nt.title}” to every member now?`)) send(); }}>{sending && <Loader2 size={16} className="animate-spin" />}Send to everyone</button>
-        </div></Section>
+        </div></Section></div>
       </div>
     </div>
   );

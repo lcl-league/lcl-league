@@ -1,3 +1,4 @@
+import { WhatsNewCard } from './Guide';
 import { HotStreaks, RecordWatch } from '../components/Insights';
 import OffSeason from '../components/OffSeason';
 import { SponsorStrip } from '../components/Sponsors';
@@ -64,6 +65,7 @@ export default function Home() {
     <div className="space-y-8">
       <InstallBanner />
       <AuctionLiveBanner />
+      <WhatsNewCard />
       <OffSeason />
       {/* games: one tap from the home page */}
       <MatchDayBanner />

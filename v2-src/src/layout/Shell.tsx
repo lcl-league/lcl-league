@@ -1,3 +1,4 @@
+import { whatsNewUnseen } from '../pages/Guide';
 import { RankAlertRunner } from '../components/Week';
 import { tr, useLangSetting } from '../lib/lang';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -8,7 +9,7 @@ import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Crown, ChevronDown, Egg, Flame, ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins } from 'lucide-react';
+import { Sparkles, Crown, ChevronDown, Egg, Flame, ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins } from 'lucide-react';
 import { LOGO, Avatar, Loading } from '../components/ui';
 import { useMyPlayer } from '../components/MyPlayer';
 import { InstallButton } from '../components/Install';
@@ -25,11 +26,12 @@ const GAMES: [string, string, any][] = [['/today', 'Match Day', CalendarCheck], 
 const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/notifications', 'Notifications', Bell], ['/profile', 'Profile', UserRound], ['/settings', 'Settings', Settings]];
 // side menu: grouped so it stays short; the group of the page you are on opens by itself
 const GROUPS: [string, [string, string, any][]][] = [
-  ['Match day', [['/today', 'Match Day', CalendarCheck], ['/matches', 'Matches', CalendarDays], ['/calendar', 'Calendar', CalendarRange], ['/tournaments', 'Tournaments', Trophy], ['/finale', 'Season Finale', Trophy], ['/week', 'Weekly Roundup', CalendarCheck], ['/news', 'News', Newspaper]]],
+  ['Match day', [['/today', 'Match Day', CalendarCheck], ['/matches', 'Matches', CalendarDays], ['/calendar', 'Calendar', CalendarRange], ['/umpires', 'Umpire duties', Gavel], ['/tournaments', 'Tournaments', Trophy], ['/finale', 'Season Finale', Trophy], ['/week', 'Weekly Roundup', CalendarCheck], ['/news', 'News', Newspaper]]],
   ['Teams & players', [['/my-team', 'My Team', UsersRound], ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/compare', 'Head to Head', Swords], ['/captains', 'Captains', Crown]]],
-  ['Stats & history', [['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3], ['/records', 'Records', Activity], ['/streaks', 'Streaks', Flame], ['/milestone-watch', 'Milestone watch', Target], ['/grounds', 'Grounds', MapPin], ['/hall-of-fame', 'Hall of Fame', Landmark], ['/trophies', 'Series trophies', Trophy], ['/awards', 'Awards Race', Award], ['/ducks', 'Duck club', Egg]]],
-  ['Games & Gold', [['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/top4', 'Top 4 Pick', ListOrdered], ['/quiz', 'Quiz', Brain], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/spend', 'Gold shop', ShoppingBag]]],
-  ['Auction & more', [['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel], ['/family', 'Family Corner', HeartHandshake], ['/rules', 'Rule Book', ScrollText]]],
+  ['Stats & history', [['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3], ['/records', 'Records', Activity], ['/milestone-watch', 'Milestone watch', Target], ['/streaks', 'Streaks', Flame], ['/awards', 'Awards Race', Award], ['/hall-of-fame', 'Hall of Fame', Landmark]]],
+  ['Games & Gold', [['/play', 'Predictions', Target], ['/fantasy', 'Match Fantasy', Star], ['/top4', 'Top 4 Pick', ListOrdered], ['/playoff-picks', 'Playoff picks', Trophy], ['/quiz', 'Quiz', Brain], ['/leagues', 'Mini-leagues', UsersRound], ['/play?tab=board', 'Leaderboard', Trophy], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/spend', 'Gold shop', ShoppingBag]]],
+  ['Auction', [['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel]]],
+  ['More', [['/whats-new', "What's new", Sparkles], ['/grounds', 'Grounds', MapPin], ['/trophies', 'Series trophies', Trophy], ['/ducks', 'Duck club', Egg], ['/family', 'Family Corner', HeartHandshake], ['/rules', 'Rule Book', ScrollText]]],
 ];
 const BOTTOM: [string, string, any][] = [['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/rankings', 'Rankings', Medal], ['/stats', 'Stats', BarChart3], ['/profile', 'Profile', UserRound]];
 
@@ -51,11 +53,11 @@ export function useUnread() {
   return n;
 }
 
-function SideLink({ to, label, Icon, onClick }: { to: string; label: string; Icon: any; onClick?: () => void }) {
+function SideLink({ to, label, Icon, onClick, dot }: { to: string; label: string; Icon: any; onClick?: () => void; dot?: boolean }) {
   const lang = useLangSetting();
   return (
     <NavLink to={to} end={to === '/'} onClick={onClick} className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium transition ${isActive ? 'bg-gold/15 text-gold' : 'text-sub hover:bg-card2 hover:text-ink'}`}>
-      <Icon size={18} className="shrink-0" />{tr(label, lang)}
+      <Icon size={18} className="shrink-0" />{tr(label, lang)}{dot && <span className="ml-auto h-2 w-2 rounded-full bg-gold" aria-label="new" />}
     </NavLink>
   );
 }
@@ -76,6 +78,8 @@ export default function Shell() {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [nav]);
 
+  const [wn, setWn] = useState(whatsNewUnseen);
+  useEffect(() => { const f = () => setWn(whatsNewUnseen()); window.addEventListener('lcl:whatsnew', f); return () => window.removeEventListener('lcl:whatsnew', f); }, []);
   const here = loc.pathname + loc.search;
   const isOn = (to: string) => to === '/' ? loc.pathname === '/' : to.includes('?') ? here === to : loc.pathname === to || loc.pathname.startsWith(to + '/');
   const navList = (close?: () => void): ReactNode => (
@@ -83,13 +87,14 @@ export default function Shell() {
       <SideLink to="/" label="Home" Icon={Home} onClick={close} />
       {GROUPS.map(([g, items]) => <details key={g} open={items.some(([to]) => isOn(to)) || undefined} className="group/nav">
         <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.16em] text-mute hover:text-ink [&::-webkit-details-marker]:hidden">{tr(g)}<ChevronDown size={14} className="transition group-open/nav:rotate-180" /></summary>
-        {items.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
+        {items.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} dot={to === '/whats-new' && wn} />)}
       </details>)}
       <div className="px-3 pb-1 pt-4 text-[11.5px] font-bold uppercase tracking-[.16em] text-mute">{tr('You')}</div>
       {ACCOUNT.map(([to, l, I]) => <SideLink key={to} to={to} label={l} Icon={I} onClick={close} />)}
       <SideLink to="/feedback" label="Feedback" Icon={MessageSquareHeart} onClick={close} />
       <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
       {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
+      {isAdmin && <SideLink to="/admin-guide" label="Admin guide" Icon={BookOpen} onClick={close} />}
       {isAdmin && <SideLink to="/manage" label="Management" Icon={Settings} onClick={close} />}
       {isAdmin && <SideLink to="/studio" label="Creative Studio" Icon={Wand2} onClick={close} />}
       {isAdmin && <SideLink to="/milestones" label="Milestones" Icon={Medal} onClick={close} />}
