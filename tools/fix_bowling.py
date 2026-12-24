@@ -18,7 +18,8 @@ def bowling_tables(path, hundred=False):
     """One list of bowlers per innings, in order, read across page breaks."""
     t = subprocess.run(['pdftotext', '-layout', path, '-'], capture_output=True, text=True).stdout
     mid = re.search(r'Match ID\s+(\S+)', t).group(1)
-    secs = re.split(r'\d(?:st|nd|rd|th) Innings Scorecard', t.split('Over Comparison')[0])[1:]
+    # each innings starts with its batting header ("TEAM R B 4s 6s SR" or "TEAM - 1st Innings R B 4s 6s SR")
+    secs = re.split(r'(?m)^.*\sR\s+B\s+4s\s+6s\s+SR\s*$', t.split('Over Comparison')[0])[1:]
     out = []
     for sec in secs:
         rows, on = [], False
