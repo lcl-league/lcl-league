@@ -19,6 +19,9 @@ import { currentTour } from '../lib/hooks';
 
 const NAT: Record<string, string> = { IND: 'India', IRE: 'Ireland', AUS: 'Australia', ENG: 'England', NZ: 'New Zealand', RSA: 'South Africa', SL: 'Sri Lanka' };
 
+// "2021–2025" or "2023" from a player's matches
+const yearsOf = (xs: any[]) => { const ys = xs.map(x => String(x.m.date || '').slice(0, 4)).filter(Boolean).sort(); return !ys.length ? '' : ys[0] === ys[ys.length - 1] ? ys[0] : `${ys[0]}–${ys[ys.length - 1]}`; };
+const shortTour = (n: string) => String(n || '').replace(/Legendary Cricket League/i, 'LCL').replace(/\bSeason\s*0?(\d+)/i, 'Season $1');
 export default function Players() {
   const { M } = useData();
   const [q, setQ] = useState(''), [role, setRole] = useState('all'), [sort, setSort] = useState<'ovr' | 'm' | 'name'>('ovr'), [n, setN] = useState(36);
@@ -114,6 +117,10 @@ export function PlayerProfile() {
   const fmtRows = data.scopes.filter((s: any) => s.kind === 'fmt' || s.kind === 'comp');
   const tourRows = data.scopes.filter((s: any) => s.kind === 'tour');
   const teamRows = data.scopes.filter((s: any) => s.kind === 'team');
+  // domestic teams, one row per team and season (newest first), counted from the scorecards
+  const domRows = (() => { const by = new Map<string, any>(); p.matches.forEach((x: any) => { if (x.m._cat !== 'Domestic' || !x.team || !x.m._tour) return; const k = x.m._tour.key + '|' + x.team.name;
+    const o = by.get(k) || { k, team: x.team, tour: x.m._tour, m: 0, r: 0, w: 0, last: '' }; by.set(k, o); o.m++; x.bat.forEach(({ e }: any) => { o.r += e.r || 0; }); x.bowl.forEach(({ e }: any) => { o.w += e.w || 0; }); if (String(x.m.date) > o.last) o.last = String(x.m.date); });
+    return [...by.values()].sort((a, b) => b.last.localeCompare(a.last)); })();
 
   return (
     <div className="space-y-5">
@@ -166,7 +173,12 @@ export function PlayerProfile() {
         <div className="space-y-4">
           <PlayerAbout p={p} />
           {data.win[0] && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Win record</div>{data.win.slice(0, 6).map((w: any) => <div key={w.k} className="flex items-center justify-between py-1.5 text-[13px]"><span className="text-sub">{w.label}</span><span className="tabular-nums"><b>{w.w}</b>–{w.l} <span className="text-mute">({Math.round(w.pct * 100)}%)</span></span></div>)}</div>}
-          {teamRows.length > 0 && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Teams</div>{teamRows.map((s: any) => { const t = [...M.teams.values()].find((x: any) => x.name === s.label); return <div key={s.id} className="flex items-center gap-2 py-1.5 text-[13px]">{t && <TeamBadge t={t} size={24} />}{t ? <TeamLink t={t} className="flex-1" /> : <span className="flex-1">{s.label}</span>}<span className="text-mute">{s.s.m} m · {n0(s.s.r)} r · {s.s.w} w</span></div>; })}</div>}
+          {(teamRows.length > 0 || domRows.length > 0) && <div className="card card-pad"><div className="mb-2 text-[13px] font-bold uppercase tracking-wider">Teams</div>
+            {teamRows.length > 0 && domRows.length > 0 && <div className="mt-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">International</div>}
+            {teamRows.map((s: any) => { const t = [...M.teams.values()].find((x: any) => x.name === s.label), y = yearsOf(p.matches.filter((x: any) => x.m._cat === 'International' && x.team && x.team.name === s.label)); return <div key={s.id} className="flex items-center gap-2 py-1.5 text-[13px]">{t && <TeamBadge t={t} size={24} />}<span className="min-w-0 flex-1">{t ? <TeamLink t={t} /> : s.label}{y && <span className="ml-1 text-mute">({y})</span>}</span><span className="shrink-0 text-mute">{s.s.m} m · {n0(s.s.r)} r · {s.s.w} w</span></div>; })}
+            {domRows.length > 0 && <div className="mt-2 text-[10.5px] font-bold uppercase tracking-wider text-mute">Domestic</div>}
+            {domRows.map((r: any) => <div key={r.k} className="flex items-center gap-2 py-1.5 text-[13px]"><TeamBadge t={r.team} size={24} /><span className="min-w-0 flex-1"><TeamLink t={r.team} /> <Link to={`/tournaments/${encodeURIComponent(r.tour.key)}`} className="text-mute hover:text-gold">({shortTour(r.tour.name)})</Link></span><span className="shrink-0 text-mute">{r.m} m · {n0(r.r)} r · {r.w} w</span></div>)}
+          </div>}
         </div>
       </div>}
 
