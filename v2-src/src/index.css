@@ -90,6 +90,8 @@ html, body { overflow-x: clip; }
 /* support campaigns (components/Campaigns.tsx) */
 .cp-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px + var(--i, 0) * 52px); }
 @media (min-width: 1024px) { .cp-fab { bottom: calc(24px + var(--i, 0) * 52px); } }
+.share-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+@media (min-width: 1024px) { .share-fab { bottom: 24px; } }
 .cp-ml { font-family: "Noto Sans Malayalam", Inter, sans-serif; }
 .cp-ml .cp-head { font-family: "Baloo Chettan 2", "Noto Sans Malayalam", sans-serif; }
 .cp-beat { animation: cp-beat 1.6s ease-in-out infinite; }
