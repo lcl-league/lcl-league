@@ -42,8 +42,7 @@ export function MaintScreen({ cfg, left, linked }: { cfg: Cfg; left: number; lin
       {cfg.message_ml && <p className="text-[13.5px] leading-relaxed text-white/70">{cfg.message_ml}</p>}
       <div><div className="mb-2 text-[11px] font-bold tracking-widest text-white/60">OPENS IN</div><Countdown left={left} /><div className="mt-2 text-[12px] text-white/60">{istTime(cfg.to)} IST</div></div>
       <div className="space-y-2.5 pt-2">
-        <Link to="/arena" className="btn-gold w-full text-[15px]">🔥 Try the new Challenge Arena — open now</Link>
-        {!linked && <Link to="/profile" className="btn-ghost w-full border-white/30 text-white">👤 Link your player profile</Link>}
+        {!linked && <Link to="/profile" className="btn-gold w-full text-[15px]">👤 Link your player profile</Link>}
       </div>
       <p className="text-[12px] text-white/50">🎅 Thank you for being part of the Legendary Cricket League family.</p>
     </div>
@@ -55,7 +54,7 @@ export function MaintStrip({ cfg, left, linked }: { cfg: Cfg; left: number; link
   const [h, m] = hms(left);
   return <div className="mb-3 rounded-xl border border-[#f5c542]/40 bg-gradient-to-r from-[#0a1a3a] to-[#2a0f1f] px-3 py-2 text-[12.5px] text-white">
     🎄 <b>Merry Christmas from the LCL family!</b> The website is under maintenance until {istTime(cfg.to)} IST ({h}h {m}m).
-    {linked ? ' The Challenge Arena is open for everyone to try now.' : ' Link your player profile below while you wait — and try the Challenge Arena.'}
+    {linked ? '' : ' You can link your player profile below while you wait.'}
   </div>;
 }
 
