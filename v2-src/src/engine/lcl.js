@@ -1903,15 +1903,16 @@ const LCL = (() => {
 
   // ducks: out for 0 (any balls); golden duck: out for 0 off the first ball faced (b === 1). Every golden duck is also a duck.
   function ducks(model) {
-    const car = new Map(), season = new Map(), tour = new Map(), list = [];
+    const car = new Map(), season = new Map(), tour = new Map(), list = [], all = [];
     const bump = (map, k, extra, d, g) => { let o = map.get(k); if (!o) map.set(k, o = { ...extra, inns: 0, d: 0, g: 0 }); o.inns++; o.d += d; o.g += g; };
     model.matches.forEach(m => { if (m.lite) return; const yr = (m.date || '').slice(0, 4);
       m.innings.forEach(inn => (inn.batting || []).forEach(e => { if (e.placeholder || !((e.b || 0) > 0 || e.out)) return;
         const r = pref(model, e.name), d = e.out && (e.r || 0) === 0 ? 1 : 0, g = d && e.b === 1 ? 1 : 0;
+        all.push({ ref: r, m, d, g });
         bump(car, r.key, { ref: r }, d, g); bump(season, r.key + '|' + yr, { ref: r, year: yr }, d, g); if (m._tour) bump(tour, r.key + '|' + m._tour.key, { ref: r, tour: m._tour }, d, g);
         if (d) list.push({ ref: r, m, team: inn._team, opp: inn._opp, golden: !!g, b: e.b || 0, bowler: e.bowler, kind: e.kind }); })); });
     const top = (map, f) => [...map.values()].filter(o => o[f]).sort((a, b) => b[f] - a[f] || a.inns - b.inns);
-    return { career: k => car.get(k) || { inns: 0, d: 0, g: 0 }, list,
+    return { career: k => car.get(k) || { inns: 0, d: 0, g: 0 }, list, all,
       seasonsOf: k => [...season.values()].filter(o => o.ref.key === k && o.d).sort((a, b) => a.year < b.year ? 1 : -1),
       toursOf: k => [...tour.values()].filter(o => o.ref.key === k && o.d),
       mostDucks: () => top(car, 'd'), mostGolden: () => top(car, 'g'),

@@ -8,7 +8,7 @@ import { mg } from '../lib/manage';
 import { quizAdmin } from '../lib/quiz';
 import { durationOf, fromBank, makeLclQuestions, ROUNDS, roundName, type QQ } from '../lib/quizgen';
 import { Section } from './ui';
-import { EventQuestions, FairPlay, LiveControls, PrizeControls, QuizReports, QuizRepeat } from './AdminQuizTools';
+import { EventQuestions, FairPlay, LiveControls, PrizeControls, QuizReports, QuizRepeat, QuizSummary } from './AdminQuizTools';
 
 // Admin: plan a Quiz Night (session 1 LCL from our own stats, session 2 real cricket from the private bank).
 const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
@@ -59,6 +59,7 @@ export default function AdminQuiz() {
           const running = !done && t <= now && !e.cancelled, upcoming = t > now && !e.cancelled;
           return <div key={e.id} className="px-3 py-2.5"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 basis-full sm:basis-0"><b className="block text-[14px]">{e.title}{e.audience === 'admins' ? ' · admins test' : ''}{e.auto ? ' · 🔁 weekly' : ''}{e.cancelled ? ' · cancelled' : ''}</b><span className="text-[12px] text-mute">{new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {e.questions} questions · {e.players} players{done ? ' · finished' : ''}{e.reports ? ` · ⚑ ${e.reports} reported` : ''}</span></span>
             {upcoming && <button className="btn-ghost btn-sm" onClick={() => tog(e.id, 'qs')}>Questions</button>}
+            {done && <button className="btn-ghost btn-sm" onClick={() => tog(e.id, 'rep')}>📋 Report</button>}
             {done && <button className="btn-ghost btn-sm" onClick={() => tog(e.id, 'fair')}>Fair play</button>}
             {!done && <button className="btn-ghost btn-sm" title="Poster to share on WhatsApp" onClick={async () => { const b = await promoPoster({ title: e.title, when: new Date(t).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }), rounds: (e.sessions || []).map((x: any) => x.name), prizes: (e.prizes || []).map(Number), minutes: Math.max(1, Math.round((Date.parse(e.ends_at) - t) / 60e3)) }); await sharePng(b, 'lcl-quiz-night.png', `🧠 ${e.title} — ${new Date(t).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Join on the LCL website: https://lcl-league.github.io/lcl-league/#/quiz`); }}><ImageIcon size={14} /> Poster</button>}
             {done && <button className="btn-ghost btn-sm" onClick={() => { if (res[e.id]) setRes(r => { const c = { ...r }; delete c[e.id]; return c; }); else quizAdmin.results(e.id).then(x => setRes(r => ({ ...r, [e.id]: x }))).catch(() => { }); }}>Results</button>}
@@ -67,6 +68,7 @@ export default function AdminQuiz() {
             {done && <div className="mt-1.5"><PrizeControls e={e} onDone={() => setN(x => x + 1)} /></div>}
             {open[e.id] === 'qs' && <EventQuestions e={e} />}
             {open[e.id] === 'fair' && <FairPlay e={e} onDone={() => setN(x => x + 1)} />}
+            {open[e.id] === 'rep' && <QuizSummary id={e.id} />}
             {res[e.id] && <div className="mt-2 rounded-lg bg-card2 p-2 text-[12.5px]">{res[e.id].length ? res[e.id].slice(0, 15).map((r: any, i: number) => <div key={i} className="flex justify-between py-0.5"><span>{i + 1}. {r.name}{r.player ? ` (${r.player})` : ''}{r.away ? ` · left screen ${r.away}×` : ''}</span><b className="text-gold">{r.points}</b></div>) : 'No answers.'}</div>}
           </div>; })}</div>}
         <QuizReports n={n} onDone={() => setN(x => x + 1)} />

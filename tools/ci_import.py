@@ -79,7 +79,7 @@ def main():
             enforce_locks(d, lk); print('CHANGED'); return   # only new season copies; league.json is unchanged
         print('nothing to do'); return
     if merged: print('player merges updated:', len((mg or {}).get('same') or []), 'same,', len((mg or {}).get('different') or []), 'different')
-    from s09_parse import parse
+    from stumps_parse import parse   # every format (Club, T10, T20, ODI, Test, The Hundred)
     locked = {r: l['name'] for l in lk for r in l['raws']}
     enforce_locks(d, lk)   # archive newly locked seasons before anything changes
     for u in work:
@@ -114,6 +114,7 @@ def main():
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 's09_results.py'), ROOT], check=True)
     subprocess.run(['node', os.path.join(ROOT, 'tools', 's09_playoffs.mjs')], check=False)   # fill in playoff teams once certain
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'status_json.py')], check=True)
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'health_json.py'), ROOT], check=False)   # scorecards that don't add up
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'players_json.mjs')], check=False)   # player list for profile links
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'milestones_json.mjs')], check=False)  # admin milestones + alerts
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'rankings_top.mjs')], check=False)     # ranking #1s + admin alerts

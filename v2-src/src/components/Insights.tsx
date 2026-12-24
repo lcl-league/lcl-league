@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { LCL, useData, type Model } from '../lib/data';
 import { dfmt } from '../lib/format';
 import { useMilestones } from './Week';
-import { Avatar, Empty, Loading, PageHead, PlayerLink, Section, TeamBadge } from './ui';
+import { Avatar, Empty, Loading, PageHead, PlayerLink, Section, Seg, TeamBadge } from './ui';
 
 // Features computed by the stats engine: match preview, record watch, streaks, ducks, series trophies,
 // the top-4 race, profile badges, rank history and the "how rankings work" page.
@@ -113,18 +113,48 @@ export function StreaksPage() {
 }
 
 // ---------------- 4. duck club ----------------
+// Duck = out for 0 (0 not out and did-not-bat are not ducks). Golden duck = out for 0 off the first ball.
+// Pair = out for 0 in both innings of the same Test. Filters: year and format.
+const DFMT: [string, string][] = [['all', 'All formats'], ['Club', 'LCL (Club)'], ['T10', 'T10'], ['T20', 'T20'], ['ODI', 'ODI'], ['Test', 'Test'], ['100 Ball', 'The Hundred']];
 export function DucksPage() {
   const { M } = useData(); const D = useMemo(() => M ? LCL.ducks(M) : null, [M]);
-  if (!M || !D) return <Loading />;
-  const most = D.mostDucks().slice(0, 15), gold = D.mostGolden().slice(0, 10), recent = D.list.slice(-10).reverse();
+  const [tab, setTab] = useState<'d' | 'g' | 'p'>('d'); const [yr, setYr] = useState('all'); const [fm, setFm] = useState('all'); const [more, setMore] = useState(false);
+  const years = useMemo(() => D ? [...new Set<string>(D.all.map((o: any) => (o.m.date || '').slice(0, 4)).filter(Boolean))].sort().reverse() : [], [D]);
+  const ok = (m: any) => (yr === 'all' || (m.date || '').startsWith(yr)) && (fm === 'all' || m.format === fm);
+  const V = useMemo(() => {
+    if (!D) return null;
+    const agg = new Map<string, any>();
+    D.all.forEach((o: any) => { if (!ok(o.m)) return; let a = agg.get(o.ref.key); if (!a) agg.set(o.ref.key, a = { ref: o.ref, inns: 0, d: 0, g: 0, p: 0 }); a.inns++; a.d += o.d; a.g += o.g; });
+    const ducks = D.list.filter((o: any) => ok(o.m));
+    const byMatch = new Map<string, any[]>();
+    ducks.forEach((o: any) => { if (o.m.format !== 'Test') return; const k = o.ref.key + '|' + o.m.id; byMatch.set(k, [...(byMatch.get(k) || []), o]); });
+    const pairs = [...byMatch.values()].filter(x => x.length >= 2).map(x => ({ ref: x[0].ref, m: x[0].m, opp: x[0].opp, bowlers: x.map((o: any) => o.bowler).filter(Boolean), golden: x.filter((o: any) => o.golden).length }));
+    pairs.forEach(pr => { const a = agg.get(pr.ref.key); if (a) a.p++; });
+    const rows = [...agg.values()];
+    const by = (f: string) => rows.filter(r => r[f]).sort((a, b) => b[f] - a[f] || a.inns - b.inns);
+    return { ducks, golden: ducks.filter((o: any) => o.golden), pairs: pairs.sort((a, b) => (a.m.date < b.m.date ? 1 : -1)), most: by('d'), mostG: by('g'), mostP: by('p'), inns: rows.reduce((t, r) => t + r.inns, 0) };
+  }, [D, yr, fm]);
+  if (!M || !D || !V) return <Loading />;
   const who = (o: any) => o.ref.p ? <PlayerLink p={o.ref.p} /> : o.ref.name;
+  const board = tab === 'd' ? V.most : tab === 'g' ? V.mostG : V.mostP, f = tab;
+  const latest: any[] = tab === 'd' ? V.ducks.slice().reverse() : tab === 'g' ? V.golden.slice().reverse() : V.pairs;
+  const shown = more ? latest.slice(0, 60) : latest.slice(0, 12);
+  const unit = tab === 'd' ? '🦆' : tab === 'g' ? '🥇🦆' : '🦆🦆';
+  const total = tab === 'd' ? V.ducks.length : tab === 'g' ? V.golden.length : V.pairs.length;
+  const scope = [yr === 'all' ? 'all years' : yr, fm === 'all' ? 'all formats' : DFMT.find(x => x[0] === fm)?.[1]].join(' · ');
   return <div className="space-y-5">
-    <PageHead eyebrow="Just for fun" title="🦆 Duck club" sub="Out for nought. A golden duck is out first ball. Every great batter has a few!" />
-    <div className="grid gap-4 md:grid-cols-2">
-      <Section title="Most ducks"><div className="card divide-y divide-line/70">{most.map((o: any, i: number) => <div key={i} className="flex items-center gap-3 px-3 py-2 text-[13.5px]"><span className="w-5 text-center font-bold text-mute">{i + 1}</span><span className="min-w-0 flex-1 truncate">{who(o)}</span><span className="text-sub">{o.d} in {o.inns} inns</span></div>)}</div></Section>
-      <Section title="Most golden ducks"><div className="card divide-y divide-line/70">{gold.map((o: any, i: number) => <div key={i} className="flex items-center gap-3 px-3 py-2 text-[13.5px]"><span className="w-5 text-center font-bold text-mute">{i + 1}</span><span className="min-w-0 flex-1 truncate">{who(o)}</span><span className="text-sub">{o.g} 🥇🦆</span></div>)}</div></Section>
+    <PageHead eyebrow="Just for fun" title="🦆 Duck club" sub="A duck is out for 0. A golden duck is out first ball. A pair is a duck in both innings of the same Test. 0 not out and did not bat are not ducks." />
+    <div className="flex flex-wrap items-center gap-2">
+      <select className="select w-auto" value={yr} onChange={e => setYr(e.target.value)} aria-label="Year"><option value="all">All years</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
+      <select className="select w-auto" value={fm} onChange={e => { setFm(e.target.value); if (e.target.value !== 'all' && e.target.value !== 'Test' && tab === 'p') setTab('d'); }} aria-label="Format">{DFMT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
     </div>
-    <Section title="Latest ducks"><div className="card divide-y divide-line/70">{recent.map((o: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(o.m.id)}`} className="flex items-center gap-3 px-3 py-2 text-[13px] hover:bg-card2"><span>{o.golden ? '🥇🦆' : '🦆'}</span><span className="min-w-0 flex-1 truncate"><b>{o.ref.name}</b> v {o.opp?.name}{o.bowler ? ` · b ${o.bowler}` : ''}</span><span className="text-mute">{dfmt(o.m.date)}</span></Link>)}</div></Section>
+    <Seg label="Show" value={tab} onChange={v => { setTab(v); setMore(false); }} options={[['d', `Ducks ${V.ducks.length}`], ['g', `Golden ducks ${V.golden.length}`], ...((fm === 'all' || fm === 'Test') ? [['p', `Pairs ${V.pairs.length}`]] : []) as any]} />
+    <p className="text-[12.5px] text-mute">{total} {tab === 'd' ? 'ducks' : tab === 'g' ? 'golden ducks' : 'pairs (Tests only)'} in {V.inns.toLocaleString()} innings · {scope}</p>
+    <div className="grid gap-4 md:grid-cols-2">
+      <Section title={tab === 'd' ? 'Most ducks' : tab === 'g' ? 'Most golden ducks' : 'Most pairs'}>{board.length ? <div className="card divide-y divide-line/70">{board.slice(0, 15).map((o: any, i: number) => <div key={i} className="flex items-center gap-3 px-3 py-2 text-[13.5px]"><span className="w-5 text-center font-bold text-mute">{i + 1}</span><span className="min-w-0 flex-1 truncate">{who(o)}</span><span className="text-sub">{o[f]} {unit}{tab === 'd' ? <span className="text-mute"> in {o.inns} inns</span> : null}</span></div>)}</div> : <div className="card card-pad text-[13px] text-mute">None for {scope}.</div>}</Section>
+      <Section title={tab === 'p' ? 'Every pair' : 'Latest'}>{shown.length ? <div className="card divide-y divide-line/70">{shown.map((o: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(o.m.id)}`} className="flex items-center gap-3 px-3 py-2 text-[13px] hover:bg-card2"><span>{tab === 'p' ? '🦆🦆' : o.golden ? '🥇🦆' : '🦆'}</span><span className="min-w-0 flex-1 truncate"><b>{o.ref.name}</b> v {o.opp?.name}{tab === 'p' ? (o.bowlers.length ? ` · b ${o.bowlers.join(', b ')}` : '') : o.bowler ? ` · b ${o.bowler}` : ''}{tab !== 'p' && fm === 'all' ? <span className="text-mute"> · {o.m.format === 'Club' ? 'LCL' : o.m.format}</span> : null}</span><span className="shrink-0 text-mute">{dfmt(o.m.date)}</span></Link>)}</div> : <div className="card card-pad text-[13px] text-mute">None for {scope}.</div>}
+        {latest.length > 12 && <button className="btn-ghost mt-2 w-full" onClick={() => setMore(!more)}>{more ? 'Show less' : `Show more (${Math.min(60, latest.length)})`}</button>}</Section>
+    </div>
   </div>;
 }
 

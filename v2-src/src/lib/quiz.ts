@@ -93,6 +93,7 @@ export const quizAdmin = {
   async cancel(id: number) { if (TEST) return; ok(await sb.rpc('admin_quiz_cancel', { p_event: id })); },
   // after a quiz: prizes, fair play, reported questions
   async pay(id: number, action: 'hold' | 'release' | 'now') { if (TEST) return; ok(await sb.rpc('admin_quiz_pay', { p_event: id, p_action: action })); },
+  async summary(id: number): Promise<any | null> { if (TEST) return null; const r = await sb.rpc('admin_quiz_summary', { p_event: id }); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? { missing: true } : null; return r.data; },
   async fairplay(id: number): Promise<FairRow[]> { if (TEST) return T_FAIR; return ok<FairRow[]>(await sb.rpc('admin_quiz_fairplay', { p_event: id })) || []; },
   async dq(id: number, user: string, on: boolean, reason?: string) { if (TEST) return; ok(await sb.rpc('admin_quiz_dq', { p_event: id, p_user: user, p_on: on, p_reason: reason || null })); },
   async reports(): Promise<ReportRow[] | undefined> { if (TEST) return T_REPORTS; const r = await sb.rpc('admin_quiz_reports'); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? undefined : []; return (r.data as any) || []; },

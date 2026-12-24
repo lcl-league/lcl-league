@@ -126,3 +126,33 @@ export function QuizRepeat({ bank, onDone }: { bank: Record<string, number>; onD
     {msg && <p className="text-[12.5px] text-pitch">{msg}</p>}
   </div>;
 }
+
+// after a quiz: one-page report — who played, scores, hardest and slowest questions, reports, late joins, early leavers
+export function QuizSummary({ id }: { id: number }) {
+  const [s, setS] = useState<any>(undefined);
+  useEffect(() => { quizAdmin.summary(id).then(setS).catch(() => setS(null)); }, [id]);
+  if (s === undefined) return <div className="mt-2 flex items-center gap-2 text-[12.5px] text-mute"><Loader2 size={14} className="animate-spin" /> Making the report…</div>;
+  if (!s) return <p className="mt-2 text-[12.5px] text-mute">No report for this quiz.</p>;
+  if (s.missing) return <p className="mt-2 rounded-lg bg-card2 p-2 text-[12.5px] text-sub">Run <b className="text-ink">supabase/dec24g.sql</b> in Supabase to turn on quiz reports.</p>;
+  const sec = (ms: number) => (ms / 1000).toFixed(1) + 's';
+  const stat = (l: string, v: any, warn = false) => <div className="rounded-lg bg-card p-2 text-center"><div className={`score text-[20px] ${warn ? 'text-gold' : ''}`}>{v ?? '–'}</div><div className="text-[10.5px] font-bold uppercase tracking-wide text-mute">{l}</div></div>;
+  const notes: string[] = [];
+  if (!s.played) notes.push('Nobody answered a question.');
+  if (s.late) notes.push(`${s.late} joined more than a minute late.`);
+  if (s.left_early) notes.push(`${s.left_early} stopped before the end.`);
+  if (s.switched) notes.push(`${s.switched} moved to another phone during the quiz.`);
+  if (s.unanswered) notes.push(`${s.unanswered} question${s.unanswered === 1 ? ' was' : 's were'} not answered by anyone.`);
+  if (s.reports) notes.push(`${s.reports} question report${s.reports === 1 ? '' : 's'} — see “Reported questions” below.`);
+  if (s.avg_correct != null && s.avg_correct < 35) notes.push('Questions look too hard (under 35% correct).');
+  if (s.avg_correct != null && s.avg_correct > 85) notes.push('Questions look too easy (over 85% correct).');
+  return <div className="mt-2 space-y-2.5 rounded-xl bg-card2 p-2.5 text-[12.5px]">
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{stat('Joined', s.joined)}{stat('Played', s.played)}{stat('Correct', s.avg_correct != null ? s.avg_correct + '%' : '–')}{stat('Questions', s.questions)}{stat('Late', s.late, s.late > 0)}{stat('Reports', s.reports, s.reports > 0)}</div>
+    <div className={`rounded-lg p-2 ${notes.length ? 'bg-gold/10 text-ink' : 'bg-pitch/10'}`}>{notes.length ? notes.map((n, i) => <div key={i}>• {n}</div>) : '✅ Everything went smoothly.'}</div>
+    {s.rounds?.length > 0 && <div><b className="text-[11px] uppercase tracking-wide text-mute">Rounds</b><div className="mt-1 flex flex-wrap gap-1.5">{s.rounds.map((r: any) => <span key={r.session} className="rounded-full bg-card px-2 py-0.5">{roundName(r.kind)} · {r.pct ?? '–'}% correct</span>)}</div></div>}
+    {s.board?.length > 0 && <div><b className="text-[11px] uppercase tracking-wide text-mute">Scores</b>{s.board.slice(0, 10).map((r: any, i: number) => <div key={i} className="flex justify-between py-0.5"><span>{i + 1}. {r.name}{r.late ? ' · late' : ''}{r.away ? ` · left screen ${r.away}×` : ''}{r.switches ? ' · changed phone' : ''}</span><span className="font-semibold">{r.points} pts · {r.correct}/{r.answered}</span></div>)}</div>}
+    {s.hardest?.length > 0 && <div><b className="text-[11px] uppercase tracking-wide text-mute">Hardest questions</b>{s.hardest.map((q: any) => <div key={q.idx} className="py-0.5">Q{q.idx}. {q.q} <span className="text-mute">— {q.pct}% right</span></div>)}</div>}
+    {s.slowest?.length > 0 && <div><b className="text-[11px] uppercase tracking-wide text-mute">Slowest to answer</b>{s.slowest.map((q: any) => <div key={q.idx} className="py-0.5">Q{q.idx}. {q.q} <span className="text-mute">— {sec(q.avg_ms)} on average</span></div>)}</div>}
+    {s.reported?.length > 0 && <div><b className="text-[11px] uppercase tracking-wide text-mute">Reported</b>{s.reported.map((q: any) => <div key={q.idx} className="py-0.5">Q{q.idx}. {q.q} <span className="text-gold">— {q.reports} report{q.reports === 1 ? '' : 's'}</span></div>)}</div>}
+    <p className="text-[11.5px] text-mute">{(s.prizes || []).length ? 'Prizes are paid by the usual prize controls above.' : 'No prizes for this quiz.'}</p>
+  </div>;
+}

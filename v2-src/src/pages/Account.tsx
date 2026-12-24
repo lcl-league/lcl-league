@@ -1,4 +1,5 @@
 import { NotLinked, UsageReport } from '../components/Growth';
+import { ScorecardHealth } from '../components/Health';
 import { AdminSamePlayers, SamePlayerCard } from '../components/SamePlayer';
 import { setLang, useLangSetting } from '../lib/lang';
 import { QuietCard } from '../components/Extras24';
@@ -345,7 +346,7 @@ export function Admin() {
       <div id="a-ranktops" className="scroll-mt-24">
         <RankTopsCard />
       </div>
-      <Suspense fallback={null}><AdminQuiz /></Suspense>
+      <div id="a-quiz" className="scroll-mt-24"><Suspense fallback={null}><AdminQuiz /></Suspense></div>
       <div id="a-links" className="scroll-mt-24">
         <AdminLinks />
       </div>
@@ -370,6 +371,7 @@ export function Admin() {
       <div id="a-usage" className="scroll-mt-24"><UsageReport /></div>
       <div id="a-notlinked" className="scroll-mt-24"><NotLinked /></div>
       <div id="a-same" className="scroll-mt-24"><AdminSamePlayers /></div>
+      <div id="a-health" className="scroll-mt-24"><ScorecardHealth /></div>
       <div id="a-checks" className="scroll-mt-24">
         <Suspense fallback={null}><DataChecks /></Suspense>
       </div>
