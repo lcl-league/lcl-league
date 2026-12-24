@@ -5,7 +5,7 @@ import { Empty, PageHead, Section } from '../components/ui';
 
 // ---------------- What's new ----------------
 // Bump WN_VERSION whenever an entry is added: members who haven't opened this page since see the dot and the Home card.
-export const WN_VERSION = '2026-12-24d';
+export const WN_VERSION = '2026-12-24e';
 const WN_KEY = 'lcl.whatsnew.seen';
 export const whatsNewUnseen = () => { try { return localStorage.getItem(WN_KEY) !== WN_VERSION; } catch { return false; } };
 export const markWhatsNewSeen = () => { try { localStorage.setItem(WN_KEY, WN_VERSION); window.dispatchEvent(new Event('lcl:whatsnew')); } catch { /* */ } };
@@ -13,6 +13,8 @@ export const markWhatsNewSeen = () => { try { localStorage.setItem(WN_KEY, WN_VE
 type Item = [string, string, string, string];   // emoji, title, what it does, link
 const NEWS: [string, Item[]][] = [
   ['24 December 2026', [
+    ['🏆', 'Trophy cabinets', 'Every team\'s titles and runner-up finishes, and the prestige index — with a link to the Series trophies.', '/trophy-cabinets'],
+    ['🎖️', 'Player trophy cabinet', 'On each player\'s Achievements tab: titles, runner-up, Player of the Tournament, Team of the Tournament, Player of the Match and finals.', '/players'],
     ['📖', 'Season guide', 'Every team of the season: captain, squad, last season\'s finish, where it stands now and the players to watch.', '/season-guide'],
     ['🏅', 'Fan of the Season', 'One ranking that combines predictions and fantasy — play both to climb.', '/play?tab=board'],
     ['📜', 'Team history', 'On every team page: each season\'s finish, captain, top run-scorer and top wicket-taker.', '/teams'],

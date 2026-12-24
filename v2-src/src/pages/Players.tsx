@@ -217,12 +217,7 @@ export function PlayerProfile() {
         { k: 'w', h: 'Wkts', f: (s: any) => s.s.w, v: (s: any) => s.s.w }, { k: 'e', h: 'Econ', f: (s: any) => fx(sc(s.s).econ, 2) }, { k: 'bb', h: 'Best', f: (s: any) => sc(s.s).bb }
       ]} empty="No tournament scorecards yet." />}
       {tab === 'achievements' && <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Honours"><div className="card card-pad space-y-3">
-          <div className="grid grid-cols-3 gap-2"><Stat label="Titles" value={data.cab.titles.length} accent /><Stat label="Finals" value={data.cab.finals} /><Stat label="POTM" value={data.cab.potm} /></div>
-          {data.cab.titles.map((x: any, i: number) => <div key={i} className="flex items-center gap-2 text-[13.5px]"><Trophy size={15} className="text-gold" />{x.o?.t?.name || 'Title'}{x.o?.champ && <span className="text-mute">· {x.o.champ.name}</span>}</div>)}
-          {data.awards.map((x: any, i: number) => <div key={'a' + i} className="flex items-center gap-2 text-[13.5px]"><Medal size={15} className="text-blue" />{x.a.name} <span className="text-mute">· {x.t.name}{x.a.value ? ` · ${x.a.value}` : ''}</span></div>)}
-          {!data.cab.titles.length && !data.awards.length && <p className="text-[13px] text-mute">No titles or tournament awards yet.</p>}
-        </div></Section>
+        <PlayerCabinet p={p} C={data.cab} />
         {isAdmin && <Section title="Milestones" eyebrow="Admins only"><div className="card divide-y divide-line/70">
           {data.miles.filter((x: any) => x.scope.kind === 'career').map((x: any, i: number) => <div key={i} className="px-4 py-3"><div className="flex justify-between text-[13.5px]"><b>{x.title}</b><span className="tabular-nums">{n0(x.value)} <span className="text-mute">/ {n0(x.next)}</span></span></div><div className="mt-1.5 h-1.5 rounded-full bg-card2"><div className="h-1.5 rounded-full bg-gold" style={{ width: `${Math.min(100, (x.value - x.reached) / (x.next - x.reached) * 100)}%` }} /></div><div className="mt-1 text-[11.5px] text-mute">{n0(x.need)} more to reach {n0(x.next)}</div></div>)}
         </div></Section>}
@@ -231,3 +226,30 @@ export function PlayerProfile() {
     </div>
   );
 }
+
+// trophy cabinet (career honours, as on the old site): team titles, runner-up, tournament awards, Team of the Tournament, POTM
+const AW_ICON: Record<string, string> = { pot: '🌟', mvp: '🌟', orange: '🟠', purple: '🟣', allround: '⚡', sixes: '💥', sr: '🚀', econ: '🎯' };
+function PlayerCabinet({ p, C }: { p: any; C: any }) {
+  // two-team series are series trophies (shown on team pages), not player titles
+  const multi = (o: any) => new Set(o.t.matches.flatMap((m: any) => m._teams.map((t: any) => t.name))).size > 2;
+  C = { ...C, titles: C.titles.filter((t: any) => multi(t.o)), runnerUp: C.runnerUp.filter((t: any) => multi(t.o)) };
+  const fin = p.matches.filter((x: any) => x.m._final), finW = fin.filter((x: any) => x.m._winner && x.m._winner === x.team).length;
+  const tl = (o: any) => <Link to={`/tournaments/${encodeURIComponent(o.t.key)}`} className="hover:text-gold">{shortTour(o.t.name)}</Link>;
+  const pot = C.awards.filter((a: any) => a.id === 'pot' || a.id === 'mvp').length;
+  const n = C.titles.length + C.runnerUp.length + C.awards.length + C.xi.length + C.potm;
+  return <Section title="Trophy cabinet" eyebrow="Career honours">
+    {!n ? <div className="card card-pad text-[13px] text-mute">No titles or awards yet in the uploaded scorecards.</div> : <div className="card card-pad space-y-3">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{[['🏆', C.titles.length, 'Titles'], ['🥈', C.runnerUp.length, 'Runner-up'], ['🌟', pot, 'Player of the Tournament'], ['🏅', C.potm, 'Player of the Match'], ['⭐', C.xi.length, 'Team of the Tournament'], ['🏟️', `${fin.length}`, `Finals (${finW} won)`]].map(([i, v, l]) => <div key={l as string} className="rounded-xl bg-card2/60 p-2 text-center"><div className="text-[18px]">{i}</div><div className="score text-[22px] text-gold">{v}</div><div className="text-[10.5px] leading-tight text-mute">{l}</div></div>)}</div>
+      {(C.titles.length > 0 || C.runnerUp.length > 0) && <div><div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">Team titles</div>
+        {C.titles.map((t: any, i: number) => <div key={'t' + i} className="flex flex-wrap items-baseline gap-x-2 py-0.5 text-[13px]"><span>🏆 {tl(t.o)}</span><span className="text-mute">{title(t.team.name)}{t.cap ? ' · 👑 captain in the final' : t.final ? ' · played the final' : ` · ${t.n} match${t.n === 1 ? '' : 'es'}`}</span></div>)}
+        {C.runnerUp.map((t: any, i: number) => <div key={'r' + i} className="flex flex-wrap items-baseline gap-x-2 py-0.5 text-[13px]"><span>🥈 {tl(t.o)}</span><span className="text-mute">{title(t.team.name)} · runner-up</span></div>)}</div>}
+      {(C.awards.length > 0 || C.xi.length > 0) && <div><div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">Individual awards</div>
+        {C.awards.map((a: any, i: number) => <div key={'a' + i} className="flex flex-wrap items-baseline gap-x-2 py-0.5 text-[13px]"><span>{AW_ICON[a.id] || '🎖️'} {a.name}</span><span className="text-mute">{tl(a.o)}{a.value ? ` · ${a.value}` : ''}</span></div>)}
+        {C.xi.map((x: any, i: number) => <div key={'x' + i} className="flex flex-wrap items-baseline gap-x-2 py-0.5 text-[13px]"><span>⭐ Team of the Tournament</span><span className="text-mute">{tl(x.o)}{x.captain ? ' (captain)' : ''}</span></div>)}</div>}
+      {C.potm > 0 && <div><div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">Player of the Match</div>
+        <div className="flex flex-wrap gap-1.5">{[...C.potmBy.entries()].sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: any) => <span key={k} className="chip !h-7 !text-[12px]">🏅 {shortTour(k)} · {v}</span>)}</div></div>}
+      <p className="text-[11.5px] text-mute">A title counts when he played at least one match for the champion team in that tournament. Tournament awards are worked out from the uploaded scorecards of finished tournaments. Two-team series (series trophies) are not counted here; they are on the team pages and the Series trophies page.</p>
+    </div>}
+  </Section>;
+}
+const title = (s: string) => String(s || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());

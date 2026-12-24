@@ -31,6 +31,7 @@ const ML: Record<string, string> = {
   'Umpire duties': 'അമ്പയർ ഡ്യൂട്ടി', 'Captains': 'ക്യാപ്റ്റന്മാർ', 'Milestone watch': 'നാഴികക്കല്ല് നിരീക്ഷണം', 'Playoff picks': 'പ്ലേഓഫ് പ്രവചനം', 'Next 7 days': 'അടുത്ത 7 ദിവസം', 'Duties by team': 'ടീം തിരിച്ചുള്ള ഡ്യൂട്ടി', 'Career milestones': 'കരിയർ നാഴികക്കല്ലുകൾ', 'Within reach on the scorecards': 'കൈയെത്തും ദൂരത്ത്', "Everyone's picks": 'എല്ലാവരുടെയും പ്രവചനങ്ങൾ', 'Who got whom out': 'ആര് ആരെ പുറത്താക്കി', 'Batter v bowler': 'ബാറ്റർ v ബൗളർ', 'Season in numbers': 'സീസൺ കണക്കുകളിൽ', 'Champion squad': 'ചാമ്പ്യൻ ടീം', 'Games champions': 'ഗെയിം ചാമ്പ്യന്മാർ', 'Current rankings': 'നിലവിലെ റാങ്കിംഗ്', 'Last 20 matches': 'അവസാന 20 മത്സരങ്ങൾ', 'Honours': 'ബഹുമതികൾ', 'Career feats': 'കരിയർ നേട്ടങ്ങൾ',
   "What's new": 'പുതിയവ', 'Admin guide': 'അഡ്മിൻ ഗൈഡ്', 'More': 'കൂടുതൽ', 'Auction': 'ലേലം',
   'Season guide': 'സീസൺ ഗൈഡ്', 'Fan of the Season': 'സീസണിലെ മികച്ച ആരാധകൻ', 'Page usage': 'പേജ് ഉപയോഗം',
+  'Trophy cabinets': 'ട്രോഫി കാബിനറ്റുകൾ', 'Prestige index': 'പ്രസ്റ്റീജ് സൂചിക', 'Trophy cabinet': 'ട്രോഫി കാബിനറ്റ്',
 };
 export const tr = (s: any, l: Lang = getLang()): any => typeof s === 'string' && l === 'ml' && ML[s] ? ML[s] : s;
 export function useTr() { const l = useLangSetting(); return (s: any) => tr(s, l); }

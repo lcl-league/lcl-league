@@ -1623,7 +1623,7 @@ const LCL = (() => {
     const by = new Map(); full.forEach(m => { const k = sig(m); (by.get(k) || by.set(k, []).get(k)).push(m); });
     by.forEach(list => { for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (Math.abs(new Date(list[i].date) - new Date(list[j].date)) <= 5 * 864e5) out.dups.push({ a: list[i], b: list[j], key: 'dup:' + [list[i].id, list[j].id].sort().join('|') }); });
     const careers = model.cfg.statsSource === 'pdf' ? [] : [...model.players.values()].filter(p => p.career);
-    const notSame = new Set(model.cfg.notSame || []), same2 = (a, b) => notSame.has([a.key, b.key].sort().join('|'));   // pairs players said are different people
+    const notSame = new Set([...(model.cfg.notSame || []), ...(model.cfg.notSameAdmin || [])]), same2 = (a, b) => notSame.has([a.key, b.key].sort().join('|'));   // pairs players said are different people
     if (model.cfg.statsSource === 'pdf') { const ps = [...model.players.values()].filter(p => p.matches.length), seenP = new Set();
       ps.forEach(a => { const n = normName(a.name); if (n.length < 4) return; ps.forEach(b => { if (a === b || seenP.has(b.key + '|' + a.key) || same2(a, b)) return; const m2 = normName(b.name), d = lev(n, m2);
         if (d === 0 || (d === 1 && n.length >= 6) || ((m2.startsWith(n) || n.startsWith(m2)) && Math.min(n.length, m2.length) >= 5)) { seenP.add(a.key + '|' + b.key); const [x, y] = a.matches.length <= b.matches.length ? [a, b] : [b, a]; out.pdfOnly.push({ p: x, key: 'dup:' + x.key + '|' + y.key, n: x.matches.length, guess: y }); } }); }); }

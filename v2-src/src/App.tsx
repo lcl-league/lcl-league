@@ -44,6 +44,7 @@ const Ducks = lazyR(() => import('./components/Insights').then(m => ({ default: 
 const Trophies = lazyR(() => import('./components/Insights').then(m => ({ default: m.TrophiesPage })));
 const WhatsNew = lazyR(() => import('./pages/Guide').then(m => ({ default: m.WhatsNew })));
 const AdminGuide = lazyR(() => import('./pages/Guide').then(m => ({ default: m.AdminGuide })));
+const Cabinet = lazyR(() => import('./pages/Cabinet'));
 const SeasonGuide = lazyR(() => import('./pages/SeasonGuide'));
 const Captains = lazyR(() => import('./pages/Week24').then(m => ({ default: m.Captains })));
 const Umpires = lazyR(() => import('./pages/Week24').then(m => ({ default: m.Umpires })));
@@ -127,6 +128,7 @@ function Gate() {
           <Route path="rankings/how" element={<RankingsHow />} />
           <Route path="captains" element={<Captains />} />
           <Route path="season-guide" element={<SeasonGuide />} />
+          <Route path="trophy-cabinets" element={<Cabinet />} />
           <Route path="whats-new" element={<WhatsNew />} />
           <Route path="admin-guide" element={<AdminGuide />} />
           <Route path="umpires" element={<Umpires />} />

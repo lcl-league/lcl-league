@@ -29,10 +29,10 @@ const ACCOUNT: [string, string, any][] = [['/search', 'Search', Search], ['/noti
 const GROUPS: [string, [string, string, any][]][] = [
   ['Match day', [['/today', 'Match Day', CalendarCheck], ['/matches', 'Matches', CalendarDays], ['/calendar', 'Calendar', CalendarRange], ['/umpires', 'Umpire duties', Gavel], ['/tournaments', 'Tournaments', Trophy], ['/finale', 'Season Finale', Trophy], ['/week', 'Weekly Roundup', CalendarCheck], ['/news', 'News', Newspaper]]],
   ['Teams & players', [['/my-team', 'My Team', UsersRound], ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/compare', 'Head to Head', Swords], ['/captains', 'Captains', Crown]]],
-  ['Stats & history', [['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3], ['/records', 'Records', Activity], ['/milestone-watch', 'Milestone watch', Target], ['/streaks', 'Streaks', Flame], ['/awards', 'Awards Race', Award], ['/hall-of-fame', 'Hall of Fame', Landmark]]],
+  ['Stats & history', [['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3], ['/records', 'Records', Activity], ['/milestone-watch', 'Milestone watch', Target], ['/streaks', 'Streaks', Flame], ['/awards', 'Awards Race', Award], ['/hall-of-fame', 'Hall of Fame', Landmark], ['/trophy-cabinets', 'Trophy cabinets', Trophy], ['/trophies', 'Series trophies', Trophy]]],
   ['Games & Gold', [['/play', 'Predictions', Target], ['/fantasy', 'Match Fantasy', Star], ['/top4', 'Top 4 Pick', ListOrdered], ['/playoff-picks', 'Playoff picks', Trophy], ['/quiz', 'Quiz', Brain], ['/leagues', 'Mini-leagues', UsersRound], ['/play?tab=board', 'Leaderboard', Trophy], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/spend', 'Gold shop', ShoppingBag]]],
   ['Auction', [['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel]]],
-  ['More', [['/whats-new', "What's new", Sparkles], ['/grounds', 'Grounds', MapPin], ['/trophies', 'Series trophies', Trophy], ['/ducks', 'Duck club', Egg], ['/family', 'Family Corner', HeartHandshake], ['/rules', 'Rule Book', ScrollText]]],
+  ['More', [['/whats-new', "What's new", Sparkles], ['/grounds', 'Grounds', MapPin], ['/ducks', 'Duck club', Egg], ['/family', 'Family Corner', HeartHandshake], ['/rules', 'Rule Book', ScrollText]]],
 ];
 const BOTTOM: [string, string, any][] = [['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/rankings', 'Rankings', Medal], ['/stats', 'Stats', BarChart3], ['/profile', 'Profile', UserRound]];
 
