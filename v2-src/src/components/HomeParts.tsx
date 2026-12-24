@@ -5,6 +5,10 @@ import { dfmt, dday, tfmt } from '../lib/format';
 import { useQuickResults } from '../lib/more';
 import { latestTeamOfWeek } from '../lib/more3';
 import { useMyPlayer } from './MyPlayer';
+import { useAuth } from '../lib/auth';
+import { useTr } from '../lib/lang';
+import { useMatchDay } from '../pages/Today';
+import { isOpen, seasonTotals, tcode } from '../lib/games';
 import { Avatar, PlayerLink, Section, TeamBadge, More } from './ui';
 
 // ---------- shortcuts: 8 big tiles + a scrolling row of everything else ----------
@@ -15,16 +19,18 @@ const CHIPS: [string, string][] = [['/my-team', '🙋 My Team'], ['/finale', '�
   ['/captains', '👑 Captains'], ['/trophy-cabinets', '🏆 Trophy cabinets'], ['/hall-of-fame', '🏛️ Hall of Fame'], ['/records', '📜 Records'], ['/umpires', '🧑‍⚖️ Umpire duties'],
   ['/awards', '🎖️ Awards race'], ['/auction-center', '🔨 Auction'], ['/rules', '📘 Rule Book'], ['/whats-new', '✨ What\'s new']];
 export function Shortcuts({ pickClose }: { pickClose?: string | null }) {
+  const t = useTr();
   return <div className="space-y-2">
     <div className="grid grid-cols-4 gap-2">{TILES.map(([to, i, l], k) => <Link key={to} to={to} className={`card relative flex flex-col items-center gap-0.5 py-2.5 text-center transition hover:border-gold/60 ${k === 0 ? 'border-gold/50 bg-gold/10' : ''}`}>
-      <span className="text-[22px] leading-none">{i}</span><b className="text-[11.5px] leading-tight">{l}</b>
+      <span className="text-[22px] leading-none">{i}</span><b className="text-[11.5px] leading-tight">{t(l)}</b>
       {to === '/playoff-picks' && pickClose && <span className="absolute -top-1.5 right-1 rounded-full bg-gold px-1.5 text-[9.5px] font-extrabold text-[#1a1203]">{pickClose}</span>}</Link>)}</div>
     <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0">{CHIPS.map(([to, l]) => <Link key={to} to={to} className="chip shrink-0 !h-8 !text-[12.5px] hover:border-gold/60">{l}</Link>)}</div>
   </div>;
 }
 
 // ---------- for you: the linked player's own corner ----------
-export function ForYou({ tour, table }: { tour: any; table: any[] }) {
+function PlayerCorner({ tour, table }: { tour: any; table: any[] }) {
+  const t = useTr();
   const { M, fixtures } = useData(); const { p } = useMyPlayer();
   const D = useMemo(() => {
     if (!M || !p) return null;
@@ -40,8 +46,8 @@ export function ForYou({ tour, table }: { tour: any; table: any[] }) {
   }, [M, p, fixtures, tour, table]);
   if (!p || !D) return null;
   const mv = (d: number | null) => d == null ? <span className="text-sky-400">new</span> : d > 0 ? <span className="text-pitch">▲{d}</span> : d < 0 ? <span className="text-red">▼{-d}</span> : <span className="text-mute">–</span>;
-  return <Link to={`/players/${p.slug}`} className="card block p-3.5 hover:border-gold/50">
-    <div className="flex items-center gap-3"><Avatar p={p} size={46} /><div className="min-w-0 flex-1"><div className="text-[10.5px] font-bold uppercase tracking-wider text-gold">For you</div>
+  return <Link to={`/players/${p.slug}`} className="block rounded-xl hover:bg-card2/40">
+    <div className="flex items-center gap-3"><Avatar p={p} size={46} /><div className="min-w-0 flex-1"><div className="text-[10.5px] font-bold uppercase tracking-wider text-gold">{t('For you')}</div>
       <b className="block truncate text-[15px]">{p.name}{D.team ? <span className="font-normal text-mute"> · {D.team.code}{D.pos >= 0 ? ` (#${D.pos + 1} in the table)` : ''}</span> : null}</b></div><span className="text-gold">›</span></div>
     <div className="mt-2.5 grid grid-cols-4 gap-1.5 text-center">
       {[['Matches', String(D.n)], ['Runs', String(D.runs)], ['Wickets', String(D.wk)]].map(([l, v]) => <div key={l} className="rounded-lg bg-card2/60 py-1.5"><div className="score text-[20px] text-ink">{v}</div><div className="text-[10px] text-mute">{l} this season</div></div>)}
@@ -94,3 +100,40 @@ export function MiniResults({ list }: { list: any[] }) {
     </Link>; })}</div>;
 }
 export { PlayerLink };
+
+// ---------- your games: picks for the next match day and leaderboard positions (every signed-in member) ----------
+function GamesCorner() {
+  const { G, day, status } = useMatchDay();
+  const B = useMemo(() => {
+    if (!G) return null;
+    const { pred, fan } = seasonTotals(G.ix, G.gp, G.gf);
+    const by = new Map<string, { me: boolean; pts: number }>();
+    [pred, fan].forEach(L => L.forEach((r, i) => { const o = by.get(r.who) || { me: !!r.me, pts: 0 }; o.pts += Math.round(100 * (L.length - i) / L.length); by.set(r.who, o); }));
+    const fos = [...by.values()].sort((a, b) => b.pts - a.pts);
+    const at = (L: any[]) => { const i = L.findIndex(r => r.me); return i < 0 ? null : { r: i + 1, n: L.length }; };
+    return { p: at(pred), f: at(fan), s: at(fos) };
+  }, [G]);
+  if (!G || !day) return null;
+  const ms = day.ms.filter(isOpen);
+  return <div className="space-y-2">
+    {ms.length > 0 && <Link to="/today" className="block rounded-xl bg-card2/60 p-2.5 hover:bg-card2">
+      <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-mute"><span>{day.today ? '🏏 Today\'s picks' : `🗓️ Next match day · ${dfmt(day.d, false)}`}</span><span className="text-gold">Open ›</span></div>
+      {ms.map(m => { const st = status(m); return <div key={m.match_id} className="flex items-center gap-2 py-0.5 text-[12.5px]">
+        <span className="min-w-0 flex-1 truncate font-semibold">{tcode(G.ix, m.team_a)} v {tcode(G.ix, m.team_b)}</span>
+        <span className={st.pick ? 'text-pitch' : 'text-red'}>{st.pick ? '✅' : '❌'} Prediction</span>
+        <span className={st.teams ? 'text-pitch' : 'text-red'}>{st.teams ? '✅' : '❌'} Fantasy</span></div>; })}
+      {ms.some(m => !status(m).ready) && <div className="mt-1 text-[11.5px] font-semibold text-gold">Tap to finish before the lock (30 min before the start)</div>}
+    </Link>}
+    {B && (B.p || B.f || B.s) && <Link to="/play?tab=board" className="grid grid-cols-3 gap-1.5 text-center">
+      {([['🎯 Predictions', B.p], ['⭐ Fantasy', B.f], ['🏅 Fan of Season', B.s]] as const).map(([l, x]) => <div key={l} className="rounded-xl bg-card2/60 py-1.5 hover:bg-card2"><div className="score text-[20px] text-gold">{x ? `#${x.r}` : '–'}</div><div className="text-[10px] leading-tight text-mute">{l}{x ? ` · of ${x.n}` : ''}</div></div>)}
+    </Link>}
+  </div>;
+}
+export function ForYou({ tour, table }: { tour: any; table: any[] }) {
+  const { p } = useMyPlayer(); const { session } = useAuth();
+  if (!session) return null;
+  return <div className="card space-y-2.5 p-3.5">
+    {p ? <PlayerCorner tour={tour} table={table} /> : <div className="text-[10.5px] font-bold uppercase tracking-wider text-gold">For you · your games</div>}
+    <GamesCorner />
+  </div>;
+}

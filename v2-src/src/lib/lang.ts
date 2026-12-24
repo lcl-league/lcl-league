@@ -32,6 +32,7 @@ const ML: Record<string, string> = {
   "What's new": 'പുതിയവ', 'Admin guide': 'അഡ്മിൻ ഗൈഡ്', 'More': 'കൂടുതൽ', 'Auction': 'ലേലം',
   'Season guide': 'സീസൺ ഗൈഡ്', 'Fan of the Season': 'സീസണിലെ മികച്ച ആരാധകൻ', 'Page usage': 'പേജ് ഉപയോഗം',
   'Trophy cabinets': 'ട്രോഫി കാബിനറ്റുകൾ', 'Prestige index': 'പ്രസ്റ്റീജ് സൂചിക', 'Trophy cabinet': 'ട്രോഫി കാബിനറ്റ്',
+  'For you': 'നിങ്ങൾക്കായി', 'This week': 'ഈ ആഴ്ച', 'Coming up': 'വരാനിരിക്കുന്നവ', 'Season links': 'സീസൺ ലിങ്കുകൾ', 'Record watch': 'റെക്കോർഡ് നിരീക്ഷണം', 'On fire': 'മിന്നും ഫോമിൽ', 'Quick links': 'വേഗ ലിങ്കുകൾ', 'Fixtures': 'മത്സരക്രമം', 'Scorecards': 'സ്കോർകാർഡുകൾ', 'Finished': 'കഴിഞ്ഞവ', 'In form now': 'ഇപ്പോൾ ഫോമിൽ',
 };
 export const tr = (s: any, l: Lang = getLang()): any => typeof s === 'string' && l === 'ml' && ML[s] ? ML[s] : s;
 export function useTr() { const l = useLangSetting(); return (s: any) => tr(s, l); }

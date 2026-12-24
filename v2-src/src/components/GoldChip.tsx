@@ -28,6 +28,7 @@ export default function GoldChip() {
   return <Link to="/fantasy?tab=gold" aria-label={`Gold coins: ${c4(w.coins)}`}
     className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 text-[13px] font-bold text-gold transition hover:bg-gold/20">
     <span className="text-[15px] leading-none">🪙</span><span className="tabular-nums">{(+w.coins).toFixed(2)}</span>
+    {mn && <span className="absolute inset-x-3 bottom-[3px] h-[3px] overflow-hidden rounded-full bg-gold/15" title={`${(+mn.got).toFixed(2)} of 1 gold mined — Claim appears at 1`}><span className="block h-full rounded-full bg-gold" style={{ width: `${Math.min(100, mn.got * 100)}%` }} /></span>}
   </Link>;
 }
 

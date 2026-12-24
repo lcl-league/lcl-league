@@ -14,11 +14,18 @@ const hms = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); retu
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 function teamOf(M: Model, name: string) { const n = name.toUpperCase().replace(/GAINTS/, 'GIANTS'); return [...M.teams.values()].find((t: any) => t.name.toUpperCase().replace(/GAINTS/, 'GIANTS') === n) || null; }
 
+// one load shared by everything on the page (Home's match-day banner and For you card ask at the same time); kept 60 s
+let dayCache: { s09: any; at: number; p: Promise<[Games, MyTeam[], CMine[]]> } | null = null;
+function loadDay(s09: any) {
+  if (dayCache && dayCache.s09 === s09 && Date.now() - dayCache.at < 60e3) return dayCache.p;
+  const p = loadGames(s09).then(async g => { const [t, c] = await Promise.all([fx.myTeams(g.ix).catch(() => [] as MyTeam[]), ct.mine().catch(() => [] as CMine[])]); return [g, t, c] as [Games, MyTeam[], CMine[]]; });
+  dayCache = { s09, at: Date.now(), p }; p.catch(() => { dayCache = null; }); return p;
+}
 export function useMatchDay() {
   const { s09 } = useData();
   const [G, setG] = useState<Games | null>(null), [teams, setTeams] = useState<MyTeam[]>([]), [cts, setCts] = useState<CMine[]>([]), [err, setErr] = useState('');
   useEffect(() => { if (!s09) return; let dead = false;
-    loadGames(s09).then(async g => { const [t, c] = await Promise.all([fx.myTeams(g.ix).catch(() => []), ct.mine().catch(() => [])]); if (!dead) { setG(g); setTeams(t); setCts(c); } }).catch(e => !dead && setErr(e.message));
+    loadDay(s09).then(([g, t, c]) => { if (!dead) { setG(g); setTeams(t); setCts(c); } }).catch(e => !dead && setErr(e.message));
     return () => { dead = true; }; }, [s09]);
   const day = useMemo(() => { if (!G) return null;
     const today = istDay(Date.now()), byDay = (d: string) => G.ms.filter(m => istDay(m.starts_at) === d).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
