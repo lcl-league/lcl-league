@@ -1,5 +1,6 @@
 import { LinkProfileCard } from '../components/Growth';
 import { WhatsNewCard } from './Guide';
+import { ForYou, MiniFixtures, MiniResults, Shortcuts, ThisWeek } from '../components/HomeParts';
 import { HotStreaks, RecordWatch } from '../components/Insights';
 import OffSeason from '../components/OffSeason';
 import { SponsorStrip } from '../components/Sponsors';
@@ -49,7 +50,7 @@ export default function Home() {
 
   const live = fixtures.filter((f: any) => f.status === 'live');
   const up = fixtures.filter((f: any) => f.status === 'upcoming').slice(0, 6);
-  const awaiting = fixtures.filter((f: any) => f.status === 'awaiting').slice(-2);
+  const awaiting = fixtures.filter((f: any) => f.status === 'awaiting');
   const recent = M.matches.slice(-6).reverse();
   // the next match day: every match of that day (live ones first), so a double-header shows both
   const nextDay = up[0]?.date;
@@ -60,10 +61,12 @@ export default function Home() {
   const trend = trending.length ? trending : (cards ? cards.rows.slice(0, 8) : []);
   const tours = toursByDate(M).filter((t: any) => t.tier === 1).slice(0, 4);
   const today = [...(celebrations || []).filter((c: any) => c.md === md), ...extra].filter((c: any, i: number, a: any[]) => a.findIndex(x => x.t === c.t && String(x.n).toLowerCase() === String(c.n).toLowerCase()) === i);
+  const ko = fixtures.find((f: any) => f.status === 'upcoming' && /semi|final|eliminator|qualifier/i.test(f.title || ''));
+  const pickClose = ko ? `till ${dfmt(ko.date, false)}` : null;
   const hello = profile?.full_name ? profile.full_name.split(' ')[0] : 'legend';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <InstallBanner />
       <AuctionLiveBanner />
       <WhatsNewCard />
@@ -71,8 +74,8 @@ export default function Home() {
       <OffSeason />
       {/* games: one tap from the home page */}
       <MatchDayBanner />
-      <div className="grid grid-cols-4 gap-2">{([['/today', '🏏', 'Match Day'], ['/fantasy?tab=gold', '🪙', 'Gold'], ['/fantasy', '⭐', 'Fantasy'], ['/play', '🎯', 'Predict']] as const).map(([to, i, l], k) =>
-        <Link key={to} to={to} className={`card flex flex-col items-center gap-0.5 py-2.5 text-center transition hover:border-gold/60 ${k < 2 ? 'border-gold/50 bg-gold/10' : ''}`}><span className="text-[22px] leading-none">{i}</span><b className="text-[12px]">{l}</b></Link>)}</div>
+      <Shortcuts pickClose={pickClose} />
+      <ForYou tour={tour} table={table} />
       {/* featured banner */}
       <section className="relative overflow-hidden rounded-3xl hero-navy p-5 sm:p-8 shadow-glass">
         <Pitchlines />
@@ -117,14 +120,16 @@ export default function Home() {
 
       {awaiting.length > 0 && <Section title="Waiting for scorecards" eyebrow="Finished"><div className="grid gap-3 md:grid-cols-2">{awaiting.map((f: any) => <FixtureCard key={f.id} f={f} />)}</div></Section>}
 
-      <Section title="Upcoming matches" eyebrow="Fixtures" action={<More to="/matches?view=upcoming" />}>
-        {up.length ? <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 xl:grid-cols-3">{up.map((f: any) => <div key={f.id} className="min-w-[86%] snap-start sm:min-w-0"><FixtureCard f={f} /></div>)}</div>
-          : <Empty title="No fixtures scheduled right now" icon="📅">New fixtures appear here as soon as the league publishes them.</Empty>}
-      </Section>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section title="Coming up" eyebrow="Fixtures" action={<More to="/calendar">Calendar</More>}>
+          {up.length ? <MiniFixtures list={up.slice(0, 5)} /> : <Empty title="No fixtures scheduled right now" icon="📅">New fixtures appear here as soon as the league publishes them.</Empty>}
+        </Section>
+        <Section title="Recent results" eyebrow="Scorecards" action={<More to="/matches?view=results" />}>
+          <MiniResults list={recent.slice(0, 4)} />
+        </Section>
+      </div>
 
-      <Section title="Recent results" eyebrow="Scorecards" action={<More to="/matches?view=results" />}>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 stagger">{recent.map((m: any) => <MatchCard key={m.id} m={m} />)}</div>
-      </Section>
+      <ThisWeek />
 
       {/* middle: season leaders + table */}
       <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
@@ -142,7 +147,7 @@ export default function Home() {
         )}
         <div className="space-y-6">
           <Link to="/finale" className="card flex items-center gap-3 p-3 hover:bg-card2"><span className="text-[22px]">🏆</span><span className="min-w-0 flex-1"><b className="block text-[14px]">{tour?._champ ? `${tour._champ.name} are the champions!` : 'Road to the Final'}</b><span className="block text-[12px] text-sub">{tour?._champ ? 'Champions, season awards and team of the tournament' : 'Playoff bracket, race for the top 4 and the final countdown'}</span></span><span className="text-gold">›</span></Link>
-          <Link to="/awards" className="card flex items-center gap-3 border-gold/40 bg-gold/10 p-3 hover:bg-gold/15"><span className="text-[22px]">🏆</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Season Awards Race</b><span className="block text-[12px] text-sub">Orange Cap, Purple Cap, MVP, best fielder and more</span></span><span className="text-gold">›</span></Link>
+          <Link to="/awards" className="card flex items-center gap-3 border-gold/40 bg-gold/10 p-3 hover:bg-gold/15"><span className="text-[22px]">🏆</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Season Awards Race</b><span className="block text-[12px] text-sub">Orange Cap, Purple Cap, MVP, Most Sixes and more</span></span><span className="text-gold">›</span></Link>
           <Link to="/week" className="card flex items-center gap-3 p-3 hover:bg-card2"><span className="text-[22px]">🗓️</span><span className="min-w-0 flex-1"><b className="block text-[14px]">Weekly Roundup</b><span className="block text-[12px] text-sub">Player of the Week, Team of the Week, table movers and all results</span></span><span className="text-gold">›</span></Link>
           <Leaders title="Top run scorers" rows={L.runs.slice(0, 5)} val={(r: any) => r.bat.r} sub={(r: any) => `${r.bat.inn} inns · SR ${r.bat.sr ? r.bat.sr.toFixed(0) : '–'}`} icon={<Flame size={16} className="text-gold" />} />
           <Leaders title="Leading wicket-takers" rows={L.wkts.slice(0, 5)} val={(r: any) => r.bowl.w} sub={(r: any) => `Econ ${r.bowl.econ ? r.bowl.econ.toFixed(2) : '–'} · best ${r.bowl.bw}/${r.bowl.br}`} icon={<Zap size={16} className="text-blue" />} />
@@ -182,13 +187,8 @@ export default function Home() {
           {news.length ? <div className="space-y-3">{[...news].reverse().slice(0, 3).map((n: any) => <Link key={n.id} to={`/news#${n.id}`} className="card card-pad block hover:border-gold/50"><div className="text-[11px] font-semibold uppercase tracking-wider text-gold">{dfmt(n.d)}</div><div className="mt-1 font-semibold">{n.title}</div><p className="mt-1 line-clamp-2 text-[13px] text-mute">{n.lead}</p></Link>)}</div>
             : <Empty title="No news yet" icon="📰" />}
         </Section>
-        <Section title="Featured tournaments" eyebrow="Top tier" action={<More to="/tournaments" />}>
-          <div className="grid gap-3 sm:grid-cols-2">{tours.map((t: any) => <Link key={t.key} to={`/tournaments/${t.key}`} className="card card-pad block hover:border-gold/50">
-            <div className="flex items-center gap-2 text-[11px] text-mute"><Trophy size={13} className="text-gold" />{t.category === 'Domestic' ? (t.league || 'League') : 'International'}</div>
-            <div className="mt-1 font-disp text-[20px] font-bold uppercase leading-tight">{t.name}</div>
-            <div className="mt-1 text-[12px] text-mute">{t.matches.length} matches · last {dfmt(lastDate(t))}</div>
-            {t._champ && <div className="mt-2 text-[12.5px] font-semibold text-gold">🏆 {t._champ.name}</div>}
-          </Link>)}</div>
+        <Section title="Season links" eyebrow="Quick links">
+          <div className="grid gap-2">{([['/finale', '🏟️', 'What each team needs', 'Exact results each team needs for the top 4'], ['/playoff-picks', '🏆', 'Playoff picks', 'Pick the finalists and the champion — up to 45 Gold'], ['/season-guide', '📖', 'Season guide', 'Captains, squads and players to watch'], ['/trophy-cabinets', '🏆', 'Trophy cabinets', 'Every team\'s titles and runner-up finishes']] as const).map(([to, i, t, d]) => <Link key={to} to={to} className="card flex items-center gap-3 p-3 hover:bg-card2"><span className="text-[22px]">{i}</span><span className="min-w-0 flex-1"><b className="block text-[14px]">{t}</b><span className="block text-[12px] text-mute">{d}</span></span><span className="text-gold">›</span></Link>)}</div>
         </Section>
       </div>
       <HotStreaks />
