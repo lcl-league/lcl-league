@@ -32,6 +32,10 @@ const ML: Record<string, string> = {
   "What's new": 'പുതിയവ', 'Admin guide': 'അഡ്മിൻ ഗൈഡ്', 'More': 'കൂടുതൽ', 'Auction': 'ലേലം',
   'Season guide': 'സീസൺ ഗൈഡ്', 'Fan of the Season': 'സീസണിലെ മികച്ച ആരാധകൻ', 'Page usage': 'പേജ് ഉപയോഗം',
   'Trophy cabinets': 'ട്രോഫി കാബിനറ്റുകൾ', 'Prestige index': 'പ്രസ്റ്റീജ് സൂചിക', 'Trophy cabinet': 'ട്രോഫി കാബിനറ്റ്',
+  'Challenge Arena': 'ചലഞ്ച് അരീന', '💬 Chat': '💬 ചാറ്റ്', '⚔️ Challenges': '⚔️ ചലഞ്ചുകൾ', '➕ Create': '➕ ഉണ്ടാക്കുക', '🏆 Leaderboard': '🏆 ലീഡർബോർഡ്', '👥 Rivalries': '👥 വൈരങ്ങൾ', '📜 My history': '📜 എന്റെ ചരിത്രം', '📘 Rules': '📘 നിയമങ്ങൾ',
+  'This month': 'ഈ മാസം', 'All time': 'എല്ലാ കാലത്തും', '🛡️ Fan wars': '🛡️ ഫാൻ വാർ', '👑 Champions': '👑 ചാമ്പ്യന്മാർ', '🎯 Open challenge': '🎯 ഓപ്പൺ ചലഞ്ച്', 'Accept challenge': 'ചലഞ്ച് സ്വീകരിക്കുക',
+  'Back': 'പിന്തുണയ്ക്കുക', 'Rematch': 'റീമാച്ച്', 'Double or nothing': 'ഡബിൾ ഓർ നതിംഗ്', 'Result poster': 'ഫല പോസ്റ്റർ', 'Discussion': 'ചർച്ച', 'Quick poll': 'പെട്ടെന്നുള്ള വോട്ടെടുപ്പ്', 'Stickers': 'സ്റ്റിക്കറുകൾ',
+  'Mute this room': 'ഈ റൂം നിശബ്ദമാക്കുക', 'Unmute this room': 'റൂം ശബ്ദം തിരികെ', 'Challenge of the match': 'മത്സരത്തിലെ ചലഞ്ച്', 'Challenge of the week': 'ആഴ്ചയിലെ ചലഞ്ച്', 'My badges': 'എന്റെ ബാഡ്ജുകൾ',
   'For you': 'നിങ്ങൾക്കായി', 'This week': 'ഈ ആഴ്ച', 'Coming up': 'വരാനിരിക്കുന്നവ', 'Season links': 'സീസൺ ലിങ്കുകൾ', 'Record watch': 'റെക്കോർഡ് നിരീക്ഷണം', 'On fire': 'മിന്നും ഫോമിൽ', 'Quick links': 'വേഗ ലിങ്കുകൾ', 'Fixtures': 'മത്സരക്രമം', 'Scorecards': 'സ്കോർകാർഡുകൾ', 'Finished': 'കഴിഞ്ഞവ', 'In form now': 'ഇപ്പോൾ ഫോമിൽ',
 };
 export const tr = (s: any, l: Lang = getLang()): any => typeof s === 'string' && l === 'ml' && ML[s] ? ML[s] : s;

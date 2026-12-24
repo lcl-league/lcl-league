@@ -92,3 +92,23 @@ export async function arenaWeekPoster(w: any) {
   x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'Join in: Menu → 🔥 Challenge Arena · LCL website', 1290);
   return posterBlob(c);
 }
+
+// one finished Challenge Arena challenge as a share poster
+export async function arenaResultPoster(c: any) {
+  const nice = (s: string) => String(s || '').toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase()).replace(/ Lcl\b/g, '').trim();
+  const [cv, x] = await posterBase();
+  const glow = x.createRadialGradient(W / 2, 640, 40, W / 2, 640, 560); glow.addColorStop(0, 'rgba(245,185,66,.45)'); glow.addColorStop(1, 'rgba(245,185,66,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, 1200);
+  x.fillStyle = '#f5b942'; x.font = '700 36px Inter, sans-serif'; posterCenter(x, `🔥 CHALLENGE ARENA${(c.stake || 1) > 1 ? ' · 🎲 DOUBLE OR NOTHING' : ''}`, 300);
+  const pl = c.kind !== 'team';
+  const a = pl ? nice(c.creator_name) : nice(c.team), b = pl ? nice(c.opponent_name) : nice(c.team === c.team_a ? c.team_b : c.team_a);
+  x.fillStyle = '#fff'; posterFit(x, `${a}  ⚔️  ${b}`, W - 140, 64, 800, 'Inter, sans-serif'); posterCenter(x, `${a}  ⚔️  ${b}`, 400);
+  x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.roundRect?.(90, 460, W - 180, 170, 26); x.fill();
+  x.fillStyle = '#fff'; posterFit(x, `“${c.statement}”`, W - 240, 46, 700, 'Inter, sans-serif'); posterCenter(x, `“${c.statement}”`, 562);
+  x.font = '200px serif'; posterCenter(x, '🏆', 860);
+  const win = pl ? `${nice(c.winner_name)} WINS!` : c.outcome ? `${a} WON` : `${b} WON`;
+  x.fillStyle = '#f5b942'; posterFit(x, win.toUpperCase(), W - 140, 100); posterCenter(x, win.toUpperCase(), 1010);
+  if (c.actual?.text) { x.fillStyle = 'rgba(255,255,255,.85)'; posterFit(x, `Actual: ${c.actual.text}`, W - 200, 38, 600, 'Inter, sans-serif'); posterCenter(x, `Actual: ${c.actual.text}`, 1090); }
+  x.fillStyle = 'rgba(255,255,255,.65)'; x.font = '600 32px Inter, sans-serif'; posterCenter(x, `🏏 ${nice(c.team_a)} v ${nice(c.team_b)} · ❤️ ${c.sup_a} v ${c.sup_b} 🔥`, 1160);
+  x.fillStyle = 'rgba(255,255,255,.5)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'Just for fun — no money · lcl-league.github.io', 1290);
+  return posterBlob(cv);
+}

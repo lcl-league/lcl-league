@@ -8,7 +8,9 @@ const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Err
 export const missing = (m: string) => /function|schema cache|does not exist/i.test(m || '');
 
 export type Msg = { id: number; user: string; name: string; key: string | null; body: string | null; deleted: boolean; at: string; mine: boolean;
-  reply: { id: number; name: string; body: string | null } | null; reacts: Record<string, number>; my_reacts: string[]; pending?: boolean; failed?: boolean };
+  reply: { id: number; name: string; body: string | null } | null; reacts: Record<string, number>; my_reacts: string[]; pending?: boolean; failed?: boolean;
+  muted?: boolean; poll?: Poll | null };
+export type Poll = { id: number; q: string; options: string[]; counts: Record<string, number>; mine: number | null; closes_at: string | null };
 export type Room = { room: string; title: string; kind: string; at: string | null; last: { id: number; body: string; name: string; at: string } | null; unread: number };
 export type Ch = { id: number; kind: 'player' | 'h2h' | 'team_total' | 'team' | 'custom'; status: string; statement: string;
   creator: string; creator_name: string; creator_key: string | null; opponent: string | null; opponent_name: string | null; opponent_key: string | null;
@@ -16,7 +18,8 @@ export type Ch = { id: number; kind: 'player' | 'h2h' | 'team_total' | 'team' | 
   metric: string | null; op: string | null; val: number | null; closes_at: string; created_at: string;
   outcome: boolean | null; actual: { text?: string; value?: number; value2?: number; result?: string } | null; winner: string | null; winner_name: string | null; void_reason: string | null; settled_at: string | null;
   sup_a: number; sup_b: number; comments: number; my_side: 'a' | 'b' | null; me: 'creator' | 'opponent' | null; heat?: number;
-  starts_at?: string; supporters?: { side: 'a' | 'b'; name: string; key: string | null }[]; points?: { name: string; points: number; reason: string }[] };
+  starts_at?: string; supporters?: { side: 'a' | 'b'; name: string; key: string | null }[]; points?: { name: string; points: number; reason: string }[];
+  open?: boolean; stake?: number; rematch_of?: number | null; pinned?: boolean };
 export type BoardRow = { user: string; name: string; key: string | null; played: number; won: number; lost: number; predicted: number; made: number; support: number; streak: number; best: number; points: number };
 export type Rival = { a: string; b: string; a_name: string; b_name: string; a_key: string | null; b_key: string | null; total: number; a_wins: number; b_wins: number; active: number; last_winner: string | null; last_at: string; mine: boolean };
 export type Opts = { matches: { match_id: string; team_a: string; team_b: string; starts_at: string; title: string }[]; members: { id: string; name: string; key: string | null; team: string | null }[] };
@@ -81,6 +84,13 @@ export const arena = {
     const iv = setInterval(emit, 2000); let last = 0;
     return { typing: () => { const n = Date.now(); if (n - last > 2500) { last = n; ch.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, name: me.name } }); } }, off: () => { clearInterval(iv); sb.removeChannel(ch); } };
   },
+  async pollCreate(room: string, q: string, options: string[], hours = 24): Promise<number> { if (TEST) return 1; return ok<number>(await sb.rpc('arena_poll_create', { p_room: room, p_q: q, p_options: options, p_hours: hours })); },
+  async pollVote(id: number, opt: number) { if (TEST) return; ok(await sb.rpc('arena_poll_vote', { p_poll: id, p_opt: opt })); },
+  async mute(target: string, on: boolean) { if (TEST) return; ok(await sb.rpc('arena_mute', { p_target: target, p_on: on })); },
+  async mutes(): Promise<{ target: string; name: string | null }[]> { if (TEST) return []; const r = await sb.rpc('arena_mutes_mine'); return r.error ? [] : (r.data as any) || []; },
+  async fanwars(month?: string): Promise<{ team: string; points: number; fans: number; top: string | null }[]> { if (TEST) return [{ team: 'ROYAL CHALLENGERS BANGALORE', points: 60, fans: 3, top: 'Fahad Lcl' }, { team: 'MUMBAI INDIANS', points: 25, fans: 2, top: 'Sreeraj' }]; return ok<any>(await sb.rpc('arena_fanwars', { p_month: month ?? null })) || []; },
+  async boardMonth(month: string): Promise<{ user: string; name: string; key: string | null; points: number; won: number; played: number; predicted: number }[]> { if (TEST) return [{ user: 't', name: 'Fahad Lcl', key: 'fahad lcl', points: 30, won: 2, played: 2, predicted: 0 }]; return ok<any>(await sb.rpc('arena_board_month', { p_month: month })) || []; },
+  async champions(): Promise<{ month: string; user: string; name: string; key: string | null; points: number }[]> { if (TEST) return [{ month: '2026-11', user: 't', name: 'Fahad Lcl', key: 'fahad lcl', points: 30 }]; const r = await sb.rpc('arena_champions'); return r.error ? [] : (r.data as any) || []; },
   async welcome(): Promise<string | null> { if (TEST) return '👋 Welcome to the LCL Challenge Arena! Keep it friendly.'; const r = await sb.rpc('arena_welcome'); return r.error ? null : (r.data as any); },
   async week(): Promise<any | null> { if (TEST) return { challenges: 6, decided: 4, messages: 40, top: { name: 'Fahad Lcl', points: 20 }, upset: { statement: 'Sreeraj will score fewer than 20 runs', winner: 'Sreeraj', for: 2, against: 7 }, rivalry: { a: 'Fahad Lcl', b: 'Sreeraj', n: 2 } }; const r = await sb.rpc('arena_week_get'); return r.error ? null : r.data; },
   async adminWelcome(t: string) { if (TEST) return; ok(await sb.rpc('arena_admin_welcome', { p_text: t })); },
@@ -107,9 +117,9 @@ export const opWord = (op: string | null) => ({ gt: 'more than', gte: 'at least'
 export const left = (iso: string) => { const ms = Date.parse(iso) - Date.now(); if (ms <= 0) return 'closed'; const m = Math.round(ms / 6e4); if (m < 60) return `${m} min left`; const h = Math.floor(m / 60); if (h < 48) return `${h} h ${m % 60} min left`; return `${Math.floor(h / 24)} days left`; };
 
 export const BADGES: Record<string, [string, string]> = {
-  starter: ['⚔️', 'First challenge thrown'],
+  champion: ['👑', 'Monthly Arena champion'], starter: ['⚔️', 'First challenge thrown'],
   first: ['🥇', 'First challenge win'], five: ['🖐️', 'Five challenge wins'], ten: ['🔟', 'Ten challenge wins'],
-  predictor: ['🎯', 'Prediction expert (10 right picks)'], rival: ['👑', 'Rivalry champion'], unbeaten: ['🔥', 'Unbeaten — 5 wins in a row']
+  predictor: ['🎯', 'Prediction expert (10 right picks)'], rival: ['🤼', 'Rivalry champion'], unbeaten: ['🔥', 'Unbeaten — 5 wins in a row']
 };
 
 // quick challenge ideas for a match, from this season's scorecards (s09.json results): who is in form
@@ -138,3 +148,13 @@ export function ideasFor(s09: any, a: string, b: string): Idea[] {
   if (ba && bb) out.push({ label: `⚔️ ${nm(ba.name)} will outscore ${nm(bb.name)}`, fill: { type: 'h2h', player: ba.id, player2: bb.id, h2h: 'runs' } });
   return out;
 }
+
+// cricket sticker pack: sent as ':stk:<name>' and drawn here (the database only accepts these names)
+export const STICKERS: Record<string, [string, string]> = {
+  howzat: ['🙋', 'HOWZAT!'], six: ['💥', 'SIX!'], four: ['🏏', 'FOUR!'], bowled: ['🎯', 'BOWLED!'], duck: ['🦆', 'DUCK!'], catch: ['🧤', 'WHAT A CATCH!'],
+  wicket: ['☝️', 'OUT!'], century: ['💯', 'CENTURY!'], fifty: ['5️⃣0️⃣', 'FIFTY!'], appeal: ['📢', 'APPEAL!'], dropped: ['🤦', 'DROPPED!'], umpire: ['🧑‍⚖️', 'UMPIRE!?'],
+  trophy: ['🏆', 'CHAMPIONS!'], fire: ['🔥', 'ON FIRE!'], clap: ['👏', 'WELL PLAYED!']
+};
+export const sticker = (body: string | null) => { const m = /^:stk:([a-z]+)$/.exec(body || ''); return m && STICKERS[m[1]] ? STICKERS[m[1]] : null; };
+export const thisMonth = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 7);
+export const monthName = (m: string) => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
