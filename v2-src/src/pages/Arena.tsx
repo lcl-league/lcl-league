@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Flag, Loader2, Share2 } from 'lucide-react';
-import { arena, left, missing, nice, opWord, shareChallenge, STATUS, useArenaCan, type BoardRow, type Ch, type Opts, type Rival, type Room } from '../lib/arena';
+import { arena, BADGES, left, missing, nice, opWord, shareChallenge, STATUS, useArenaCan, type BoardRow, type Ch, type Opts, type Rival, type Room } from '../lib/arena';
 import { LCL, P, useData } from '../lib/data';
 import { Avatar, Empty, Loading, PageHead, Section, Seg } from '../components/ui';
 import ArenaChat from '../components/ArenaChat';
@@ -56,17 +56,36 @@ function ChatTab() {
 
 function Feed({ mine = false }: { mine?: boolean }) {
   const [f, setF] = useState(mine ? 'mine' : 'all'), [list, setList] = useState<Ch[] | null>(null), [err, setErr] = useState(''), [more, setMore] = useState(true), [waiting, setWaiting] = useState<Ch[]>([]);
+  const [q, setQ] = useState(''), [hits, setHits] = useState<Ch[] | null>(null), [hl, setHl] = useState<{ matches: Ch[]; week: Ch | null } | null>(null);
   useEffect(() => { setList(null); arena.feed(f).then(x => { setList(x); setMore(x.length >= 20); }).catch(e => setErr(e.message)); arena.feed('pending').then(setWaiting).catch(() => { }); }, [f]);
+  useEffect(() => { if (!mine) arena.highlights().then(setHl).catch(() => { }); }, [mine]);
+  useEffect(() => { if (q.trim().length < 2) { setHits(null); return; } const t = setTimeout(() => arena.search(q.trim()).then(setHits).catch(e => setErr(e.message)), 350); return () => clearTimeout(t); }, [q]);
   const next = async () => { if (!list?.length) return; const x = await arena.feed(f, list[list.length - 1].id); setMore(x.length >= 20); setList([...list, ...x]); };
   const opts: [string, string][] = mine ? [['mine', 'All mine'], ['done', 'Finished']] : [['all', 'All'], ['active', 'Active'], ['trending', '🔥 Trending'], ['team', 'Team'], ['mine', 'Mine'], ['done', 'Completed']];
   return <div className="space-y-3">
     {!mine && waiting.length > 0 && <div className="card border-gold/50 bg-gold/10 p-3"><b className="text-[14px]">⚔️ {waiting.length} challenge{waiting.length > 1 ? 's' : ''} waiting for your answer</b>
       <div className="mt-2 space-y-2">{waiting.map(c => <Link key={c.id} to={`/arena/c/${c.id}`} className="block rounded-xl bg-card px-3 py-2 text-[13px]"><b>{nice(c.creator_name)}</b>: “{c.statement}” · <span className="text-gold">Answer ›</span></Link>)}</div></div>}
-    <Seg label="Show" value={f} onChange={setF} options={opts} />
-    {err && <p className="text-red">{missing(err) ? 'Run supabase/arena.sql first.' : err}</p>}
-    {list === null ? <Loading /> : !list.length ? <Empty title={f === 'trending' ? 'Nothing trending yet' : 'No challenges here yet'} icon="⚔️"><Link to="/arena?tab=create" className="btn-gold mt-3 inline-flex">➕ Create a challenge</Link></Empty>
+    {!mine && <input className="input" placeholder="🔎 Search by member, player, team or words" value={q} onChange={e => setQ(e.target.value)} />}
+    {hits && <div className="space-y-2"><div className="text-[12.5px] text-mute">{hits.length} found for “{q.trim()}”</div>{hits.length ? <div className="grid gap-3 md:grid-cols-2">{hits.map(c => <ArenaCard key={c.id} c={c} />)}</div> : null}</div>}
+    {!hits && !mine && hl && (hl.week || hl.matches.length > 0) && <div className="space-y-2">
+      {hl.week && <div><div className="mb-1 text-[11.5px] font-bold uppercase tracking-wider text-gold">⭐ Challenge of the week</div><ArenaCard c={hl.week} compact /></div>}
+      {hl.matches.length > 0 && <div><div className="mb-1 text-[11.5px] font-bold uppercase tracking-wider text-gold">🏏 Challenge of the match</div><div className="grid gap-2 md:grid-cols-2">{hl.matches.slice(0, 4).map(c => <ArenaCard key={c.id} c={c} compact />)}</div></div>}
+    </div>}
+    {mine && <MyCorner />}
+    {!hits && <Seg label="Show" value={f} onChange={setF} options={opts} />}
+    {err && <p className="text-red">{missing(err) ? 'Run the Challenge Arena SQL files (12 arena.sql, 13 arena2.sql) first.' : err}</p>}
+    {hits ? null : list === null ? <Loading /> : !list.length ? <Empty title={f === 'trending' ? 'Nothing trending yet' : 'No challenges here yet'} icon="⚔️"><Link to="/arena?tab=create" className="btn-gold mt-3 inline-flex">➕ Create a challenge</Link></Empty>
       : <div className="grid gap-3 md:grid-cols-2">{list.map(c => <ArenaCard key={c.id} c={c} />)}</div>}
     {list && more && f !== 'trending' && list.length >= 20 && <button className="btn-ghost w-full" onClick={next}>Load more</button>}
+  </div>;
+}
+
+function MyCorner() {
+  const me = useAuth().session?.user?.id; const [b, setB] = useState<string[]>([]), [act, setAct] = useState<any[] | null>(null);
+  useEffect(() => { if (me) arena.badges(me).then(setB); arena.activity().then(setAct); }, [me]);
+  return <div className="space-y-3">
+    <div className="card p-3"><b className="text-[13px]">🎖️ My badges</b><div className="mt-2 flex flex-wrap gap-2">{Object.entries(BADGES).map(([k, [ic, l]]) => <span key={k} title={l} className={`rounded-full px-2.5 py-1 text-[12px] ${b.includes(k) ? 'bg-gold/20 text-ink' : 'bg-card2 text-mute opacity-60'}`}>{ic} {l}</span>)}</div></div>
+    {act && act.length > 0 && <details className="card p-3" open><summary className="cursor-pointer text-[13px] font-bold">🔔 My arena activity</summary><div className="mt-2 divide-y divide-line/60">{act.slice(0, 15).map((a, i) => <a key={i} href={a.url} className="block py-2 text-[12.5px]"><b>{a.title}</b><span className="block text-mute">{a.body}</span><span className="text-[11px] text-mute">{new Date(a.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></a>)}</div></details>}
   </div>;
 }
 

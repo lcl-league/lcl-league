@@ -11,7 +11,8 @@ const day = (s: string) => new Date(s).toLocaleDateString('en-GB', { weekday: 's
 const tm = (s: string) => new Date(s).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 export default function ArenaChat({ room, height = '62dvh', members, placeholder = 'Message…' }: { room: string; height?: string; members?: Opts['members']; placeholder?: string }) {
-  const { M } = useData(); const { isAdmin } = useAuth();
+  const { M } = useData(); const { isAdmin, session, profile } = useAuth();
+  const [people, setPeople] = useState<{ online: string[]; typing: string[] }>({ online: [], typing: [] }); const pres = useRef<{ typing: () => void; off: () => void } | null>(null);
   const [msgs, setMsgs] = useState<Msg[] | null>(null), [err, setErr] = useState(''), [text, setText] = useState(''), [reply, setReply] = useState<Msg | null>(null);
   const [live, setLive] = useState('connecting'), [more, setMore] = useState(true), [busy, setBusy] = useState(false), [pick, setPick] = useState<number | null>(null);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -25,6 +26,7 @@ export default function ArenaChat({ room, height = '62dvh', members, placeholder
     const on = () => { setOnline(true); load(); }, offl = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', offl);
     return () => { clearInterval(iv); off(); window.removeEventListener('online', on); window.removeEventListener('offline', offl); }; }, [room, load]);
   useEffect(() => { const b = box.current; if (b && stick.current) b.scrollTop = b.scrollHeight; }, [msgs]);
+  useEffect(() => { const id = session?.user?.id; if (!id) return; const p = arena.presence(room, { id, name: nice(profile?.full_name || 'Member') }, (online, typing) => setPeople({ online, typing })); pres.current = p; return () => { p.off(); pres.current = null; }; }, [room, session?.user?.id]);
   const older = async () => { if (!msgs?.length) return; const b = box.current, h = b?.scrollHeight || 0; const m = await arena.messages(room, msgs[0].id); setMore(m.length >= 40); stick.current = false; setMsgs(x => [...m, ...(x || [])]); requestAnimationFrame(() => { if (b) b.scrollTop = b.scrollHeight - h; }); };
   const send = async () => {
     const body = text.trim(); if (!body || busy) return;
@@ -70,11 +72,12 @@ export default function ArenaChat({ room, height = '62dvh', members, placeholder
           </div>; })}
       </>}
     </div>
+    {(people.typing.length > 0 || people.online.length > 1) && <div className="flex items-center gap-2 border-t border-line px-3 py-1 text-[11.5px] text-mute">{people.typing.length ? <span className="text-gold">✍️ {people.typing.slice(0, 2).join(', ')} {people.typing.length > 1 ? 'are' : 'is'} typing…</span> : <span title={people.online.join(', ')}><span className="mr-1 inline-block h-2 w-2 rounded-full bg-pitch" />{people.online.length} here now</span>}</div>}
     {err && <div className="flex items-start gap-2 bg-red/10 px-3 py-1.5 text-[12.5px] text-red"><span className="flex-1">{err}</span><button onClick={() => setErr('')}><X size={14} /></button></div>}
     {reply && <div className="flex items-center gap-2 border-t border-line bg-card2 px-3 py-1.5 text-[12px]"><CornerUpLeft size={13} className="text-gold" /><span className="min-w-0 flex-1 truncate">Replying to <b>{nice(reply.name)}</b>: {reply.body}</span><button onClick={() => setReply(null)}><X size={14} /></button></div>}
     {sugg.length > 0 && <div className="flex flex-wrap gap-1.5 border-t border-line px-3 py-1.5">{sugg.map(s => <button key={s.id} className="rounded-full bg-card2 px-2 py-0.5 text-[12px]" onClick={() => setText(text.replace(/@[A-Za-z0-9._]*$/, '@' + nice(s.name).replace(/\s/g, '') + ' '))}>@{nice(s.name)}</button>)}</div>}
     <div className="sticky bottom-0 flex items-end gap-2 border-t border-line bg-card p-2">
-      <textarea ref={input} rows={1} value={text} maxLength={500} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+      <textarea ref={input} rows={1} value={text} maxLength={500} onChange={e => { setText(e.target.value); pres.current?.typing(); }} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
         placeholder={placeholder} className="input max-h-28 min-h-[42px] flex-1 resize-none py-2.5 text-[14px]" />
       <button aria-label="Send" disabled={!text.trim() || busy || !online} onClick={send} className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-gold text-deep disabled:opacity-40">{busy ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}</button>
     </div>

@@ -65,6 +65,22 @@ export const arena = {
   async board(): Promise<BoardRow[]> { if (TEST) return [{ user: 't', name: 'Fahad Lcl', key: 'fahad lcl', played: 5, won: 4, lost: 1, predicted: 2, made: 6, support: 12, streak: 3, best: 3, points: 60 }, { user: 'u2', name: 'Sreeraj', key: 'sreeraj', played: 5, won: 1, lost: 4, predicted: 3, made: 2, support: 20, streak: 0, best: 1, points: 25 }]; return ok<BoardRow[]>(await sb.rpc('arena_board')) || []; },
   async rivalries(): Promise<Rival[]> { if (TEST) return [{ a: 't', b: 'u2', a_name: 'Fahad Lcl', b_name: 'Sreeraj', a_key: 'fahad lcl', b_key: 'sreeraj', total: 15, a_wins: 9, b_wins: 6, active: 2, last_winner: 'Fahad Lcl', last_at: iso(-30), mine: true }]; return ok<Rival[]>(await sb.rpc('arena_rivalries')) || []; },
   async profile(key: string): Promise<any> { if (TEST) return { linked: true, user: 'u2', name: 'Sreeraj', me: false, can: true, stats: { played: 5, won: 1, lost: 4, points: 25, streak: 0, best: 1 }, rank: 2, recent: T_CH }; const r = await sb.rpc('arena_profile', { p_key: key }); if (r.error) return null; return r.data; },
+  async search(q: string, status = '', kind = ''): Promise<Ch[]> { if (TEST) return T_CH.filter(c => (c.statement + c.creator_name + (c.opponent_name || '') + c.team_a + c.team_b).toLowerCase().includes(q.toLowerCase())); return ok<Ch[]>(await sb.rpc('arena_search', { p_q: q, p_status: status || null, p_kind: kind || null })) || []; },
+  async highlights(): Promise<{ matches: Ch[]; week: Ch | null } | null> { if (TEST) return { matches: [T_CH[0]], week: T_CH[2] }; const r = await sb.rpc('arena_highlights'); return r.error ? null : r.data as any; },
+  async activity(): Promise<{ title: string; body: string; url: string; at: string }[]> { if (TEST) return [{ title: '⚔️ Sreeraj challenged you!', body: '"Fahad will score fewer than 20 runs"', url: '#/arena/c/3', at: iso(-20) }]; const r = await sb.rpc('arena_activity'); return r.error ? [] : (r.data as any) || []; },
+  async badges(user: string): Promise<string[]> { if (TEST) return ['first', 'five', 'rival']; const r = await sb.rpc('arena_badges', { u: user }); return r.error ? [] : (r.data as any) || []; },
+  // who is in this room right now, and who is typing (Supabase Realtime presence; nothing is saved)
+  presence(room: string, me: { id: string; name: string }, on: (online: string[], typing: string[]) => void) {
+    if (TEST) { on([me.name, 'Sreeraj', 'Vipin'], []); return { typing: () => { }, off: () => { } }; }
+    const typing = new Map<string, number>(); let online: string[] = [];
+    const emit = () => { const now = Date.now(); typing.forEach((t, k) => { if (now - t > 4000) typing.delete(k); }); on(online, [...typing.keys()]); };
+    const ch = sb.channel('arena-pres:' + room, { config: { presence: { key: me.id } } });
+    ch.on('presence', { event: 'sync' }, () => { const st = ch.presenceState() as Record<string, any[]>; online = Object.values(st).map(v => v[0]?.name).filter(Boolean); emit(); })
+      .on('broadcast', { event: 'typing' }, (p: any) => { if (p?.payload?.id !== me.id) { typing.set(p.payload.name, Date.now()); emit(); } })
+      .subscribe(async (s: string) => { if (s === 'SUBSCRIBED') await ch.track({ name: me.name }); });
+    const iv = setInterval(emit, 2000); let last = 0;
+    return { typing: () => { const n = Date.now(); if (n - last > 2500) { last = n; ch.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, name: me.name } }); } }, off: () => { clearInterval(iv); sb.removeChannel(ch); } };
+  },
   async admin(): Promise<any> { if (TEST) return { settings: { audience: 'admins', chat_on: true, challenges_on: true, pts_win: 10, pts_predict: 5, pts_streak3: 10, pts_streak5: 25, blocked_words: ['fool'] }, auto: { last_run: iso(-3), last_note: 'ok · 0 decided' }, counts: { messages: 12, messages_today: 5, challenges: 3, open: 2, members: 4 }, reports: [], review: [], bans: [] }; const r = await sb.rpc('arena_admin'); if (r.error) { if (missing(r.error.message)) return { missing: true }; throw new Error(r.error.message); } return r.data; },
   async adminDo(action: string, p: any = {}) { if (TEST) return; ok(await sb.rpc('arena_admin_do', { p_action: action, p })); },
   // live: any new or changed message in this room (the room is then reloaded through arena_messages_get)
@@ -86,3 +102,8 @@ export function useArenaCan() {
 }
 export const opWord = (op: string | null) => ({ gt: 'more than', gte: 'at least', lt: 'fewer than', lte: 'no more than' } as Record<string, string>)[op || ''] || '';
 export const left = (iso: string) => { const ms = Date.parse(iso) - Date.now(); if (ms <= 0) return 'closed'; const m = Math.round(ms / 6e4); if (m < 60) return `${m} min left`; const h = Math.floor(m / 60); if (h < 48) return `${h} h ${m % 60} min left`; return `${Math.floor(h / 24)} days left`; };
+
+export const BADGES: Record<string, [string, string]> = {
+  first: ['🥇', 'First challenge win'], five: ['🖐️', 'Five challenge wins'], ten: ['🔟', 'Ten challenge wins'],
+  predictor: ['🎯', 'Prediction expert (10 right picks)'], rival: ['👑', 'Rivalry champion'], unbeaten: ['🔥', 'Unbeaten — 5 wins in a row']
+};

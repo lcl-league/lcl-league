@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { arena, nice, STATUS, useArenaCan, type BoardRow, type Ch } from '../lib/arena';
+import { arena, BADGES, nice, STATUS, useArenaCan, type BoardRow, type Ch } from '../lib/arena';
 import { Section } from './ui';
 import ArenaCard from './ArenaCard';
 
 // ⚔️ Challenge statistics on a player profile (only when the Challenge Arena is open for the viewer)
 export function ArenaProfile({ p }: { p: any }) {
-  const can = useArenaCan(); const [d, setD] = useState<any>(null);
-  useEffect(() => { if (can) arena.profile(p.key).then(setD).catch(() => setD(null)); }, [can, p.key]);
+  const can = useArenaCan(); const [d, setD] = useState<any>(null), [b, setB] = useState<string[]>([]);
+  useEffect(() => { if (can) arena.profile(p.key).then(x => { setD(x); if (x?.user) arena.badges(x.user).then(setB); }).catch(() => setD(null)); }, [can, p.key]);
   if (!can || !d || !d.linked) return null;
   const s = d.stats || {};
   const cell = (l: string, v: any) => <div className="rounded-xl bg-card2 p-2 text-center"><div className="score text-[20px]">{v ?? 0}</div><div className="text-[10.5px] font-bold uppercase tracking-wide text-mute">{l}</div></div>;
@@ -16,6 +16,7 @@ export function ArenaProfile({ p }: { p: any }) {
     <div className="card card-pad space-y-3">
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{cell('Played', s.played)}{cell('Won', s.won)}{cell('Lost', s.lost)}{cell('Win %', s.played ? Math.round(100 * s.won / s.played) + '%' : '–')}{cell('Points', s.points)}{cell('Rank', d.rank ? '#' + d.rank : '–')}</div>
       <div className="text-[12.5px] text-sub">Current streak {s.streak || 0} · best {s.best || 0}</div>
+      {b.length > 0 && <div className="flex flex-wrap gap-1.5">{b.map(k => BADGES[k] && <span key={k} className="rounded-full bg-gold/15 px-2.5 py-1 text-[12px]">{BADGES[k][0]} {BADGES[k][1]}</span>)}</div>}
       {(d.recent || []).slice(0, 3).map((c: Ch) => <ArenaCard key={c.id} c={c} compact />)}
       {!d.me && d.can && <Link to={`/arena?tab=create&vs=${d.user}&player=${encodeURIComponent(p.key)}`} className="btn-gold w-full">🔥 Challenge {nice(d.name)}</Link>}
     </div>
