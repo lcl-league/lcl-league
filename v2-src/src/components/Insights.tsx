@@ -144,21 +144,97 @@ export function TrophiesPage() {
 }
 
 // ---------------- 6. what each team needs (top 4) ----------------
-export function TopFourRace({ table, left, win }: { table: any[]; left: { a: any; b: any }[]; win: number }) {
+// For each team: the fewest wins it needs, and which other results must go its way. Works on points (ties and no-results
+// are not modelled); teams level on points are split by net run rate. Each scenario is checked with a small max-flow:
+// every remaining match gives a win to one of its two teams, and the teams that must stay below have a cap on wins.
+type G = { a: any; b: any; d?: string; waiting?: boolean };
+function flowOk(games: G[], cap: Map<any, number>) {
+  // each game gives its win to one team; capped teams can take at most cap wins (augmenting paths, Kuhn style)
+  const owner: any[] = new Array(games.length).fill(null), cnt = new Map<any, number>();
+  const tryG = (gi: number, seen: Set<any>): boolean => {
+    for (const t of [games[gi].a, games[gi].b]) {
+      if (!cap.has(t)) { owner[gi] = t; return true; }
+      if (seen.has(t)) continue; seen.add(t);
+      if ((cnt.get(t) || 0) < cap.get(t)!) { cnt.set(t, (cnt.get(t) || 0) + 1); owner[gi] = t; return true; }
+      for (let gj = 0; gj < games.length; gj++) if (gj !== gi && owner[gj] === t && tryG(gj, seen)) { owner[gi] = t; return true; }
+    }
+    return false;
+  };
+  for (let gi = 0; gi < games.length; gi++) if (!tryG(gi, new Set())) return null;
+  return owner;
+}
+const combos = <T,>(xs: T[], k: number): T[][] => k === 0 ? [[]] : xs.length < k ? [] : [...combos(xs.slice(1), k - 1).map(c => [xs[0], ...c]), ...combos(xs.slice(1), k)];
+type Plan = { k: number; mine: G[]; caps: { t: any; cap: number; left: G[]; loses: G[] }[] };
+// best scenario (fewest results needed from others) in which X wins exactly k of its remaining matches
+function planK(X: any, rows: any[], left: G[], win: number, strict: boolean, k: number): Plan | null {
+  const myG = left.filter(g => g.a === X || g.b === X), other = left.filter(g => g.a !== X && g.b !== X);
+  const pts = new Map(rows.map(r => [r.t, r.pts])), rivals = rows.map(r => r.t).filter(t => t !== X);
+  let best: Plan | null = null, bestCost = Infinity;
+  for (const winSet of combos(myG, k)) {
+    const lost = myG.filter(g => !winSet.includes(g)), P = pts.get(X) + k * win;
+    const forced = new Map<any, number>(); lost.forEach(g => { const o = g.a === X ? g.b : g.a; forced.set(o, (forced.get(o) || 0) + 1); });
+    for (const S of combos(rivals, Math.min(3, rivals.length))) {
+      const cap = new Map<any, number>(); let ok = true, cost = 0;
+      for (const t of rivals) { if (S.includes(t)) continue;
+        const c = Math.floor(((strict ? P - 1 : P) - pts.get(t) - (forced.get(t) || 0) * win) / win); if (c < 0) { ok = false; break; }
+        const n = other.filter(g => g.a === t || g.b === t).length; cap.set(t, Math.min(c, n)); cost += Math.max(0, n - c); }
+      if (!ok || cost >= bestCost) continue;
+      const asg = flowOk(other, cap); if (!asg) continue;
+      bestCost = cost;
+      best = { k, mine: winSet, caps: [...cap.entries()].map(([t, c]) => { const L = other.filter(g => g.a === t || g.b === t); return { t, cap: c, left: L, loses: L.filter(g => asg[other.indexOf(g)] !== t) }; }).filter(x => x.left.length > x.cap) };
+      if (cost === 0) return best;
+    }
+  }
+  return best;
+}
+const sd = (iso?: string) => { if (!iso) return ''; const x = new Date(iso + 'T00:00:00Z'); return ` (${x.getUTCDate()} ${x.toLocaleString('en', { month: 'short', timeZone: 'UTC' })})`; };
+function RaceHow({ r, rows, left, win }: { r: any; rows: any[]; left: G[]; win: number }) {
+  const S = useMemo(() => {
+    // the fewest wins that make it certain on their own, then up to two scenarios with fewer wins that need other results
+    let k = r.g, sure: { k: number; p: Plan; strict: boolean } | null = null;
+    for (; k >= 0; k--) { const a = planK(r.t, rows, left, win, true, k); if (a && !a.caps.length) sure = { k, p: a, strict: true }; else break; }
+    const out: { k: number; p: Plan; strict: boolean }[] = sure ? [sure] : [];
+    for (; k >= 0 && out.length < 3; k--) { const a = planK(r.t, rows, left, win, true, k); if (a) { out.push({ k, p: a, strict: true }); continue; }
+      const b = planK(r.t, rows, left, win, false, k); if (b) out.push({ k, p: b, strict: false }); else break; }
+    return out; }, [r, rows, left, win]);
+  const nm = (t: any) => t?.code || t?.name, vs = (t: any, g: G) => `${nm(g.a === t ? g.b : g.a)}${sd(g.d)}`;
+  if (!S.length) return <p className="mt-1 text-[12.5px] text-mute">No set of results takes them into the top 4.</p>;
+  return <div className="space-y-1.5">{S.map(({ k, p, strict }) => <div key={k + String(strict)} className="mt-1.5 rounded-xl bg-card2/60 p-2.5 text-[12.5px] leading-relaxed">
+    <b className="text-ink">{k === r.g ? (r.g ? `If ${nm(r.t)} win all ${r.g}` : 'With no matches left') : k === 0 ? `Even if ${nm(r.t)} lose all ${r.g}` : `If ${nm(r.t)} win ${k} of ${r.g}`}</b>
+    {k > 0 && k < r.g && <span className="text-mute"> (e.g. beat {p.mine.map(g => vs(r.t, g)).join(', ')})</span>}
+    {k === r.g && r.g > 0 && <span className="text-mute"> — v {p.mine.map(g => vs(r.t, g)).join(', v ')}</span>}
+    {!p.caps.length ? <div className="text-pitch">→ {strict ? 'they are in the top 4 for sure' : 'they finish level on points at worst; net run rate decides'}</div>
+      : <><div className="text-sub">→ they are in{strict ? '' : ' (level on points, then net run rate decides)'} if also:</div>
+        <ul className="list-disc pl-4 text-sub">{p.caps.map(c => { const oth = left.some(g => (g.a === c.t && g.b === r.t) || (g.b === c.t && g.a === r.t)) ? 'other ' : '', need = c.left.length - c.cap;
+          return <li key={nm(c.t)}>{c.cap === 0 ? <><b>{nm(c.t)}</b> lose {c.left.length === 1 ? `their ${oth}match` : c.left.length === 2 ? `both their ${oth}matches` : `all ${c.left.length} ${oth}matches`}: v {c.left.map(g => vs(c.t, g)).join(', v ')}</>
+            : <><b>{nm(c.t)}</b> lose at least {need} of their {c.left.length} {oth}matches — e.g. v {c.loses.slice(0, need).map(g => vs(c.t, g)).join(', v ')}</>}</li>; })}</ul></>}
+  </div>)}</div>;
+}
+export function TopFourRace({ table, left, win }: { table: any[]; left: G[]; win: number }) {
+  const rows = useMemo(() => table.map(r => ({ ...r, g: left.filter(g => g.a === r.t || g.b === r.t).length })).map(r => ({ ...r, max: r.pts + r.g * win })), [table, left, win]);
+  const ok = table.length > 4 && !left.some(g => !g.a || !g.b) && left.length <= 40;
+  // quick status from the "win all" scenario only (the detailed scenarios are worked out when "How?" is tapped)
+  const top = useMemo(() => { const m = new Map<any, { sure: Plan | null; nrr: Plan | null }>(); if (ok) rows.forEach(r => m.set(r.t, { sure: planK(r.t, rows, left, win, true, r.g), nrr: planK(r.t, rows, left, win, false, r.g) })); return m; }, [rows, left, win, ok]);
+  const [open, setOpen] = useState<string | null>(null);
   if (!table.length || table.length <= 4) return null;
-  const games = (t: any) => left.filter(g => g.a === t || g.b === t).length;
-  const rows = table.map(r => ({ ...r, g: games(r.t), max: r.pts + games(r.t) * win }));
   const status = (r: any) => {
-    const others = rows.filter(o => o !== r);
-    if (others.filter(o => o.pts > r.max).length >= 4) return { k: 'out', t: 'Out of the top 4' };
+    const others = rows.filter(o => o !== r), P = top.get(r.t);
+    if (others.filter(o => o.pts > r.max).length >= 4 || (P && !P.nrr)) return { k: 'out', t: 'Out of the top 4' };
     if (others.filter(o => o.max >= r.pts).length <= 3) return { k: 'in', t: 'Top 4 certain' };
     for (let k = 1; k <= r.g; k++) { const p = r.pts + k * win; if (others.filter(o => o.max >= p).length <= 3) return { k: 'race', t: `${k} more win${k > 1 ? 's' : ''} make${k > 1 ? '' : 's'} it certain` }; }
-    return { k: 'race', t: r.g ? 'Needs help from other results' : 'Waiting on other results' };
+    if (P?.sure) return { k: 'race', t: r.g ? `Needs to win and other results — tap How?` : 'Waiting on other results' };
+    return { k: 'race', t: 'Only level on points — net run rate would decide' };
   };
   const tone: Record<string, string> = { in: 'text-pitch', out: 'text-red', race: 'text-gold' };
   return <Section title="What each team needs" eyebrow={`${left.length} league match${left.length === 1 ? '' : 'es'} left · ${win} points a win`}>
-    <div className="card divide-y divide-line/60">{rows.map((r, i) => { const s = status(r); return <div key={r.t.code} className="flex items-center gap-2.5 px-3 py-2"><span className="w-5 text-center text-[13px] font-bold text-mute">{i + 1}</span><TeamBadge t={r.t} size={30} /><span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.t.name}</b><span className="block text-[11.5px] text-mute">{r.pts} pts · {r.g} to play · can reach {r.max}</span><span className={`block text-[12.5px] font-semibold ${tone[s.k]}`}>{s.t}</span></span></div>; })}</div>
-    <p className="mt-1 text-[11.5px] text-mute">Worked out on points only. Teams level on points are split by net run rate, so a team can also get in with fewer wins.</p>
+    <div className="card divide-y divide-line/60">{rows.map((r, i) => { const s = status(r), more = ok && s.k === 'race'; return <div key={r.t.code} className="px-3 py-2">
+      <div className="flex items-center gap-2.5"><span className="w-5 text-center text-[13px] font-bold text-mute">{i + 1}</span><TeamBadge t={r.t} size={30} />
+        <span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.t.name}</b><span className="text-[11.5px] text-mute">{r.pts} pts · {r.g} to play · can reach {r.max}</span>
+          <span className={`block text-[12.5px] font-semibold ${tone[s.k]}`}>{s.t}</span></span>
+        {more && <button className="btn-ghost btn-sm shrink-0" onClick={() => setOpen(open === r.t.code ? null : r.t.code)}>{open === r.t.code ? 'Hide' : 'How?'}</button>}</div>
+      {more && open === r.t.code && <div className="pl-7"><RaceHow r={r} rows={rows} left={left} win={win} /></div>}
+    </div>; })}</div>
+    <p className="mt-1 text-[11.5px] text-mute">"How?" shows the results each team needs: first if it wins all its matches, then with fewer wins. "e.g." is one way it can happen — other combinations can work too. Worked out on points ({win} a win); ties and no-results are not counted, and teams level on points are split by net run rate. Matches still waiting for a scorecard count as not decided yet.</p>
   </Section>;
 }
 

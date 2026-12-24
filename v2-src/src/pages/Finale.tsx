@@ -22,8 +22,10 @@ function usePlayoffs(M: Model | null, s09: any, tour: any) {
     if (!M || !s09 || !tour) return null;
     const table: any[] = LCL.pointsTable(M, tour);
     const ko = (s09.fixtures || []).filter((f: any) => /semi|final|eliminator|qualifier/i.test(f.title || '')).sort((a: any, b: any) => (a.start || '').localeCompare(b.start || ''));
-    const leftF = (s09.fixtures || []).filter((f: any) => !/semi|final|eliminator|qualifier/i.test(f.title || '') && Date.parse(f.start) > Date.now() - 4 * 36e5 && !tour.matches.some((m: any) => m.id === f.id));
-    const leagueLeft = leftF.length, left = leftF.map((f: any) => ({ a: table.find(r => r.t === teamOf(M, f.a))?.t, b: table.find(r => r.t === teamOf(M, f.b))?.t }));
+    // league matches without a scorecard yet: still to play, or played and waiting for the scorecard (result not known here)
+    const done = new Set((s09.results || []).flatMap((r: any) => r.ids || []));
+    const leftF = (s09.fixtures || []).filter((f: any) => !/semi|final|eliminator|qualifier/i.test(f.title || '') && !done.has(f.id) && !tour.matches.some((m: any) => m.id === f.id));
+    const leagueLeft = leftF.length, left = leftF.map((f: any) => ({ a: table.find(r => r.t === teamOf(M, f.a))?.t, b: table.find(r => r.t === teamOf(M, f.b))?.t, d: String(f.start || '').slice(0, 10), waiting: Date.parse(f.start) < Date.now() - 4 * 36e5 }));
     const played = (title: string) => tour.matches.find((m: any) => m._ko && norm(m.title) === norm(title)) || (/^final$/i.test(title) ? tour.matches.find((m: any) => m._final) : null);
     const side = (name: string): { t: any; projected: boolean; label: string } => {
       const tb = /table\s*(\d)/i.exec(name); if (tb) { const r = table[+tb[1] - 1]; return { t: r?.t || null, projected: leagueLeft > 0, label: name }; }
