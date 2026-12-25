@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22T17:08:53.000Z",
+ "updated": "2026-12-25T13:13:58.000Z",
  "fixtures": [
   {
    "id": "s-2026-11-05-indiaa-irelandd",
@@ -804,15 +804,6 @@
   }
  ],
  "matches": [
-  {
-   "id": "vwms4917",
-   "date": "2026-09-23T18:00",
-   "tournament": "LCL WORLD TEST CHAMPIONSHIP 2025-27",
-   "teams": [
-    "SRI LANKAA",
-    "AUSTRALIAA LCL"
-   ]
-  },
   {
    "id": "ftgf5988",
    "date": "2026-09-26T18:00",
@@ -1640,6 +1631,24 @@
     "RAJASTHAN ROYALS",
     "LUCKNOW SUPER GAINTS"
    ]
+  },
+  {
+   "id": "upqa9068",
+   "date": "2026-12-24T20:55",
+   "tournament": "LCL S09",
+   "teams": [
+    "GUJARAT TITANS",
+    "PUNJAB KINGS"
+   ]
+  },
+  {
+   "id": "nzih5906",
+   "date": "2026-12-24T21:01",
+   "tournament": "LCL S09",
+   "teams": [
+    "CHENNAI SUPER KINGS",
+    "KOLKATA KNIGHT RIDERS"
+   ]
   }
  ],
  "home": {
@@ -1650,10 +1659,10 @@
    {
     "name": "Gujarat Titans",
     "code": "GT",
-    "p": 10,
-    "w": 8,
-    "pts": 16,
-    "nrr": 3.167
+    "p": 11,
+    "w": 9,
+    "pts": 18,
+    "nrr": 3.67
    },
    {
     "name": "Delhi Capitals",
@@ -1698,26 +1707,26 @@
    {
     "name": "Punjab Kings",
     "code": "PK",
-    "p": 8,
+    "p": 9,
     "w": 3,
     "pts": 6,
-    "nrr": -0.104
-   },
-   {
-    "name": "Chennai Super Kings",
-    "code": "CSK",
-    "p": 9,
-    "w": 2,
-    "pts": 4,
-    "nrr": -2.964
+    "nrr": -1.241
    },
    {
     "name": "Kolkata Knight Riders",
     "code": "KKR",
+    "p": 11,
+    "w": 3,
+    "pts": 6,
+    "nrr": -2.104
+   },
+   {
+    "name": "Chennai Super Kings",
+    "code": "CSK",
     "p": 10,
     "w": 2,
     "pts": 4,
-    "nrr": -3.395
+    "nrr": -3.551
    },
    {
     "name": "Rajasthan Royals",
