@@ -27,13 +27,24 @@ function usePlayoffs(M: Model | null, s09: any, tour: any) {
     const leftF = (s09.fixtures || []).filter((f: any) => !/semi|final|eliminator|qualifier/i.test(f.title || '') && !done.has(f.id) && !tour.matches.some((m: any) => m.id === f.id));
     const leagueLeft = leftF.length, left = leftF.map((f: any) => ({ a: table.find(r => r.t === teamOf(M, f.a))?.t, b: table.find(r => r.t === teamOf(M, f.b))?.t, d: String(f.start || '').slice(0, 10), waiting: Date.parse(f.start) < Date.now() - 4 * 36e5 }));
     const played = (title: string) => tour.matches.find((m: any) => m._ko && norm(m.title) === norm(title)) || (/^final$/i.test(title) ? tour.matches.find((m: any) => m._final) : null);
+    // a team is shown in a playoff slot only once it is certain: every remaining result counted for and against it
+    // (level on points counts as "could be either side", because net run rate can still change)
+    const win = +(tour.pointsWin ?? 2), rem = new Map<any, number>();
+    left.forEach((x: any) => { [x.a, x.b].forEach(t => t && rem.set(t, (rem.get(t) || 0) + 1)); });
+    const lo = (r: any) => r.pts, hi = (r: any) => r.pts + win * (rem.get(r.t) || 0);
+    const rank = new Map<any, [number, number]>(table.map((r: any) => [r.t, [1 + table.filter((u: any) => u !== r && lo(u) > hi(r)).length, 1 + table.filter((u: any) => u !== r && hi(u) >= lo(r)).length]]));
+    const unknown = left.some((x: any) => !x.a || !x.b);   // a fixture we can't match to the table: show nobody early
+    const sure = (t: any, a: number, b: number) => { const k = rank.get(t); return !unknown && !!k && k[0] >= a && k[1] <= b; };
     const side = (name: string): { t: any; projected: boolean; label: string } => {
-      const tb = /table\s*(\d)/i.exec(name); if (tb) { const r = table[+tb[1] - 1]; return { t: r?.t || null, projected: leagueLeft > 0, label: name }; }
+      const tb = /table\s*(\d)/i.exec(name); if (tb) { const k = +tb[1], r = table[k - 1];
+        if (!leagueLeft) return { t: r?.t || null, projected: false, label: name };
+        const [a, b] = k <= 2 ? [1, 2] : [3, 4];   // Semi Final 1 is 1st v 2nd; the Eliminator is 3rd v 4th
+        return r && sure(r.t, a, b) ? { t: r.t, projected: true, label: sure(r.t, k, k) ? `${name} · confirmed` : `${k <= 2 ? 'Top 2' : '3rd or 4th'} confirmed` } : { t: null, projected: true, label: name }; }
       const w = /(.+?)\s+(winner|loser)$/i.exec(name); if (w) { const m = played(w[1]); if (m && m._winner) return { t: w[2].toLowerCase() === 'winner' ? m._winner : m._teams.find((x: any) => x !== m._winner), projected: false, label: name }; return { t: null, projected: true, label: name }; }
       return { t: teamOf(M, name), projected: false, label: name };
     };
     const games = ko.map((f: any) => { const m = played(f.title); return { f, m, a: m ? { t: m._teams[0], projected: false, label: '' } : side(f.label_a || f.a), b: m ? { t: m._teams[1], projected: false, label: '' } : side(f.label_b || f.b) }; });
-    return { table, games, leagueLeft, left, final: games.find((g: any) => /^final$/i.test(g.f.title)) };
+    return { table, games, leagueLeft, left, rank, final: games.find((g: any) => /^final$/i.test(g.f.title)) };
   }, [M, s09, tour]);
 }
 
@@ -55,7 +66,7 @@ function Side({ s }: { s: { t: any; projected: boolean; label: string } }) {
   return <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
     {s.t ? <TeamBadge t={s.t} size={40} /> : <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-line text-mute">?</span>}
     <b className="w-full truncate text-[12.5px]">{s.t ? s.t.name : 'To be decided'}</b>
-    <span className="text-[10.5px] text-mute">{s.projected && s.t ? `${s.label} · if it ended now` : s.t ? '' : s.label}</span>
+    <span className="text-[10.5px] text-mute">{s.projected && s.t ? `✓ ${s.label}` : s.t ? '' : s.label}</span>
   </div>;
 }
 
@@ -74,7 +85,7 @@ function Road({ M, tour, po, admin }: { M: Model; tour: any; po: NonNullable<Ret
     </div>)}</div></Section>
     <Section title="Race for the top 4"><div className="card divide-y divide-line/60">{po.table.map((r: any, i: number) => <div key={r.t.code} className={`flex items-center gap-2.5 px-3 py-2 ${i < 4 ? 'bg-gold/[.07]' : ''}`}>
       <span className={`w-5 text-center text-[13px] font-bold ${i < 4 ? 'text-gold' : 'text-mute'}`}>{i + 1}</span><TeamBadge t={r.t} size={26} /><span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{r.t.name}</span>
-      <span className="text-[11.5px] text-mute">{r.p} played</span><span className="w-8 text-right score text-[18px] text-gold">{r.pts}</span></div>)}</div></Section>
+      {po.leagueLeft > 0 && (() => { const k = po.rank.get(r.t); return k ? k[1] <= 4 ? <span className="rounded-full bg-pitch/20 px-2 py-0.5 text-[10.5px] font-bold text-pitch">✓ Qualified</span> : k[0] > 4 ? <span className="rounded-full bg-red/15 px-2 py-0.5 text-[10.5px] font-bold text-red">Out</span> : null : null; })()}<span className="text-[11.5px] text-mute">{r.p} played</span><span className="w-8 text-right score text-[18px] text-gold">{r.pts}</span></div>)}</div></Section>
     {po.leagueLeft > 0 && <TopFourRace table={po.table} left={po.left} win={+(tour.pointsWin ?? 2)} />}
     <div className="grid gap-3 sm:grid-cols-2">
       <Link to="/awards" className="card flex items-center gap-3 p-3.5 hover:bg-card2"><Trophy size={22} className="text-gold" /><span className="flex-1"><b className="block text-[14px]">Season awards race</b><span className="text-[12px] text-mute">Orange Cap, Purple Cap, MVP…</span></span>›</Link>
