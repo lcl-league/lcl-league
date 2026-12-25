@@ -105,6 +105,7 @@ export default function Shell() {
       <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
       {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
       {isAdmin && <SideLink to="/admin-guide" label="Admin guide" Icon={BookOpen} onClick={close} />}
+      {isAdmin && <SideLink to="/match-room" label="Match Room (testing)" Icon={Gavel} onClick={close} />}
       {isAdmin && <SideLink to="/manage" label="Management" Icon={Settings} onClick={close} />}
       {isAdmin && <SideLink to="/studio" label="Creative Studio" Icon={Wand2} onClick={close} />}
       {isAdmin && <SideLink to="/milestones" label="Milestones" Icon={Medal} onClick={close} />}
