@@ -38,7 +38,7 @@ export function MaintScreen({ cfg, left, linked }: { cfg: Cfg; left: number; lin
       <div className="text-[64px] leading-none">🎄</div>
       <h1 className="font-display text-[30px] font-black uppercase leading-tight text-[#f5c542]">{cfg.wish || 'Merry Christmas!'}</h1>
       <p className="text-[16px] font-semibold">{cfg.wish_ml || 'LCL കുടുംബത്തിന്റെ ക്രിസ്മസ് ആശംസകൾ 🎁'}</p>
-      <p className="text-[14.5px] leading-relaxed text-white/80">{cfg.message || 'We are upgrading the LCL website. Everything opens again at 11:00 AM India time.'}</p>
+      <p className="text-[14.5px] leading-relaxed text-white/80">{cfg.message || 'We are upgrading the LCL website. Everything opens again soon.'}</p>
       {cfg.message_ml && <p className="text-[13.5px] leading-relaxed text-white/70">{cfg.message_ml}</p>}
       <div><div className="mb-2 text-[11px] font-bold tracking-widest text-white/60">OPENS IN</div><Countdown left={left} /><div className="mt-2 text-[12px] text-white/60">{istTime(cfg.to)} IST</div></div>
       <div className="space-y-2.5 pt-2">

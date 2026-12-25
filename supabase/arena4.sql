@@ -183,7 +183,7 @@ create or replace function public.lcl_launch_tick() returns text
 language plpgsql security definer set search_path = public as $$
 declare u uuid; n int := 0;
 begin
-  if now() < '2026-12-25 11:00+05:30' then return 'waiting'; end if;
+  if now() < '2026-12-25 14:00+05:30' then return 'waiting'; end if;
   if exists (select 1 from public.lcl_once where name = 'launch-2026-12-25') then
     perform cron.unschedule('lcl-launch'); return 'sent';
   end if;
@@ -201,4 +201,4 @@ revoke all on function public.lcl_launch_tick() from public, anon, authenticated
 select cron.unschedule('lcl-launch') where exists (select 1 from cron.job where jobname = 'lcl-launch');
 select cron.schedule('lcl-launch', '*/5 * * * *', 'select public.lcl_launch_tick()');
 
-select 'Challenge Arena 4 ready ✓ — launch alert at 11:00 AM IST' as status;
+select 'Challenge Arena 4 ready ✓ — launch alert at 2:00 PM IST' as status;
