@@ -63,12 +63,13 @@ begin
     case p_kind when 'penalty' then 'Over ' || ov || ': ' || public.mp_pname(m, p_bowler) || '''s side missed the bowling time — ' || p_extras || ' runs awarded + Free Hit (rule 6.1)'
               when 'freehit' then case when b > 6 then '🟢 FREE HIT ball — ' || public.mp_pname(m, p_batter) || ' and ' || public.mp_pname(m, p_bowler) || ' both went ' || bt || ': not out, no run'
                                   else public.mp_comm(public.mp_pname(m, p_bowler), public.mp_pname(m, p_batter), bw, bt, p_runs, wkt, fh, ov, b) end
+              when 'nbextra' then '🚫 NO BALL over: +1 extra run to ' || initcap((select bat_team from public.mp_innings where match_id = m and inns = i))
               when 'fhrun' then '🟢 FREE HIT ball — ' || public.mp_pname(m, p_batter) || ' scores ' || p_runs || ' (' || public.mp_pname(m, p_batter) || ' ' || bt || ', ' || public.mp_pname(m, p_bowler) || ' ' || bw || ')'
               when 'noball' then (ov - 1) || '.' || b || ' NO BALL over 🚫 — ' || public.mp_pname(m, p_bowler) || case when public.mp_consec(m, i, ov) then ' bowled two overs in a row. ' else ' broke the over rule. ' end || public.mp_pname(m, p_batter) || ' scores ' || p_runs || ' safely (' || public.mp_pname(m, p_bowler) || ' had ' || bw || ')'
               when 'hitwicket' then (ov - 1) || '.' || b || ' HIT WICKET — ' || public.mp_pname(m, p_batter) || ' did not bat in time'
               else public.mp_comm(public.mp_pname(m, p_bowler), public.mp_pname(m, p_batter), bw, bt, p_runs, wkt, fh, ov, b) end);
   update public.mp_innings n set runs = n.runs + p_runs + p_extras, extras = n.extras + p_extras, wkts = n.wkts + case when wkt then 1 else 0 end,
-    balls = n.balls + case when p_kind = 'penalty' or b > 6 then 0 else 1 end, batter = case when wkt then null else n.batter end,
+    balls = n.balls + case when p_kind = 'penalty' or b > 6 or b < 1 then 0 else 1 end, batter = case when wkt then null else n.batter end,
     bat_changes = case when wkt then 0 else n.bat_changes end, bat_blocked = case when wkt then '{}' else n.bat_blocked end where n.match_id = m and n.inns = i;
   update public.mp_overs v set runs = v.runs + p_runs + p_extras, wkts = v.wkts + case when wkt then 1 else 0 end where v.match_id = m and v.inns = i and v.over_no = ov;
 end $$;
@@ -235,6 +236,10 @@ begin
     else perform public.mp_ball(m, x.inns, r.over_no, 7, r.batter, o.bowler, bw, bt, bt, 0, false, 'fhrun', true); got := bt; end if;
     perform public.mp_advance(m);
     return jsonb_build_object('runs', got, 'out', false);
+  end if;
+  if o.noball and not exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and over_no = r.over_no and kind = 'nbextra') then
+    perform public.mp_ball(m, x.inns, r.over_no, 0, r.batter, o.bowler, null, null, 0, 1, false, 'nbextra', false);   -- rule 4.4: No Ball + 1 run
+    if x.inns = 2 and (select runs from public.mp_innings where match_id = m and inns = 2) >= x.target then perform public.mp_advance(m); return jsonb_build_object('runs', 0, 'out', false); end if;
   end if;
   for i in 0 .. n - 1 loop
     bw := substr(o.bowl_digits, o.ball_next + i, 1)::int; bt := substr(d, i + 1, 1)::int;

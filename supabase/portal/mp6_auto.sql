@@ -10,6 +10,7 @@ create or replace function public.mp_rand_bowl_n(n int, pp boolean) returns text
 declare dd int[] := public.mp_shuffle(array[1, 2, 3, 4, 6]);
 begin
   if pp and n >= 3 then return array_to_string(public.mp_shuffle(dd[1:n - 1] || dd[1]), ''); end if;    -- one digit twice, the rest once
+  if pp and n = 2 then return array_to_string(dd[1:2], ''); end if;                                        -- two different digits
   return array_to_string((public.mp_shuffle(array[1, 1, 2, 2, 3, 3, 4, 4, 6, 6]))[1:n], '');
 end $$;
 create or replace function public.mp_rand_bat(n int) returns text language sql volatile as $$

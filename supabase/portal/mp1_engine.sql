@@ -86,6 +86,7 @@ begin
   if over_no = any (f.pp_overs) then
     -- Powerplay (rule book 5.3): for the balls being bowled — 6, 5, 4 or 3 — one digit exactly twice and every other digit once
     if length(d) >= 3 and (cnt[1] <> 2 or coalesce(cnt[2], 1) <> 1) then return 'Powerplay: one digit twice and every other digit once (e.g. 662341, 66213, 6621, 626).'; end if;
+    if length(d) = 2 and cnt[1] <> 1 then return 'Powerplay, 2 balls: use two different digits (e.g. 62).'; end if;
   elsif cnt[1] > f.normal_max_repeat then return 'No digit more than ' || f.normal_max_repeat || ' times in an over.'; end if;
   return null;
 end $$;

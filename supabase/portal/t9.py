@@ -19,14 +19,14 @@ print('after naming → status', s['now']['status'], 'rebowl', s['now']['rebowl'
 as_(batU)
 try: sql("select mp_bat(%s,'12')",(m,)); print('batter could bat early!')
 except Exception as e: print('batter must wait:', str(e).split('\n')[0])
-as_(bowlU); sql("select mp_bowl(%s,'66')",(m,)); s=g(bowlU); print('re-typed → my_over', s['now']['my_over'], 'status', s['now']['status'], 'noball', s['now'].get('fh_extra'))
-as_(batU); print('bat 2:', one("select mp_bat(%s,'16')",(m,)))
+as_(bowlU); sql("select mp_bowl(%s,'62')",(m,)); s=g(bowlU); print('re-typed → my_over', s['now']['my_over'], 'status', s['now']['status'], 'noball', s['now'].get('fh_extra'))
+as_(batU); print('bat 2:', one("select mp_bat(%s,'12')",(m,)))
 print([b['c'] for b in g(A)['balls'] if b['k']!='note'][-3:])
 # over 2: batter change after the bowler typed
 s=g(A); 
 as_(bowlU); sql("select mp_name(%s,'bowler',%s)",(m,bw[1])); sql("select mp_bowl(%s,'216434')",(m,))
 s=g(A); print('over 2 status', s['now']['status'], 'batter', s['innings'][0]['batter'])
-as_(batU); sql("select mp_name(%s,'batter',%s)",(m,bt[2])); s=g(batU); print('named →', s['now']['status']); sql("select mp_rename(%s,'batter',%s)",(m,bt[3])); s=g(bowlU); print('after batter change → status', s['now']['status'], 'rebowl', s['now']['rebowl'], s['now']['rebowl_why'], 'my_over', s['now']['my_over'])
+as_(batU); (g(batU)['innings'][0]['batter'] is None) and sql("select mp_name(%s,'batter',%s)",(m,bt[2])); s=g(batU); print('named →', s['now']['status']); sql("select mp_rename(%s,'batter',%s)",(m,bt[3])); s=g(bowlU); print('after batter change → status', s['now']['status'], 'rebowl', s['now']['rebowl'], s['now']['rebowl_why'], 'my_over', s['now']['my_over'])
 # timeout keeps digits
 sql("update mp_overs set called_at=now()-interval '4 min' where match_id=%s",(m,)); one("select mp_tick()")
 s=g(bowlU); print('after timeout → status', s['now']['status'], 'my_over', s['now']['my_over'], '|', [b['c'] for b in s['balls']][-1])

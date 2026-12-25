@@ -16,3 +16,6 @@ sql("select mp_bowl(%s,'123461')",(m,))          # a legal pattern, but he bowle
 as_(ba); print('bat:', one("select mp_bat(%s,'123461')",(m,)), '(same digits on every ball — would be 6 wickets in a normal over)')
 s=g(bo); ov=s['now']['over']; print('now: over', ov, 'fh_extra', s['now']['fh_extra'], 'status', s['now']['status'])
 print([b['c'] for b in s['balls'] if b['o']==2 and b['b']>0][:2])
+nb=[b for b in s['balls'] if b['o']==2 and b['k']=='nbextra']; print('+1 extra records:', len(nb), nb[0]['c'] if nb else '')
+inn=[i for i in s['innings'] if i['inns']==s['match']['inns']][0]
+print('innings runs', inn['runs'], '= balls', sum(b['r']+b['x'] for b in s['balls'] if b['i']==inn['inns']), '| extras', inn['extras'], '| legal balls', inn['balls'])
