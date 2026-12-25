@@ -174,7 +174,7 @@ function Board() {
   const t = useTr(); const [per, setPer] = useState('month');
   return <div className="space-y-3">
     <div className="grid grid-cols-4 gap-1 rounded-xl bg-card2 p-1">{([['month', t('This month')], ['all', t('All time')], ['fans', t('🛡️ Fan wars')], ['champs', t('👑 Champions')]] as [string, string][]).map(([k, l]) => <button key={k} onClick={() => setPer(k)} className={`rounded-lg px-1 py-1.5 text-[12px] font-semibold ${per === k ? 'bg-gold text-deep' : 'text-sub'}`}>{l}</button>)}</div>
-    {per === 'month' && <MonthBoard />}{per === 'all' && <AllBoard />}{per === 'fans' && <FanWars />}{per === 'champs' && <Champions />}
+    {per === 'month' && <MonthBoard />}{per === 'all' && <AllBoard />}{per === 'fans' && <FanWars />}{per === 'champs' && <><Champions /><HallOfFame /></>}
   </div>;
 }
 
@@ -269,7 +269,7 @@ function Rivals() {
 }
 
 function Rules() {
-  return <div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
+  return <div className="space-y-3"><AlertPrefs /><div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
     <h3 className="text-[16px] font-bold">📘 Challenge Arena guidelines</h3>
     <p>🤝 It's friendly cricket banter. Tease the game, never the person. No abuse, insults about family, religion or region, and no spam. Bad words are blocked, and admins can remove messages and pause members.</p>
     <p>⚔️ A challenge to a member starts only when they <b>accept</b> it. You can cancel your own challenge until it is accepted. Everything closes when the match starts.</p>
@@ -279,7 +279,7 @@ function Rules() {
     <p>🎯 <b>Open challenges</b>: post a challenge without picking anyone — the first member to accept becomes your opponent. 🎲 <b>Double or nothing</b>: lost a challenge? Ask the same member for a rematch worth double points (once per challenge; they must accept).</p>
     <p>👑 <b>Monthly season</b>: the table starts again every month; the top member is crowned Arena champion. 🛡️ <b>Fan wars</b> adds up members' points by team. 📊 Polls, 🏏 stickers and 🔕 mute are in the chat.</p>
     <p>🚩 See something wrong? Tap the flag on a message to report it to the admins.</p>
-  </div>;
+  </div></div>;
 }
 
 // ---------------- one challenge ----------------
@@ -385,5 +385,36 @@ function Tour({ go }: { go: (t: Tab) => void }) {
     <div className="mt-2 grid gap-2 sm:grid-cols-3">{steps.map(([ic, h, d, t], i) => <button key={h} onClick={() => go(t)} className="rounded-xl bg-card2 p-2.5 text-left"><div className="text-[13.5px] font-bold">{i + 1}. {ic} {h}</div><div className="mt-0.5 text-[12px] text-mute">{d}</div></button>)}</div>
     <div className="mt-2.5 flex gap-2"><button className="btn-gold flex-1" onClick={() => { done(); go('create'); }}>⚔️ Throw your first challenge</button><button className="btn-ghost" onClick={done}>Got it</button></div>
     <p className="mt-1.5 text-[11px] text-mute">Just for fun — points never touch real cricket stats, and there's no money involved.</p>
+  </div>;
+}
+
+// each member chooses which Arena alerts they get
+function AlertPrefs() {
+  const [p, setP] = useState<Record<string, boolean> | null>(null), [err, setErr] = useState('');
+  useEffect(() => { arena.prefs().then(setP); }, []);
+  if (!p) return null;
+  const L: [string, string, string][] = [['challenges', '⚔️ Challenges', 'Someone challenged you, accepted, declined, or a challenge is closing'], ['results', '🏆 Results', 'Your challenge was decided'],
+    ['mentions', '@ Mentions', 'Someone mentioned you'], ['chat', '💬 Replies & challenge chat', 'Replies to you and messages in your challenge rooms'], ['matchday', '🔥 Match-day reminder', '2 hours before each match'], ['weekly', '📅 Weekly digest & champion', 'Tuesday round-up and the monthly champion']];
+  const flip = async (k: string) => { const n = { ...p, [k]: !p[k] }; setP(n); setErr(''); try { setP(await arena.setPrefs({ [k]: n[k] })); } catch (e: any) { setP(p); setErr(missing(e.message) ? 'Run 22 dec25e.sql in Supabase first.' : e.message); } };
+  return <div className="card p-3"><b className="text-[14px]">🔔 My Arena alerts</b><p className="text-[12px] text-mute">Switch off anything you don't want — the rest still arrives.</p>
+    <div className="mt-2 divide-y divide-line/60">{L.map(([k, l, d]) => <label key={k} className="flex cursor-pointer items-center gap-3 py-2"><span className="min-w-0 flex-1"><b className="block text-[13.5px]">{l}</b><span className="text-[11.5px] text-mute">{d}</span></span>
+      <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--gold))]" checked={p[k] !== false} onChange={() => flip(k)} /></label>)}</div>
+    {err && <p className="text-[12.5px] text-red">{err}</p>}</div>;
+}
+
+// all-time Arena records
+function HallOfFame() {
+  const { M } = useData(); const [h, setH] = useState<any>(null);
+  useEffect(() => { arena.hof().then(setH); }, []);
+  if (!h) return null;
+  const R: [string, string, (x: any) => string][] = [['wins', '🏆 Most wins', x => `${x.n} won`], ['points', '⭐ Most points', x => `${x.n} pts`], ['streak', '💪 Longest winning run', x => `${x.n} in a row`],
+    ['caller', '🎯 Best caller', x => `${x.n} of ${x.of} daily picks`], ['doubles', '🎲 Double-or-nothing king', x => `${x.n} won`], ['maker', '⚔️ Most challenges thrown', x => `${x.n} thrown`]];
+  const rows = R.filter(([k]) => h[k]);
+  if (!rows.length && !h.upset && !h.rivalry) return null;
+  return <div className="mt-4 space-y-2"><b className="text-[11.5px] uppercase tracking-wider text-gold">🏛️ Arena Hall of Fame</b>
+    <div className="grid gap-2 sm:grid-cols-2">{rows.map(([k, l, v]) => <div key={k} className="card flex items-center gap-3 p-3"><Avatar p={h[k].key && M ? P(M, h[k].key) || undefined : undefined} name={nice(h[k].name)} size={38} />
+      <span className="min-w-0 flex-1"><span className="block text-[11px] font-bold uppercase tracking-wide text-mute">{l}</span><b className="block truncate">{nice(h[k].name)}</b></span><b className="text-gold">{v(h[k])}</b></div>)}</div>
+    {h.upset && <Link to={`/arena/c/${h.upset.id}`} className="card block p-3 text-[13px]"><span className="block text-[11px] font-bold uppercase tracking-wide text-mute">😮 Biggest upset ever</span>“{h.upset.statement}” — <b>{nice(h.upset.name)}</b> won with {h.upset.for} backer{h.upset.for === 1 ? '' : 's'} against {h.upset.against}</Link>}
+    {h.rivalry && <div className="card p-3 text-[13px]"><span className="block text-[11px] font-bold uppercase tracking-wide text-mute">🤼 Biggest rivalry</span><b>{nice(h.rivalry.a)} v {nice(h.rivalry.b)}</b> · {h.rivalry.n} challenges</div>}
   </div>;
 }

@@ -133,3 +133,8 @@ export async function yearPoster(s: { year: string; name: string; matches: numbe
   x.fillStyle = 'rgba(255,255,255,.5)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'From the official LCL scorecards · lcl-league.github.io', 1290);
   return posterBlob(cv);
 }
+
+// "LCL Wrapped": one top-5 list as a share poster
+export async function wrappedPoster(year: string, title: string, sub: string, rows: { name: string; team?: string; value: string }[]) {
+  return list(`🎉 LCL ${year} WRAPPED`, title, sub, rows.map(r => ({ ...r, d: null })), 'From the official LCL scorecards · lcl-league.github.io');
+}

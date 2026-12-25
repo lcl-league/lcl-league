@@ -8,7 +8,7 @@ srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(port)], cwd=roo
 time.sleep(1)
 B = f'http://localhost:{port}/'
 ROUTES = ['/', '/today', '/matches', '/matches?view=upcoming', '/calendar', '/tournaments', '/finale', '/week', '/news', '/my-team', '/teams', '/players', '/compare',
-          '/rankings', '/rankings/how', '/captains', '/season-guide', '/trophy-cabinets', '/whats-new', '/admin-guide', '/umpires', '/milestone-watch', '/playoff-picks', '/stats', '/records', '/streaks', '/grounds', '/hall-of-fame', '/trophies', '/awards', '/ducks', '/arena', '/arena?tab=chat', '/arena?tab=create', '/arena?tab=board', '/arena?tab=rivals', '/arena?tab=mine', '/arena?tab=rules', '/arena/c/3',
+          '/rankings', '/rankings/how', '/captains', '/season-guide', '/trophy-cabinets', '/whats-new', '/admin-guide', '/umpires', '/milestone-watch', '/playoff-picks', '/stats', '/records', '/streaks', '/grounds', '/hall-of-fame', '/trophies', '/awards', '/wrapped', '/ducks', '/arena', '/arena?tab=chat', '/arena?tab=create', '/arena?tab=board', '/arena?tab=rivals', '/arena?tab=mine', '/arena?tab=rules', '/arena/c/3',
           '/fantasy', '/fantasy?tab=gold', '/play', '/play?tab=board', '/leagues', '/top4', '/quiz', '/spend', '/auction-center', '/auction', '/family', '/rules',
           '/search', '/notifications', '/profile', '/settings', '/feedback', '/admin', '/manage', '/studio']
 bad = []

@@ -5,7 +5,7 @@ import { Empty, PageHead, Section } from '../components/ui';
 
 // ---------------- What's new ----------------
 // Bump WN_VERSION whenever an entry is added: members who haven't opened this page since see the dot and the Home card.
-export const WN_VERSION = '2026-12-25a';
+export const WN_VERSION = '2026-12-25b';
 const WN_KEY = 'lcl.whatsnew.seen';
 export const whatsNewUnseen = () => { try { return localStorage.getItem(WN_KEY) !== WN_VERSION; } catch { return false; } };
 export const markWhatsNewSeen = () => { try { localStorage.setItem(WN_KEY, WN_VERSION); window.dispatchEvent(new Event('lcl:whatsnew')); } catch { /* */ } };
@@ -20,6 +20,10 @@ const NEWS: [string, Item[]][] = [
     ['📊', 'Polls, stickers and mute in chat', 'Quick polls, 15 cricket stickers (Howzat! Six! Duck!) and mute for rooms or members.', '/arena?tab=chat'],
     ['🖼️', 'Result posters', 'Every finished challenge has a share poster for WhatsApp.', '/arena'],
     ['🎉', 'Your year in LCL', 'On every player page: matches, runs, wickets, best score and more for the year — with a share poster.', '/players'],
+    ['🎉', 'LCL 2026 Wrapped', 'The whole league\'s year: most runs, wickets, sixes, best innings, best new players and more — every list with a share poster.', '/wrapped'],
+    ['🗳️', 'S09 Fan Awards', 'Vote for the best batter, bowler, all-rounder, captain, emerging player and your favourite — one vote each for linked members.', '/awards'],
+    ['🔔', 'Arena alert settings', 'Choose which Challenge Arena alerts you get (Arena → Rules).', '/arena?tab=rules'],
+    ['🎁', 'First-challenge gift', 'Throw or accept your first challenge and get 2 Gold for the shop.', '/arena?tab=create'],
     ['⚔️', 'Head-to-head in the Arena', 'See your record against another member on their player page, and challenge any player from his page.', '/players'],
   ]],
   ['24 December 2026', [

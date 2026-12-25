@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Share2 } from 'lucide-react';
 import { useData } from '../lib/data';
 import { Section } from './ui';
@@ -36,6 +37,7 @@ export default function YearReview({ p }: { p: any }) {
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{cell('Matches', s.matches)}{cell('Won', s.wins)}{cell('Runs', s.runs)}{cell('Average', avg)}{cell('Wickets', s.wkts)}{cell('POTM', s.potm)}</div>
       <div className="text-[12.5px] text-sub">Best score <b>{s.hs}{s.hsNo ? '*' : ''}</b>{s.bb ? <> · best bowling <b>{s.bb[0]}/{s.bb[1]}</b></> : null} · {s.fifties} fifties · {s.hundreds} hundreds · {s.sixes} sixes · {s.fours} fours</div>
       <button className="btn-gold w-full" disabled={busy} onClick={share}><Share2 size={15} /> Share my {yr} poster</button>
+      <Link to="/wrapped" className="block text-center text-[12.5px] text-gold">🎉 See the whole league's {yr} — LCL Wrapped ›</Link>
     </div>
   </Section>;
 }

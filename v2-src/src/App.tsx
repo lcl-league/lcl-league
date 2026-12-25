@@ -20,6 +20,7 @@ const Records = lazyR(() => import('./pages/Rankings').then(m => ({ default: m.R
 import { Admin, Notifications, Profile, Rules, SearchPage, Settings } from './pages/Account';
 const News = lazyR(() => import('./pages/News'));
 const Awards = lazyR(() => import('./pages/Awards'));
+const Wrapped = lazyR(() => import('./pages/Wrapped'));
 const Week = lazyR(() => import('./pages/Week'));
 const Play = lazyR(() => import('./pages/Play'));
 const Fantasy = lazyR(() => import('./pages/Fantasy'));
@@ -99,6 +100,7 @@ function Gate() {
           <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<Admin />} />
           <Route path="awards" element={<Awards />} />
+          <Route path="wrapped" element={<Wrapped />} />
           <Route path="week" element={<Week />} />
           <Route path="play" element={<Play />} />
           <Route path="fantasy" element={<Fantasy />} />

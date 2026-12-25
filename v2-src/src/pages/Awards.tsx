@@ -1,3 +1,4 @@
+import { FanAwards } from '../components/FanAwards';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Crown, Flame, Target, Zap, Shield, Sparkles, Star, Gauge, TrendingUp, Award as AwardIcon, Trophy } from 'lucide-react';
@@ -59,6 +60,7 @@ export default function Awards() {
   if (!tour || !data) return <Empty title="No scorecards yet" icon="🏆" />;
   return <div className="space-y-5">
     <PageHead eyebrow={tour._champ ? 'Final standings' : 'Live race'} title="Season Awards Race" sub={`${tour.name} · after ${data.n} scorecard${data.n === 1 ? '' : 's'}${data.last ? ` · last match ${dfmt(data.last)}` : ''}. Updates automatically with every uploaded scorecard.`} />
+    <FanAwards />
     <select className="select h-11 w-full max-w-md" value={tour.key} onChange={e => setKey(e.target.value)}>{tours.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select>
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.list.map(r => { const L = r.rows[0]; return <section key={r.id} className="card overflow-hidden">
       <div className="relative p-4" style={{ background: `linear-gradient(135deg, ${r.tint}33, transparent 70%)` }}>
