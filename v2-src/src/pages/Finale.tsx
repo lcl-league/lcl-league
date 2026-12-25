@@ -66,6 +66,7 @@ function Road({ M, tour, po, admin }: { M: Model; tour: any; po: NonNullable<Ret
     <PageHead eyebrow={tour.name} title="Road to the Final" sub={po.leagueLeft ? `${po.leagueLeft} league match${po.leagueLeft === 1 ? '' : 'es'} to go — the top 4 reach the playoffs. Teams below are where the table stands today.` : 'The playoffs are set. Two more wins to the title.'} />
     {cd && <div className="card overflow-hidden"><div className="hero-navy p-5 text-center"><div className="text-[11px] font-bold uppercase tracking-[.2em] text-gold">🏆 The Final · {when(fin!.f.start)}</div>
       <div className="mt-3 flex justify-center gap-2">{cd.map((v, i) => <div key={i} className="w-16 rounded-xl bg-black/30 py-2"><div className="score text-[30px] leading-none text-white">{String(v).padStart(2, '0')}</div><div className="mt-1 text-[10px] uppercase text-white/60">{['Days', 'Hrs', 'Min', 'Sec'][i]}</div></div>)}</div></div></div>}
+    {fin && fin.a.t && fin.b.t && !fin.a.projected && !fin.b.projected && !fin.m && <FinalHub M={M} a={fin.a.t} b={fin.b.t} id={fin.f.id} />}
     <Section title="Playoffs"><div className="grid gap-3 md:grid-cols-2">{po.games.map((g: any) => <div key={g.f.id} className={`card p-3.5 ${/^final$/i.test(g.f.title) ? 'border-gold/60 md:col-span-2' : ''}`}>
       <div className="flex items-center justify-between text-[12px]"><b className={/^final$/i.test(g.f.title) ? 'text-gold' : ''}>{/^final$/i.test(g.f.title) ? '🏆 ' : ''}{g.f.title}</b><span className="text-mute">{when(g.f.start)}</span></div>
       <div className="mt-3 flex items-center gap-2"><Side s={g.a} /><span className="score text-[18px] text-gold">VS</span><Side s={g.b} /></div>
@@ -123,5 +124,23 @@ function Champions({ M, s09, tour, champ, preview, admin }: { M: Model; s09: any
     {admin && !preview && <div className="card card-pad space-y-2 border-gold/40"><b className="flex items-center gap-2 text-[14px]"><Megaphone size={17} className="text-gold" /> Admin: wrap up the season</b>
       <p className="text-[12.5px] text-mute">1) Announce the champions to every member (phone alert + pop-up). 2) Pay the season prize pool from the Admin page → Reward pools.</p>
       <div className="flex flex-wrap gap-2"><button className="btn-gold btn-sm" onClick={announce}>📣 Announce champions</button><Link to="/admin" className="btn-ghost btn-sm">Pay season prizes</Link></div>{msg && <p className="text-[13px] text-gold">{msg}</p>}</div>}
+  </div>;
+}
+
+// the days before the Final: head-to-head of the two finalists + where fans join in
+function FinalHub({ M, a, b, id }: { M: Model; a: any; b: any; id: string }) {
+  const h = useMemo(() => { const ms = M.matches.filter((m: any) => !m.lite && m._teams?.some((t: any) => t.name === a.name) && m._teams?.some((t: any) => t.name === b.name));
+    return { n: ms.length, a: ms.filter((m: any) => m._winner?.name === a.name).length, b: ms.filter((m: any) => m._winner?.name === b.name).length, last: ms[ms.length - 1] }; }, [M, a, b]);
+  return <div className="card card-pad space-y-3">
+    <b className="block text-[11.5px] uppercase tracking-wider text-gold">🏆 Final countdown hub</b>
+    <div className="flex items-center justify-center gap-4 text-center"><div className="flex-1"><TeamBadge t={a} size={44} /><b className="mt-1 block text-[13px]">{a.name}</b><span className="score text-[30px] text-gold">{h.a}</span></div>
+      <span className="text-[12px] text-mute">all-time<br />head-to-head<br />{h.n} match{h.n === 1 ? '' : 'es'}</span>
+      <div className="flex-1"><TeamBadge t={b} size={44} /><b className="mt-1 block text-[13px]">{b.name}</b><span className="score text-[30px] text-gold">{h.b}</span></div></div>
+    {h.last && <p className="text-center text-[12px] text-mute">Last meeting {String(h.last.date).slice(0, 10)}: {resultText(h.last)}</p>}
+    <div className="grid gap-2 sm:grid-cols-3">
+      <Link to="/playoff-picks" className="btn-gold">🏆 Pick the champion</Link>
+      <Link to={`/arena?tab=chat&room=${encodeURIComponent('match:' + id)}`} className="btn-ghost">🔥 Final room in the Arena</Link>
+      <Link to={`/arena?tab=create&type=team`} className="btn-ghost">⚔️ Challenge on the Final</Link>
+    </div>
   </div>;
 }

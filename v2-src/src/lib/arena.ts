@@ -102,6 +102,10 @@ export const arena = {
   async setPrefs(p: Record<string, boolean>): Promise<Record<string, boolean>> { if (TEST) { localStorage.setItem('lcl.test.aprefs', JSON.stringify(p)); return p; } return ok<any>(await sb.rpc('arena_prefs_set', { p })); },
   async hof(): Promise<any> { if (TEST) return { wins: { name: 'Fahad Lcl', key: 'fahad lcl', n: 7 }, points: { name: 'Fahad Lcl', key: 'fahad lcl', n: 120 }, streak: { name: 'Sreeraj', key: 'sreeraj', n: 4 }, caller: { name: 'Shamnas', key: null, n: 9, of: 11 }, doubles: { name: 'Sreeraj', key: 'sreeraj', n: 2 }, maker: { name: 'Fahad Lcl', key: 'fahad lcl', n: 14 }, upset: { id: 3, statement: 'Sreeraj will score fewer than 20 runs', name: 'Sreeraj', for: 2, against: 7 }, rivalry: { a: 'Fahad Lcl', b: 'Sreeraj', n: 6 } };
     const r = await sb.rpc('arena_hof'); return r.error ? null : r.data; },
+  async teamNote(team: string): Promise<{ note: { body: string; at: string; by: string } | null; can: boolean; captain: string | null } | null> {
+    if (TEST) return { note: { body: 'Practice at 7 PM tonight — playing XI will be posted here.', at: new Date().toISOString(), by: 'Fahad Lcl' }, can: true, captain: 'Aji P Jose' };
+    const r = await sb.rpc('team_note_get', { p_team: team }); return r.error ? null : r.data as any; },
+  async setTeamNote(team: string, body: string, alert = true) { if (TEST) return; ok(await sb.rpc('team_note_set', { p_team: team, p_body: body, p_alert: alert })); },
   async welcome(): Promise<string | null> { if (TEST) return '👋 Welcome to the LCL Challenge Arena! Keep it friendly.'; const r = await sb.rpc('arena_welcome'); return r.error ? null : (r.data as any); },
   async week(): Promise<any | null> { if (TEST) return { challenges: 6, decided: 4, messages: 40, top: { name: 'Fahad Lcl', points: 20 }, upset: { statement: 'Sreeraj will score fewer than 20 runs', winner: 'Sreeraj', for: 2, against: 7 }, rivalry: { a: 'Fahad Lcl', b: 'Sreeraj', n: 2 } }; const r = await sb.rpc('arena_week_get'); return r.error ? null : r.data; },
   async adminWelcome(t: string) { if (TEST) return; ok(await sb.rpc('arena_admin_welcome', { p_text: t })); },

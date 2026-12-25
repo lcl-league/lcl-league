@@ -61,6 +61,7 @@ function ChatTab() {
       {room !== 'general' && <button className="shrink-0 rounded-full bg-card2 px-2.5 py-1 text-[11.5px] text-sub" onClick={() => toggle('room:' + room, !muted)}>{muted ? '🔔 ' + t('Unmute this room') : '🔕 ' + t('Mute this room')}</button>}</div>
     {mutes.some(m => m.target.startsWith('user:')) && <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-mute">🔇 Muted:{mutes.filter(m => m.target.startsWith('user:')).map(m => <button key={m.target} className="rounded-full bg-card2 px-2 py-0.5" onClick={() => toggle(m.target, false)}>{nice(m.name)} ✕</button>)}</div>}
     {room === 'general' && welcome && <div className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-[13px]">📌 {welcome}</div>}
+    {room.startsWith('team:') && <TeamNote key={'n' + room} team={room.slice(5)} />}
     <ArenaChat key={room} room={room} members={opts?.members} placeholder="Message… (type @ to mention a member)" />
   </div>;
 }
@@ -416,5 +417,24 @@ function HallOfFame() {
       <span className="min-w-0 flex-1"><span className="block text-[11px] font-bold uppercase tracking-wide text-mute">{l}</span><b className="block truncate">{nice(h[k].name)}</b></span><b className="text-gold">{v(h[k])}</b></div>)}</div>
     {h.upset && <Link to={`/arena/c/${h.upset.id}`} className="card block p-3 text-[13px]"><span className="block text-[11px] font-bold uppercase tracking-wide text-mute">😮 Biggest upset ever</span>“{h.upset.statement}” — <b>{nice(h.upset.name)}</b> won with {h.upset.for} backer{h.upset.for === 1 ? '' : 's'} against {h.upset.against}</Link>}
     {h.rivalry && <div className="card p-3 text-[13px]"><span className="block text-[11px] font-bold uppercase tracking-wide text-mute">🤼 Biggest rivalry</span><b>{nice(h.rivalry.a)} v {nice(h.rivalry.b)}</b> · {h.rivalry.n} challenges</div>}
+  </div>;
+}
+
+// captain's pinned announcement in the team room (supabase/dec25g.sql)
+function TeamNote({ team }: { team: string }) {
+  const [d, setD] = useState<Awaited<ReturnType<typeof arena.teamNote>>>(null), [edit, setEdit] = useState(false), [txt, setTxt] = useState(''), [alert, setAlert] = useState(true), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const load = () => arena.teamNote(team).then(setD);
+  useEffect(() => { load(); }, [team]);
+  if (!d || (!d.note && !d.can)) return null;
+  const save = async (body: string) => { setBusy(true); setErr(''); try { await arena.setTeamNote(team, body, alert); setEdit(false); await load(); } catch (e: any) { setErr(e.message); } setBusy(false); };
+  return <div className="card border-gold/50 p-3">
+    <div className="flex items-center justify-between gap-2"><b className="text-[11.5px] uppercase tracking-wider text-gold">📢 Captain's message{d.captain ? ` · ${d.captain}` : ''}</b>
+      {d.can && !edit && <button className="text-[12px] text-gold underline" onClick={() => { setTxt(d.note?.body || ''); setEdit(true); }}>{d.note ? 'Edit' : 'Post a message'}</button>}</div>
+    {!edit && d.note && <><p className="mt-1 whitespace-pre-wrap text-[14px]">{d.note.body}</p><span className="text-[11px] text-mute">{nice(d.note.by)} · {new Date(d.note.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></>}
+    {!edit && !d.note && <p className="mt-1 text-[12.5px] text-mute">Only the captain (and admins) can post here — playing XI, practice time or a message to the team. The whole team gets an alert.</p>}
+    {edit && <div className="mt-2 space-y-2"><textarea className="input min-h-[90px]" maxLength={500} value={txt} onChange={e => setTxt(e.target.value)} placeholder="e.g. Playing XI tonight: … / Practice 7 PM" />
+      <label className="flex items-center gap-2 text-[12.5px]"><input type="checkbox" checked={alert} onChange={e => setAlert(e.target.checked)} /> Send an alert to the team</label>
+      <div className="flex gap-2"><button className="btn-gold btn-sm" disabled={busy || txt.trim().length < 2} onClick={() => save(txt)}>Post</button>{d.note && <button className="btn-ghost btn-sm" disabled={busy} onClick={() => save('')}>Remove</button>}<button className="btn-ghost btn-sm" onClick={() => setEdit(false)}>Cancel</button></div></div>}
+    {err && <p className="text-[12.5px] text-red">{err}</p>}
   </div>;
 }

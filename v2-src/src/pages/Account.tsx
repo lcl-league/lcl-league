@@ -1,3 +1,4 @@
+import { ProfileBoost } from '../components/MemberNudges';
 import { NotLinked, UsageReport } from '../components/Growth';
 import { ScorecardHealth } from '../components/Health';
 import { AdminArena } from '../components/ArenaParts';
@@ -125,6 +126,8 @@ function EmailField({ current }: { current: string }) {
 }
 
 export function Profile() {
+  const pgo = new URLSearchParams(useLocation().search).get('go');
+  useEffect(() => { if (!pgo) return; const t = setTimeout(() => document.getElementById('p-' + pgo)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 900); return () => clearTimeout(t); }, [pgo]);
   const { profile, session, photo: own, refresh, signOut, isAdmin } = useAuth();
   const { p: me } = useMyPlayer(); const { M } = useData(); const looks = useMyLooks();
   const photo = own || (me && M ? photoOf(M, me) : null);
@@ -142,15 +145,16 @@ export function Profile() {
         <div className="relative flex flex-col items-center gap-5 sm:flex-row">
           <div className="relative"><Avatar src={photo} name={profile?.full_name || 'You'} size={112} className={looks?.worn?.frame ? FRAME[looks.worn.frame] : 'ring-4 ring-gold/50'} />
             <button className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-full bg-gold text-[#1a1203] shadow-glow" onClick={() => file.current?.click()} aria-label="Change photo">{busy === 'photo' ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}</button>
-            <input ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></div>
+            <input id="p-photo" ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></div>
           <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className={`font-disp text-[40px] font-extrabold uppercase leading-none ${looks?.worn?.color ? COLOR[looks.worn.color] : ''}`}>{profile?.full_name || 'LCL fan'}</h1>{looks?.worn?.title && <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold">{TITLE_OF(looks.worn.title)}</span>}<div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
           {wallet && <a href={'#/fantasy?tab=gold'} className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
         </div>
       </section>
       {msg && <div className="card card-pad text-[13.5px]">{msg}</div>}
+      <ProfileBoost />
       <MyPlayerCard />
       <SamePlayerCard />
-      <PlayerLinkCard />
+      <div id="p-link" className="scroll-mt-24"><PlayerLinkCard /></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Edit profile"><div className="card card-pad space-y-4">
           <label className="block"><span className="label">Full name</span><input className="input" value={name} onChange={e => setName(e.target.value)} maxLength={80} /></label>
@@ -193,7 +197,7 @@ export function Settings() {
           {pmsg && <p className="text-[13px] text-sub">{pmsg}</p>}
           <button className="btn-gold" disabled={busy || !cur || !nw} onClick={changePw}>{busy && <Loader2 size={16} className="animate-spin" />}Change password</button>
         </div></Section>
-        <Section title="Phone notifications" className="lg:col-span-2"><PushCard /><div className="mt-3"><QuietCard /></div></Section>
+        <Section title="Phone notifications" className="lg:col-span-2"><div id="p-push" className="scroll-mt-24"><PushCard /></div><div className="mt-3"><QuietCard /></div></Section>
         <Section title="Notification preferences" className="lg:col-span-2"><div className="card divide-y divide-line/70">{!prefs ? <div className="p-4"><Loader2 className="animate-spin" /></div> : PREFS.map(([k, l]) => { const on = prefs[k] ?? true; return <label key={k} className="flex cursor-pointer items-center justify-between px-4 py-3.5"><span className="flex items-center gap-3"><Bell size={17} className="text-mute" />{l}</span><button type="button" onClick={() => flip(k)} role="switch" aria-checked={on} aria-label={l} className={`relative h-7 w-12 rounded-full transition ${on ? 'bg-pitch' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${on ? 'left-6' : 'left-1'}`} /></button></label>; })}</div>
           </Section>
       </div>
