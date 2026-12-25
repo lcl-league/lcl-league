@@ -46,7 +46,7 @@ function ChatTab() {
   const muted = mutes.some(m => m.target === 'room:' + room);
   const toggle = async (target: string, on: boolean) => { try { await arena.mute(target, on); setMutes(await arena.mutes()); } catch (e: any) { setErr(e.message); } };
   useEffect(() => { arena.welcome().then(setWelcome); }, []);
-  useEffect(() => { const f = () => arena.rooms().then(setRooms).catch(e => setErr(e.message)); f(); const iv = setInterval(f, 30000); arena.options().then(setOpts).catch(() => { }); return () => clearInterval(iv); }, []);
+  useEffect(() => { const f = () => arena.rooms().then(r => setRooms(r.filter(x => !(x.kind === 'team' && /\b(table\s*\d|winner|loser|qualifier|eliminator|semi\s*final|final|tbd|tbc)\b/i.test(x.title || x.room || ''))))).catch(e => setErr(e.message)); f(); const iv = setInterval(f, 30000); arena.options().then(setOpts).catch(() => { }); return () => clearInterval(iv); }, []);
   const cur = rooms?.find(r => r.room === room);
   return <div className="space-y-3">
     {err && <p className="text-red">{err}</p>}
