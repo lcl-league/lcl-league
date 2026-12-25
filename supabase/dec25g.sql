@@ -1,4 +1,4 @@
--- 25 Dec (g): captains' team announcements, umpire-duty reminders, scorecard chase to captains,
+-- 25 Dec (g): captains' team announcements, umpire-duty reminders, a morning missing-scorecard reminder to admins,
 -- and a monthly admin summary. Changes no cricket data. Safe to run again.
 
 -- S09 teams, codes and captains (update when a captain changes: admins can edit this table in Supabase)
@@ -89,14 +89,14 @@ revoke all on function public.lcl_umpire_tick() from public, anon, authenticated
 select cron.unschedule('lcl-umpire') where exists (select 1 from cron.job where jobname = 'lcl-umpire');
 select cron.schedule('lcl-umpire', '4-59/10 * * * *', 'select public.lcl_umpire_tick()');
 
--- ───────── 3. scorecard chase: next morning 10 AM IST, both captains get a polite reminder ─────────
+-- ───────── 3. scorecard chase: next morning 10 AM IST, one reminder to the admins (not the captains) ─────────
 create table if not exists public.lcl_chase_auto (id int primary key default 1 check (id = 1), req bigint, asked_on date, sent_on date, last_note text);
 insert into public.lcl_chase_auto (id) values (1) on conflict do nothing;
 alter table public.lcl_chase_auto enable row level security;
 create or replace function public.lcl_chase_tick() returns text
 language plpgsql security definer set search_path = public, extensions as $$
 declare a public.lcl_chase_auto; ist timestamp := now() at time zone 'Asia/Kolkata'; d date := (now() at time zone 'Asia/Kolkata')::date;
-  st int; body text; done text[]; m record; u uuid; n int := 0;
+  st int; body text; done text[]; k int; lst text; u uuid;
 begin
   select * into a from public.lcl_chase_auto where id = 1;
   if extract(hour from ist) < 10 then return 'before 10 AM'; end if;
@@ -109,16 +109,17 @@ begin
   if st is null then return 'waiting'; end if;
   if st <> 200 then update public.lcl_chase_auto set asked_on = null, last_note = 'website answered ' || st where id = 1; return 'retry'; end if;
   done := array(select jsonb_array_elements_text(r -> 'ids') from jsonb_array_elements(coalesce(body::jsonb -> 'results', '[]')) r);
-  for m in select * from public.lcl_overdue_scorecards(done, 0) o where o.starts_at < now() - interval '12 hours' and o.starts_at > now() - interval '6 days' loop
-    for u in select distinct x from (select public.lcl_team_captain(m.team_a) x union select public.lcl_team_captain(m.team_b)) z where x is not null loop
-      perform public.lcl_notify(u, 'website', '📄 Scorecard needed: ' || initcap(m.team_a) || ' v ' || initcap(m.team_b),
-        'The STUMPS scorecard for ' || to_char(m.starts_at at time zone 'Asia/Kolkata', 'DD Mon') || ' is not on the website yet. Please ask your scorer to send the STUMPS Match Report PDF to an admin. Thank you!',
-        '#/matches', 'chase:' || m.match_id || ':' || d, 'normal', true, 'team');
-      n := n + 1;
+  select count(*), string_agg(initcap(o.team_a) || ' v ' || initcap(o.team_b) || ' (' || to_char(o.starts_at at time zone 'Asia/Kolkata', 'DD Mon') || ')', ', ' order by o.starts_at)
+    into k, lst from public.lcl_overdue_scorecards(done, 0) o where o.starts_at < now() - interval '12 hours' and o.starts_at > now() - interval '6 days';
+  if k > 0 then
+    for u in select id from public.profiles where role::text = 'admin' and not coalesce(blocked, false) loop
+      perform public.lcl_notify(u, 'website', '📄 ' || k || ' scorecard' || case when k = 1 then '' else 's' end || ' still missing',
+        'Not on the website yet: ' || lst || '. Ask the scorer for the STUMPS Match Report PDF and upload it on the admin page.',
+        '/admin', 'chase:' || d, 'normal', true, 'admin');
     end loop;
-  end loop;
-  update public.lcl_chase_auto set sent_on = d, last_note = n || ' reminders' where id = 1;
-  return n || ' reminders';
+  end if;
+  update public.lcl_chase_auto set sent_on = d, last_note = k || ' missing' where id = 1;
+  return k || ' missing';
 end $$;
 revoke all on function public.lcl_chase_tick() from public, anon, authenticated;
 select cron.unschedule('lcl-chase') where exists (select 1 from cron.job where jobname = 'lcl-chase');
