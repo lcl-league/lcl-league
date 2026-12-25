@@ -200,8 +200,7 @@ begin
   select v.* into o from public.mp_overs v join public.mp_innings i on i.match_id = v.match_id and i.inns = v.inns and i.over_no = v.over_no where v.match_id = m and v.inns = x.inns;
   open := now() >= x.start_at - interval '15 minutes' and (x.done_at is null or now() <= x.done_at + interval '15 minutes');
   why := case when now() < x.start_at - interval '15 minutes' then 'Opens 15 minutes before the toss'
-              when x.done_at is not null and now() > x.done_at + interval '15 minutes' then 'Closed 15 minutes after the match'
-              when x.status = 'live' and o.status in ('bowl', 'bat', 'name_batter') then 'Closed while the over is being played' end;
+              when x.done_at is not null and now() > x.done_at + interval '15 minutes' then 'Closed 15 minutes after the match' end;   -- open during overs too
   return jsonb_build_object('public', why is null and open, 'why', why);
 end $$;
 grant execute on function public.mp_chat_state(bigint) to authenticated;

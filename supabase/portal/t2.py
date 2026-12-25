@@ -39,8 +39,8 @@ try: q.execute("select mp_bat(%s,'111111')",(m,)); print('BAD other player batte
 except Exception as e: print('only the named batter can bat ✓:', str(e).split('\n')[0])
 # chat rules
 as_(U('ty5')); 
-try: q.execute("select mp_chat_send(%s,'public','hello')",(m,)); print('BAD chat open during over')
-except Exception as e: print('public chat closed during over ✓:', str(e).split('\n')[0])
+try: q.execute("select mp_chat_send(%s,'public','hello')",(m,)); print('public chat open during over ✓')
+except Exception as e: print('public chat during over:', str(e).split('\n')[0])
 q.execute("select mp_chat_send(%s,'TEAM Y','team only')",(m,)); print('team chat ok ✓')
 as_(U('tx5'))
 try: q.execute("select mp_chat_get(%s,'TEAM Y',0)",(m,)); print('BAD other team read')

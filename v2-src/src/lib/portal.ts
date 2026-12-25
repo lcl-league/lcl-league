@@ -39,7 +39,7 @@ export const mp = {
   change: (m: number, team: string, kind: 'sub' | 'impact', out: string, inn: string, name: string) => rpc('mp_change', { m, p_team: team, p_kind: kind, p_out: out, p_in: inn, p_in_name: name }),
   hold: (m: number, reason: string) => rpc('mp_hold', { m, p_reason: reason }),
   admin: (m: number, action: string, p: any = {}) => rpc('mp_admin', { m, p_action: action, p }),
-  chatState: async (m: number) => TEST ? { public: false, why: 'Closed while an over is being played.' } :  rpc<{ public: boolean; why: string | null } | null>('mp_chat_state', { m }),
+  chatState: async (m: number) => TEST ? { public: true, why: null } :  rpc<{ public: boolean; why: string | null } | null>('mp_chat_state', { m }),
   chat: async (m: number, room: string, after = 0) => TEST ? [{ id: 1, name: 'VIPIN', mine: false, body: 'Good luck both teams!', at: new Date().toISOString() }] :  rpc<{ id: number; name: string; mine: boolean; body: string; at: string }[] | null>('mp_chat_get', { m, p_room: room, p_after: after }),
   say: (m: number, room: string, body: string) => rpc('mp_chat_send', { m, p_room: room, p_body: body }),
 };
