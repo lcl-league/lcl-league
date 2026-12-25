@@ -169,6 +169,7 @@ begin
     'innings', coalesce((select jsonb_agg(to_jsonb(i) order by inns) from public.mp_innings i where match_id = m), '[]'),
     'now', case when o.match_id is not null then jsonb_build_object('over', o.over_no, 'status', o.status, 'bowler', o.bowler, 'ball_next', o.ball_next, 'called_at', o.called_at,
        'deadline', o.called_at + public.mp_limit(m), 'bowled', o.bowl_digits is not null, 'changes', o.changes, 'bat_changes', r.bat_changes, 'bat_blocked', r.bat_blocked, 'powerplay', o.over_no = any (f.pp_overs), 'batter', r.batter, 'free_hit', r.free_hit or o.fh_extra, 'fh_extra', o.fh_extra, 'rebowl', o.status = 'bowl' and o.bowl_digits is not null and not o.fh_extra, 'rebowl_why', case when o.ball_next > 1 then 'wicket' else 'batter' end,
+       'last_bowler', (select bowler from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.over_no = o.over_no - 1),
        'my_over', case when o.bowl_digits is not null and public.mp_uid(m, o.bowler) = auth.uid() then o.bowl_digits end) end,
     'bowler_overs', coalesce((select jsonb_object_agg(bowler, n) from (select bowler, count(*) n from public.mp_overs where match_id = m and inns = x.inns and bowler is not null and not penalty and status = 'done' group by bowler) z), '{}'),
     'out', coalesce((select jsonb_agg(distinct batter) from public.mp_balls where match_id = m and inns = x.inns and wicket), '[]'),

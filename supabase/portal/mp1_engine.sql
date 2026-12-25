@@ -90,6 +90,11 @@ begin
   return null;
 end $$;
 
+-- the bowler of this over also bowled the over before (not allowed: a no-ball over + Free Hit ball)
+create or replace function public.mp_consec(m bigint, i int, ov int) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.mp_overs a join public.mp_overs b on b.match_id = a.match_id and b.inns = a.inns and b.over_no = a.over_no - 1 and b.bowler = a.bowler and not b.penalty
+                 where a.match_id = m and a.inns = i and a.over_no = ov and a.bowler is not null) $$;
+revoke all on function public.mp_consec(bigint, int, int) from public, anon, authenticated;
 -- line of commentary for one ball
 create or replace function public.mp_comm(bowler text, batter text, bw int, bt int, runs int, wkt boolean, fh boolean, ov int, b int) returns text language sql immutable as $$
   select (ov - 1) || '.' || b || ' ' || bowler || ' to ' || batter || ': ' ||

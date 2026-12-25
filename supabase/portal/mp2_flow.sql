@@ -64,7 +64,7 @@ begin
               when 'freehit' then case when b > 6 then '🟢 FREE HIT ball — ' || public.mp_pname(m, p_batter) || ' and ' || public.mp_pname(m, p_bowler) || ' both went ' || bt || ': not out, no run'
                                   else public.mp_comm(public.mp_pname(m, p_bowler), public.mp_pname(m, p_batter), bw, bt, p_runs, wkt, fh, ov, b) end
               when 'fhrun' then '🟢 FREE HIT ball — ' || public.mp_pname(m, p_batter) || ' scores ' || p_runs || ' (' || public.mp_pname(m, p_batter) || ' ' || bt || ', ' || public.mp_pname(m, p_bowler) || ' ' || bw || ')'
-              when 'noball' then (ov - 1) || '.' || b || ' NO BALL over 🚫 — ' || public.mp_pname(m, p_bowler) || ' broke the over rule. ' || public.mp_pname(m, p_batter) || ' scores ' || p_runs || ' safely (' || public.mp_pname(m, p_bowler) || ' had ' || bw || ')'
+              when 'noball' then (ov - 1) || '.' || b || ' NO BALL over 🚫 — ' || public.mp_pname(m, p_bowler) || case when public.mp_consec(m, i, ov) then ' bowled two overs in a row. ' else ' broke the over rule. ' end || public.mp_pname(m, p_batter) || ' scores ' || p_runs || ' safely (' || public.mp_pname(m, p_bowler) || ' had ' || bw || ')'
               when 'hitwicket' then (ov - 1) || '.' || b || ' HIT WICKET — ' || public.mp_pname(m, p_batter) || ' did not bat in time'
               else public.mp_comm(public.mp_pname(m, p_bowler), public.mp_pname(m, p_batter), bw, bt, p_runs, wkt, fh, ov, b) end);
   update public.mp_innings n set runs = n.runs + p_runs + p_extras, extras = n.extras + p_extras, wkts = n.wkts + case when wkt then 1 else 0 end,
@@ -200,7 +200,7 @@ begin
     if length(d) <> 7 - o.ball_next then raise exception 'Enter % digit(s) for the balls left.', 7 - o.ball_next; end if;
     e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);          -- the new balls are checked on their own (Ball 5 / 4 / 3 rule)
     d := left(o.bowl_digits, o.ball_next - 1) || d;
-    update public.mp_overs set bowl_digits = d, noball = e is not null, rebowl = false,
+    update public.mp_overs set bowl_digits = d, noball = e is not null or public.mp_consec(m, x.inns, r.over_no), rebowl = false,
       status = case when o.status = 'bowl' then case when r.batter is null then 'name_batter' else 'bat' end else o.status end,
       called_at = case when o.status = 'bowl' then now() else called_at end where match_id = m and inns = x.inns and over_no = r.over_no;
     if o.status = 'bowl' and r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
@@ -209,7 +209,7 @@ begin
   if length(d) <> 6 then raise exception 'Enter 6 digits for your over.'; end if;
   e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);      -- breaking the over's rule is allowed, but it is a no-ball over
   if o.status <> 'bowl' then raise exception 'It is not time to bowl (or the first ball of your over has been played).'; end if;
-  update public.mp_overs set bowl_digits = d, noball = e is not null, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+  update public.mp_overs set bowl_digits = d, noball = e is not null or public.mp_consec(m, x.inns, r.over_no), status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
   if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
 end $$;
 grant execute on function public.mp_bowl(bigint, text) to authenticated;
