@@ -82,13 +82,15 @@ export async function arenaWeekPoster(w: any) {
   x.fillStyle = '#f5b942'; x.font = '700 36px Inter, sans-serif'; posterCenter(x, '🔥 CHALLENGE ARENA', 300);
   x.fillStyle = '#fff'; posterFit(x, 'THIS WEEK', W - 140, 110); posterCenter(x, 'THIS WEEK', 410);
   x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 34px Inter, sans-serif'; posterCenter(x, `${w.challenges} challenges · ${w.decided} decided · ${w.messages} messages`, 480);
-  const box = (y: number, t: string, a: string, b: string) => { x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect?.(90, y, W - 180, 200, 24); x.fill();
-    x.fillStyle = '#f5b942'; x.font = '700 30px Inter, sans-serif'; posterCenter(x, t, y + 52); x.fillStyle = '#fff'; posterFit(x, a, W - 240, 52, 800, 'Inter, sans-serif'); posterCenter(x, a, y + 118);
-    x.fillStyle = 'rgba(255,255,255,.65)'; posterFit(x, b, W - 240, 28, 500, 'Inter, sans-serif'); posterCenter(x, b, y + 166); };
+  const nb = [w.top, w.upset, w.rivalry, w.caller].filter(Boolean).length, bh = nb > 3 ? 158 : 200, st = bh + 20;
+  const box = (y: number, t: string, a: string, b: string) => { x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect?.(90, y, W - 180, bh, 24); x.fill();
+    x.fillStyle = '#f5b942'; x.font = '700 30px Inter, sans-serif'; posterCenter(x, t, y + (bh > 170 ? 52 : 42)); x.fillStyle = '#fff'; posterFit(x, a, W - 240, bh > 170 ? 52 : 44, 800, 'Inter, sans-serif'); posterCenter(x, a, y + (bh > 170 ? 118 : 96));
+    x.fillStyle = 'rgba(255,255,255,.65)'; posterFit(x, b, W - 240, 28, 500, 'Inter, sans-serif'); posterCenter(x, b, y + (bh > 170 ? 166 : 136)); };
   let y = 540;
-  if (w.top) { box(y, '🏆 TOP OF THE WEEK', nice(w.top.name), `+${w.top.points} points`); y += 220; }
-  if (w.upset) { box(y, '😮 BIGGEST UPSET', `“${w.upset.statement}”`, `${nice(w.upset.winner)} won · ${w.upset.for} backers v ${w.upset.against}`); y += 220; }
-  if (w.rivalry) { box(y, '⚔️ RIVALRY OF THE WEEK', `${nice(w.rivalry.a)} v ${nice(w.rivalry.b)}`, `${w.rivalry.n} challenges`); }
+  if (w.top) { box(y, '🏆 TOP OF THE WEEK', nice(w.top.name), `+${w.top.points} points`); y += st; }
+  if (w.upset) { box(y, '😮 BIGGEST UPSET', `“${w.upset.statement}”`, `${nice(w.upset.winner)} won · ${w.upset.for} backers v ${w.upset.against}`); y += st; }
+  if (w.rivalry) { box(y, '⚔️ RIVALRY OF THE WEEK', `${nice(w.rivalry.a)} v ${nice(w.rivalry.b)}`, `${w.rivalry.n} challenges`); y += st; }
+  if (w.caller) { box(y, '🎯 BEST CALLER', nice(w.caller.name), `${w.caller.right} of ${w.caller.played} daily picks right`); }
   x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'Join in: Menu → 🔥 Challenge Arena · LCL website', 1290);
   return posterBlob(c);
 }

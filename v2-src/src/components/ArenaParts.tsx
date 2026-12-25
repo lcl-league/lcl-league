@@ -9,7 +9,9 @@ import ArenaCard from './ArenaCard';
 export function ArenaProfile({ p }: { p: any }) {
   const can = useArenaCan(); const [d, setD] = useState<any>(null), [b, setB] = useState<string[]>([]);
   useEffect(() => { if (can) arena.profile(p.key).then(x => { setD(x); if (x?.user) arena.badges(x.user).then(setB); }).catch(() => setD(null)); }, [can, p.key]);
-  if (!can || !d || !d.linked) return null;
+  if (!can || !d) return null;
+  const make = <Link to={`/arena?tab=create&type=runs&player=${encodeURIComponent(p.key)}`} className="btn-ghost w-full">⚔️ Make a challenge on {nice(p.name)}</Link>;
+  if (!d.linked) return <div className="card p-3">{make}</div>;
   const s = d.stats || {};
   const cell = (l: string, v: any) => <div className="rounded-xl bg-card2 p-2 text-center"><div className="score text-[20px]">{v ?? 0}</div><div className="text-[10.5px] font-bold uppercase tracking-wide text-mute">{l}</div></div>;
   return <Section title="⚔️ Challenge statistics" eyebrow="Challenge Arena">
@@ -19,6 +21,7 @@ export function ArenaProfile({ p }: { p: any }) {
       {b.length > 0 && <div className="flex flex-wrap gap-1.5">{b.map(k => BADGES[k] && <span key={k} className="rounded-full bg-gold/15 px-2.5 py-1 text-[12px]">{BADGES[k][0]} {BADGES[k][1]}</span>)}</div>}
       {(d.recent || []).slice(0, 3).map((c: Ch) => <ArenaCard key={c.id} c={c} compact />)}
       {!d.me && d.can && d.user && <H2H other={d.user} />}
+      {make}
       {!d.me && d.can && <Link to={`/arena?tab=create&vs=${d.user}&player=${encodeURIComponent(p.key)}`} className="btn-gold w-full">🔥 Challenge {nice(d.name)}</Link>}
     </div>
   </Section>;

@@ -124,7 +124,7 @@ export const opWord = (op: string | null) => ({ gt: 'more than', gte: 'at least'
 export const left = (iso: string) => { const ms = Date.parse(iso) - Date.now(); if (ms <= 0) return 'closed'; const m = Math.round(ms / 6e4); if (m < 60) return `${m} min left`; const h = Math.floor(m / 60); if (h < 48) return `${h} h ${m % 60} min left`; return `${Math.floor(h / 24)} days left`; };
 
 export const BADGES: Record<string, [string, string]> = {
-  champion: ['👑', 'Monthly Arena champion'], starter: ['⚔️', 'First challenge thrown'],
+  champion: ['👑', 'Monthly Arena champion'], sharp: ['🎯', 'Sharpshooter — 5 right daily picks in a row'], hunter: ['🦆', 'Duck Hunter — 3 wins calling a low score'], starter: ['⚔️', 'First challenge thrown'],
   first: ['🥇', 'First challenge win'], five: ['🖐️', 'Five challenge wins'], ten: ['🔟', 'Ten challenge wins'],
   predictor: ['🎯', 'Prediction expert (10 right picks)'], rival: ['🤼', 'Rivalry champion'], unbeaten: ['🔥', 'Unbeaten — 5 wins in a row']
 };

@@ -29,6 +29,7 @@ export default function Arena() {
   return <Gate><div className="space-y-4">
     <PageHead eyebrow="Friendly cricket rivalry" title={'🔥 ' + t('Challenge Arena')} sub="Chat with LCL members, challenge each other on real S09 matches, back your side and climb the leaderboard. Results come from the official scorecards. Just for fun — no money involved." />
     <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">{TABS.map(([k, l]) => <button key={k} onClick={() => go(k)} className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{t(l)}</button>)}</div>
+    <Tour go={go} />
     {tab === 'chat' && <ChatTab />}
     {tab === 'feed' && <Feed />}
     {tab === 'create' && <Create />}
@@ -242,7 +243,7 @@ function WeekCard() {
   const [w, setW] = useState<any>(null), [busy, setBusy] = useState(false);
   useEffect(() => { arena.week().then(setW); }, []);
   if (!w || (!w.challenges && !w.decided)) return null;
-  const share = async () => { setBusy(true); try { const b = await arenaWeekPoster(w); await sharePng(b, 'lcl-arena-week.png', 'LCL Challenge Arena — this week'); } finally { setBusy(false); } };
+  const share = async () => { setBusy(true); try { const dd = await arena.daily().catch(() => null); const b = await arenaWeekPoster({ ...w, caller: dd?.top?.[0] && dd.top[0].right > 0 ? dd.top[0] : null }); await sharePng(b, 'lcl-arena-week.png', 'LCL Challenge Arena — this week'); } finally { setBusy(false); } };
   return <div className="card p-3 text-[13px]">
     <div className="flex items-center justify-between"><b className="text-[11.5px] uppercase tracking-wider text-gold">📅 This week in the arena</b><button className="btn-ghost btn-sm" disabled={busy} onClick={share}><Share2 size={13} /> Poster</button></div>
     <div className="mt-1.5 space-y-1"><div>{w.challenges} challenges · {w.decided} decided · {w.messages} messages</div>
@@ -368,5 +369,21 @@ export function DailyPick() {
     {last && <div className="mt-2 text-[12.5px] text-sub">Last pick: “{last.statement}” — {nice(last.player_name)} scored <b>{last.actual}</b>, {last.outcome ? 'it came true ✅' : 'it didn’t ❌'}{last.mine !== null ? (last.mine === last.outcome ? ' · you called it 🎉' : ' · you missed it') : ''}</div>}
     {d.top.length > 0 && <div className="mt-1 text-[11.5px] text-mute">Best callers: {d.top.slice(0, 3).map(t => `${nice(t.name)} ${t.right}/${t.played}`).join(' · ')}</div>}
     {err && <p className="mt-1 text-[12.5px] text-red">{err}</p>}
+  </div>;
+}
+
+// first visit: three steps and a nudge to throw a first challenge
+function Tour({ go }: { go: (t: Tab) => void }) {
+  const K = 'lcl.arena.tour'; const [show, setShow] = useState(() => { try { return !localStorage.getItem(K); } catch { return false; } });
+  if (!show) return null;
+  const done = () => { try { localStorage.setItem(K, '1'); } catch { /* */ } setShow(false); };
+  const steps: [string, string, string, Tab][] = [['💬', 'Chat', 'Talk cricket in the general room, match rooms and your team room.', 'chat'],
+    ['⚔️', 'Challenge', 'Pick a real S09 match and make a call — another member accepts or anyone can take an open one.', 'create'],
+    ['❤️', 'Back a side', 'Support the side you agree with, vote on the daily pick and climb the monthly table.', 'feed']];
+  return <div className="card border-gold/50 bg-gold/5 p-3.5">
+    <div className="flex items-start justify-between gap-2"><b>👋 New here? The Arena in 3 steps</b><button className="text-[12px] text-mute" onClick={done}>Skip</button></div>
+    <div className="mt-2 grid gap-2 sm:grid-cols-3">{steps.map(([ic, h, d, t], i) => <button key={h} onClick={() => go(t)} className="rounded-xl bg-card2 p-2.5 text-left"><div className="text-[13.5px] font-bold">{i + 1}. {ic} {h}</div><div className="mt-0.5 text-[12px] text-mute">{d}</div></button>)}</div>
+    <div className="mt-2.5 flex gap-2"><button className="btn-gold flex-1" onClick={() => { done(); go('create'); }}>⚔️ Throw your first challenge</button><button className="btn-ghost" onClick={done}>Got it</button></div>
+    <p className="mt-1.5 text-[11px] text-mute">Just for fun — points never touch real cricket stats, and there's no money involved.</p>
   </div>;
 }

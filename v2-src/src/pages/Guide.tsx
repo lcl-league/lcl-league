@@ -5,13 +5,23 @@ import { Empty, PageHead, Section } from '../components/ui';
 
 // ---------------- What's new ----------------
 // Bump WN_VERSION whenever an entry is added: members who haven't opened this page since see the dot and the Home card.
-export const WN_VERSION = '2026-12-24f';
+export const WN_VERSION = '2026-12-25a';
 const WN_KEY = 'lcl.whatsnew.seen';
 export const whatsNewUnseen = () => { try { return localStorage.getItem(WN_KEY) !== WN_VERSION; } catch { return false; } };
 export const markWhatsNewSeen = () => { try { localStorage.setItem(WN_KEY, WN_VERSION); window.dispatchEvent(new Event('lcl:whatsnew')); } catch { /* */ } };
 
 type Item = [string, string, string, string];   // emoji, title, what it does, link
 const NEWS: [string, Item[]][] = [
+  ['25 December 2026', [
+    ['🔥', 'Challenge Arena', 'Chat with LCL members, challenge each other on real S09 matches, back a side and climb the table. Results come from the official scorecards — just for fun, no money.', '/arena'],
+    ['🎯', 'Daily pick', 'One ready-made call for every match — agree or disagree before the start and see who calls it best.', '/arena?tab=feed'],
+    ['🎲', 'Open challenges and double or nothing', 'Post a challenge anyone can accept, or ask for a rematch worth double points after a loss.', '/arena?tab=create'],
+    ['👑', 'Monthly Arena season', 'The table starts again every month; the champion gets the 👑 badge and the top 3 get a Gold bonus. Plus 🛡️ fan wars by team.', '/arena?tab=board'],
+    ['📊', 'Polls, stickers and mute in chat', 'Quick polls, 15 cricket stickers (Howzat! Six! Duck!) and mute for rooms or members.', '/arena?tab=chat'],
+    ['🖼️', 'Result posters', 'Every finished challenge has a share poster for WhatsApp.', '/arena'],
+    ['🎉', 'Your year in LCL', 'On every player page: matches, runs, wickets, best score and more for the year — with a share poster.', '/players'],
+    ['⚔️', 'Head-to-head in the Arena', 'See your record against another member on their player page, and challenge any player from his page.', '/players'],
+  ]],
   ['24 December 2026', [
     ['🦆', 'Duck club: pairs and filters', 'Ducks, golden ducks (out first ball) and pairs (a duck in both innings of a Test), with a year and format filter.', '/ducks'],
     ['🏆', 'Trophy cabinets', 'Every team\'s titles and runner-up finishes, and the prestige index — with a link to the Series trophies.', '/trophy-cabinets'],
@@ -61,7 +71,7 @@ export function WhatsNewCard() {
   if (!whatsNewUnseen()) return null;
   const n = NEWS[0][1].length;
   return <Link to="/whats-new" className="card flex items-center gap-3 border-gold/50 p-3.5 hover:bg-card2"><span className="text-[26px]">✨</span>
-    <span className="min-w-0 flex-1"><b className="block">New on the LCL website</b><span className="text-[12.5px] text-mute">{n} new things since {NEWS[0][0].replace(/ \d{4}$/, '')}: playoff picks, Team of the Week, milestone watch and more.</span></span>
+    <span className="min-w-0 flex-1"><b className="block">New on the LCL website</b><span className="text-[12.5px] text-mute">{n} new things since {NEWS[0][0].replace(/ \d{4}$/, '')}: {NEWS[0][1].slice(0, 3).map(i => i[1].toLowerCase()).join(', ')} and more.</span></span>
     <span className="btn-gold btn-sm shrink-0">See what's new</span></Link>;
 }
 
