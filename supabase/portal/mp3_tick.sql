@@ -1,6 +1,6 @@
 -- LCL Match Portal (part 3): the clock (toss, calls, timeouts), hold & admin tools, reading a match, chat.
 
--- every minute: toss at the start time, and every 2 + 1 + 1 minute call
+-- every minute: toss at the start time, and the 1 + 1 + 1 minute calls
 create or replace function public.mp_tick() returns text language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats; lim interval; pen int; cap text; nb text; n int := 0;
 begin
@@ -30,7 +30,7 @@ begin
       update public.mp_innings set free_hit = f.free_hit, balls = balls + 6 where match_id = x.id and inns = x.inns;
       perform public.mp_advance(x.id);
     elsif o.status = 'name_batter' then                   -- rule 3.1: captain silent → next name in the batting line-up
-      select player_key into nb from public.mp_xi p where p.match_id = x.id and p.team = upper(r.bat_team)
+      select player_key into nb from public.mp_xi p where p.match_id = x.id and p.team = upper(r.bat_team) and p.active and p.player_key <> all (r.bat_blocked)
         and not exists (select 1 from public.mp_balls b where b.match_id = x.id and b.inns = x.inns and b.batter = p.player_key and b.wicket) order by slot limit 1;
       update public.mp_innings set batter = nb where match_id = x.id and inns = x.inns;
       update public.mp_overs set status = 'bat', called_at = now() where match_id = x.id and inns = x.inns and over_no = r.over_no;
@@ -123,10 +123,13 @@ begin
   f := public.mp_fmt(m);
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
   return jsonb_build_object('match', to_jsonb(x) - 'created_by', 'format', to_jsonb(f), 'role', public.mp_role(m),
-    'xi', coalesce((select jsonb_agg(jsonb_build_object('team', team, 'slot', slot, 'key', player_key, 'name', player_name, 'linked', user_id is not null) order by team, slot) from public.mp_xi where match_id = m), '[]'),
+    'xi', coalesce((select jsonb_agg(jsonb_build_object('team', team, 'slot', slot, 'key', player_key, 'name', player_name, 'linked', user_id is not null, 'active', active, 'came_by', came_by) order by team, slot, active desc) from public.mp_xi where match_id = m), '[]'),
+    'changes', coalesce((select jsonb_agg(to_jsonb(c) - 'match_id' order by id) from public.mp_changes c where match_id = m), '[]'),
+    'left', jsonb_build_object(x.team_a, jsonb_build_object('sub', f.subs - (select count(*) from public.mp_changes where match_id = m and team = x.team_a and kind = 'sub' and counted), 'impact', f.impacts - (select count(*) from public.mp_changes where match_id = m and team = x.team_a and kind = 'impact' and counted)),
+                               x.team_b, jsonb_build_object('sub', f.subs - (select count(*) from public.mp_changes where match_id = m and team = x.team_b and kind = 'sub' and counted), 'impact', f.impacts - (select count(*) from public.mp_changes where match_id = m and team = x.team_b and kind = 'impact' and counted))),
     'innings', coalesce((select jsonb_agg(to_jsonb(i) order by inns) from public.mp_innings i where match_id = m), '[]'),
     'now', case when o.match_id is not null then jsonb_build_object('over', o.over_no, 'status', o.status, 'bowler', o.bowler, 'ball_next', o.ball_next, 'called_at', o.called_at,
-       'deadline', o.called_at + public.mp_limit(m), 'bowled', o.bowl_digits is not null, 'powerplay', o.over_no = any (f.pp_overs), 'batter', r.batter, 'free_hit', r.free_hit) end,
+       'deadline', o.called_at + public.mp_limit(m), 'bowled', o.bowl_digits is not null, 'changes', o.changes, 'bat_changes', r.bat_changes, 'bat_blocked', r.bat_blocked, 'powerplay', o.over_no = any (f.pp_overs), 'batter', r.batter, 'free_hit', r.free_hit) end,
     'bowler_overs', coalesce((select jsonb_object_agg(bowler, n) from (select bowler, count(*) n from public.mp_overs where match_id = m and inns = x.inns and bowler is not null and not penalty and status = 'done' group by bowler) z), '{}'),
     'out', coalesce((select jsonb_agg(distinct batter) from public.mp_balls where match_id = m and inns = x.inns and wicket), '[]'),
     'balls', coalesce((select jsonb_agg(jsonb_build_object('i', inns, 'o', over_no, 'b', ball, 'bat', batter, 'bowl', bowler, 'bw', bowl_d, 'bt', bat_d, 'r', runs, 'x', extras, 'w', wicket, 'k', kind, 'fh', free_hit, 'c', comm, 'at', at) order by id) from public.mp_balls where match_id = m), '[]'),

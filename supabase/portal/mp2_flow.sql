@@ -63,7 +63,8 @@ begin
               when 'hitwicket' then (ov - 1) || '.' || b || ' HIT WICKET — ' || public.mp_pname(m, p_batter) || ' did not bat in time'
               else public.mp_comm(public.mp_pname(m, p_bowler), public.mp_pname(m, p_batter), bw, bt, p_runs, wkt, fh, ov, b) end);
   update public.mp_innings n set runs = n.runs + p_runs + p_extras, extras = n.extras + p_extras, wkts = n.wkts + case when wkt then 1 else 0 end,
-    balls = n.balls + case when p_kind = 'penalty' then 0 else 1 end, batter = case when wkt then null else n.batter end where n.match_id = m and n.inns = i;
+    balls = n.balls + case when p_kind = 'penalty' then 0 else 1 end, batter = case when wkt then null else n.batter end,
+    bat_changes = case when wkt then 0 else n.bat_changes end, bat_blocked = case when wkt then '{}' else n.bat_blocked end where n.match_id = m and n.inns = i;
   update public.mp_overs v set runs = v.runs + p_runs + p_extras, wkts = v.wkts + case when wkt then 1 else 0 end where v.match_id = m and v.inns = i and v.over_no = ov;
 end $$;
 revoke all on function public.mp_ball(bigint, int, int, int, text, text, int, int, int, int, boolean, text, boolean) from public, anon, authenticated;
@@ -97,7 +98,7 @@ begin
   select * into x from public.mp_matches where id = m;
   return jsonb_build_object('admin', public.is_admin(), 'captain_of', case when public.mp_cap(x.team_a) = auth.uid() then x.team_a when public.mp_cap(x.team_b) = auth.uid() then x.team_b end,
     'team', (select upper(team) from public.lcl_player_links where user_id = auth.uid() and status = 'approved'),
-    'player', (select player_key from public.mp_xi where match_id = m and user_id = auth.uid() limit 1));
+    'player', (select player_key from public.mp_xi where match_id = m and user_id = auth.uid() and active limit 1));
 end $$;
 revoke all on function public.mp_role(bigint) from public, anon, authenticated;
 
@@ -122,7 +123,8 @@ begin
   if x.status not in ('xi', 'toss', 'scheduled') then raise exception 'The Playing XI is locked.'; end if;
   if upper(p_team) not in (upper(x.team_a), upper(x.team_b)) then raise exception 'Not a team in this match.'; end if;
   if not (public.mp_cap(p_team) = auth.uid() or public.is_admin()) then raise exception 'Only the captain submits the Playing XI.'; end if;
-  if jsonb_array_length(p) <> f.players then raise exception 'Pick exactly % players.', f.players; end if;
+  if jsonb_array_length(p) <> f.players then raise exception 'Pick exactly % players (Playing VI).', f.players; end if;
+  if exists (select 1 from public.mp_balls where match_id = m and ball > 0) then raise exception 'The match has started — use a Substitute or the Impact Player instead.'; end if;
   if (select count(distinct lower(v ->> 'key')) from jsonb_array_elements(p) v) <> f.players then raise exception 'A player is listed twice.'; end if;
   delete from public.mp_xi where match_id = m and upper(team) = upper(p_team);
   for e in select * from jsonb_array_elements(p) loop
@@ -144,16 +146,17 @@ begin
   if p_role = 'bowler' then
     if not (public.mp_cap(r.bowl_team) = auth.uid() or public.is_admin()) then raise exception 'Only the bowling captain names the bowler.'; end if;
     if o.status <> 'name_bowler' then raise exception 'Not the time to name a bowler.'; end if;
-    if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bowl_team) and player_key = k) then raise exception 'Pick a bowler from your Playing XI.'; end if;
+    if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bowl_team) and player_key = k and active) then raise exception 'Pick a bowler from your Playing VI.'; end if;
     if (select count(*) from public.mp_overs where match_id = m and inns = x.inns and bowler = k and not penalty and over_no <> r.over_no) >= f.max_overs_bowler then raise exception 'That bowler has bowled his % overs.', f.max_overs_bowler; end if;
     update public.mp_overs set bowler = k, status = 'bowl', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
     perform public.mp_ping(m, k, 'bowl over ' || r.over_no);
   elsif p_role = 'batter' then
     if not (public.mp_cap(r.bat_team) = auth.uid() or public.is_admin()) then raise exception 'Only the batting captain names the batter.'; end if;
     if r.batter is not null then raise exception 'There is already a batter in.'; end if;
-    if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bat_team) and player_key = k) then raise exception 'Pick a batter from your Playing XI.'; end if;
+    if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bat_team) and player_key = k and active) then raise exception 'Pick a batter from your Playing VI.'; end if;
+    if k = any (r.bat_blocked) then raise exception 'That batter was changed for this wicket — he can bat again after the next wicket.'; end if;
     if exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and batter = k and wicket) then raise exception 'That batter is already out.'; end if;
-    update public.mp_innings set batter = k where match_id = m and inns = x.inns;
+    update public.mp_innings set batter = k, batter_from = (select count(*) from public.mp_balls b where b.match_id = m and b.inns = x.inns and b.kind <> 'note' and b.ball > 0) where match_id = m and inns = x.inns;
     if o.status = 'name_batter' then update public.mp_overs set status = 'bat', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
       perform public.mp_ping(m, k, 'bat'); end if;
   else raise exception 'Name a batter or a bowler.'; end if;
@@ -202,3 +205,70 @@ begin
   return jsonb_build_object('runs', got, 'out', out);
 end $$;
 grant execute on function public.mp_bat(bigint, text) to authenticated;
+
+-- ───────── mention change (rule 2.13 / 3.6 / 3.7): the named player isn't online — captain names another, before the final call ─────────
+create or replace function public.mp_rename(m bigint, p_role text, p_key text) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats := public.mp_fmt(m); k text := lower(p_key); faced int;
+begin
+  select * into x from public.mp_matches where id = m for update;
+  if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if p_role = 'bowler' then
+    if not (public.mp_cap(r.bowl_team) = auth.uid() or public.is_admin()) then raise exception 'Only the bowling captain can change the bowler.'; end if;
+    if o.status <> 'bowl' then raise exception 'The bowler can only be changed before he bowls.'; end if;
+    if o.changes >= f.mention_changes then raise exception 'Only % bowler changes are allowed in one over.', f.mention_changes; end if;
+    if k = o.bowler or k = any (o.blocked) then raise exception 'Pick a different bowler.'; end if;
+    if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bowl_team) and player_key = k and active) then raise exception 'Pick a bowler from your Playing VI.'; end if;
+    if (select count(*) from public.mp_overs where match_id = m and inns = x.inns and bowler = k and not penalty and over_no <> r.over_no) >= f.max_overs_bowler then raise exception 'That bowler has bowled his % overs.', f.max_overs_bowler; end if;
+    update public.mp_overs set blocked = blocked || o.bowler, bowler = k, changes = changes + 1, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+    perform public.mp_ping(m, k, 'bowl over ' || r.over_no || ' (bowler change)');
+  elsif p_role = 'batter' then
+    if not (public.mp_cap(r.bat_team) = auth.uid() or public.is_admin()) then raise exception 'Only the batting captain can change the batter.'; end if;
+    if r.batter is null then raise exception 'Name a batter first.'; end if;
+    faced := (select count(*) from public.mp_balls b where b.match_id = m and b.inns = x.inns and b.ball > 0 and b.kind <> 'note') - r.batter_from;
+    if faced > 0 then raise exception 'The batter has already faced a ball — he can''t be changed now.'; end if;
+    if r.bat_changes >= f.mention_changes then raise exception 'Only % batter changes are allowed between wickets.', f.mention_changes; end if;
+    if k = r.batter or k = any (r.bat_blocked) then raise exception 'Pick a different batter.'; end if;
+    if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bat_team) and player_key = k and active) then raise exception 'Pick a batter from your Playing VI.'; end if;
+    if exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and batter = k and wicket) then raise exception 'That batter is already out.'; end if;
+    update public.mp_innings set bat_blocked = bat_blocked || r.batter, batter = k, bat_changes = bat_changes + 1 where match_id = m and inns = x.inns;
+    if o.status = 'bat' then update public.mp_overs set called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no; end if;
+    perform public.mp_ping(m, k, 'bat (batter change)');
+  else raise exception 'Change a batter or a bowler.'; end if;
+  insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, r.over_no, 0, 'note', '🔁 ' || initcap(p_role) || ' change: ' || public.mp_pname(m, k) || ' comes in');
+end $$;
+grant execute on function public.mp_rename(bigint, text, text) to authenticated;
+
+-- ───────── Substitute (2) and Impact Player (1) ─────────
+-- Substitute: a Playing VI player who has not batted or bowled is replaced by a bench player.
+-- Impact Player: any Playing VI player (even one who has played) is replaced by a bench player.
+-- They count only once the first ball is bowled; a player who goes out can't come back.
+create or replace function public.mp_change(m bigint, p_team text, p_kind text, p_out text, p_in text, p_in_name text) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; f public.mp_formats := public.mp_fmt(m); r public.mp_innings; o public.mp_overs; tm text := upper(p_team); ko text := lower(p_out); ki text := lower(p_in);
+  started boolean; used int; sl int;
+begin
+  select * into x from public.mp_matches where id = m for update;
+  if x.status not in ('xi', 'live', 'break', 'hold') then raise exception 'Changes are not possible now.'; end if;
+  if not (public.mp_cap(tm) = auth.uid() or public.is_admin()) then raise exception 'Only the captain can make a change.'; end if;
+  if p_kind not in ('sub', 'impact') then raise exception 'Choose Substitute or Impact Player.'; end if;
+  select slot into sl from public.mp_xi where match_id = m and team = tm and player_key = ko and active;
+  if sl is null then raise exception 'The player going out must be in the Playing VI.'; end if;
+  if exists (select 1 from public.mp_xi where match_id = m and team = tm and player_key = ki) then raise exception 'That player is already in (or was already taken out) — he can''t come in.'; end if;
+  started := exists (select 1 from public.mp_balls where match_id = m and ball > 0);
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if started then
+    select count(*) into used from public.mp_changes where match_id = m and team = tm and kind = p_kind and counted;
+    if used >= (case when p_kind = 'sub' then f.subs else f.impacts end) then raise exception 'No % left for %.', case when p_kind = 'sub' then 'substitutes' else 'Impact Player' end, initcap(tm); end if;
+    if p_kind = 'sub' and exists (select 1 from public.mp_balls where match_id = m and ball > 0 and (batter = ko or bowler = ko)) then raise exception 'A substitute only replaces a player who has not batted or bowled — use the Impact Player.'; end if;
+    if ko = r.batter or (ko = o.bowler and o.status in ('bowl', 'bat', 'name_batter')) then raise exception 'You can''t replace the batter at the crease or the bowler of this over.'; end if;
+  end if;
+  update public.mp_xi set active = false where match_id = m and team = tm and player_key = ko;
+  insert into public.mp_xi (match_id, team, slot, player_key, player_name, user_id, came_by) values (m, tm, sl, ki, coalesce(p_in_name, initcap(ki)),
+    (select user_id from public.lcl_player_links where player_key = ki and status = 'approved' limit 1), p_kind);
+  insert into public.mp_changes (match_id, team, kind, out_key, in_key, counted) values (m, tm, p_kind, ko, ki, started);
+  if started then
+    insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, coalesce(r.over_no, 1), 0, 'note',
+      case when p_kind = 'sub' then '🔄 Substitute' else '⚡ Impact Player' end || ' for ' || initcap(tm) || ': ' || coalesce(p_in_name, initcap(ki)) || ' in, ' || public.mp_pname(m, ko) || ' out');
+  end if;
+end $$;
+grant execute on function public.mp_change(bigint, text, text, text, text, text) to authenticated;

@@ -5,7 +5,7 @@ def as_(u): q.execute("update t set uid=%s",(u,))
 U=lambda k: str(uuid.uuid5(uuid.NAMESPACE_DNS,k)); ADMIN='00000000-0000-0000-0000-00000000000a'
 as_(ADMIN); m=one("select mp_create(%s)",('{"title":"T2","team_a":"TEAM X","team_b":"TEAM Y","start_at":"2020-01-01T00:00:00Z"}',)); one("select mp_tick()")
 tw=one("select toss_winner from mp_matches where id=%s",(m,)); as_(U('tx1' if tw=='TEAM X' else 'ty1')); q.execute("select mp_toss_choose(%s,'bat')",(m,))
-for tm,cd in [('TEAM X','tx'),('TEAM Y','ty')]: as_(U(cd+'1')); q.execute("select mp_set_xi(%s,%s,%s)",(m,tm,json.dumps([{'key':f'{cd}{i}','name':f'{cd.upper()}{i}'} for i in range(1,8)])))
+for tm,cd in [('TEAM X','tx'),('TEAM Y','ty')]: as_(U(cd+'1')); q.execute("select mp_set_xi(%s,%s,%s)",(m,tm,json.dumps([{'key':f'{cd}{i}','name':f'{cd.upper()}{i}'} for i in range(1,7)])))
 g=one("select mp_get(%s)",(m,)); inn=g['innings'][0]; bt='tx' if inn['bat_team']=='TEAM X' else 'ty'; bo='ty' if bt=='tx' else 'tx'
 # 1) bowler never named -> penalty over 1: 36 runs + free hit
 q.execute("update mp_overs set called_at=now()-interval '5 minutes' where match_id=%s",(m,)); one("select mp_tick()")

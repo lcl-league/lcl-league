@@ -21,7 +21,7 @@ one("select mp_tick()")
 tw=one("select toss_winner from mp_matches where id=%s",(m,)); as_(cap[tw]); sql("select mp_toss_choose(%s,%s)",(m,random.choice(['bat','bowl'])))
 import json
 for tm,code in [('TEAM X','tx'),('TEAM Y','ty')]:
-    as_(cap[tm]); sql("select mp_set_xi(%s,%s,%s)",(m,tm,json.dumps([{'key':f'{code}{i}','name':f'{code.upper()}{i}'} for i in range(1,8)])))
+    as_(cap[tm]); sql("select mp_set_xi(%s,%s,%s)",(m,tm,json.dumps([{'key':f'{code}{i}','name':f'{code.upper()}{i}'} for i in range(1,7)])))
 def bowl_pattern(ov):
     d=[1,2,3,4,6]
     if ov<=2: x=d[:]; x.append(random.choice(d)); random.shuffle(x); return ''.join(map(str,x))
@@ -37,10 +37,10 @@ while steps<400:
     g=one("select mp_get(%s)",(m,)); now=g['now']; inn=[i for i in g['innings'] if i['inns']==g['match']['inns']][0]
     bt,bo=inn['bat_team'],inn['bowl_team']; tbat='tx' if bt=='TEAM X' else 'ty'; tbowl='tx' if bo=='TEAM X' else 'ty'
     if inn['batter'] is None and now['status'] in ('name_bowler','bowl','name_batter'):
-        out=set(g['out']); nxt=[f'{tbat}{i}' for i in range(1,8) if f'{tbat}{i}' not in out][0]
+        out=set(g['out']); nxt=[f'{tbat}{i}' for i in range(1,7) if f'{tbat}{i}' not in out][0]
         as_(cap[bt]); sql("select mp_name(%s,'batter',%s)",(m,nxt)); continue
     if now['status']=='name_bowler':
-        used=g['bowler_overs']; cands=[f'{tbowl}{i}' for i in range(1,8) if used.get(f'{tbowl}{i}',0)<2]
+        used=g['bowler_overs']; cands=[f'{tbowl}{i}' for i in range(1,7) if used.get(f'{tbowl}{i}',0)<2]
         as_(cap[bo]); sql("select mp_name(%s,'bowler',%s)",(m,random.choice(cands))); continue
     if now['status']=='bowl':
         as_(P[now['bowler']])

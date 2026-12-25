@@ -7,9 +7,13 @@ create table if not exists public.mp_formats (
   code text primary key, name text not null, overs int not null, wickets int not null, players int not null,
   max_overs_bowler int not null, pp_overs int[] not null default '{1,2}',          -- batting powerplay overs
   bat_digits int[] not null default '{1,2,3,4,6}', bowl_digits int[] not null default '{1,2,3,4,6}',
-  normal_max_repeat int not null default 2, call_mins int[] not null default '{2,1,1}', free_hit boolean not null default true);
-insert into public.mp_formats (code, name, overs, wickets, players, max_overs_bowler) values ('lcl8', 'LCL 8 Overs', 8, 6, 7, 2)
-on conflict (code) do nothing;
+  normal_max_repeat int not null default 2, call_mins int[] not null default '{1,1,1}', free_hit boolean not null default true,
+  subs int not null default 2, impacts int not null default 1, mention_changes int not null default 2);
+alter table public.mp_formats add column if not exists subs int not null default 2;
+alter table public.mp_formats add column if not exists impacts int not null default 1;
+alter table public.mp_formats add column if not exists mention_changes int not null default 2;
+insert into public.mp_formats (code, name, overs, wickets, players, max_overs_bowler, call_mins) values ('lcl8', 'LCL 8 Overs', 8, 6, 6, 2, '{1,1,1}')
+on conflict (code) do update set players = 6, call_mins = '{1,1,1}', wickets = 6;
 
 create table if not exists public.mp_matches (
   id bigint generated always as identity primary key, fixture_id text, title text not null, format text not null references public.mp_formats (code),
@@ -20,16 +24,24 @@ create table if not exists public.mp_matches (
 create table if not exists public.mp_xi (
   match_id bigint not null references public.mp_matches (id) on delete cascade, team text not null, slot int not null,
   player_key text not null, player_name text not null, user_id uuid, primary key (match_id, team, player_key));
+alter table public.mp_xi add column if not exists active boolean not null default true;      -- false once replaced (can't come back)
+alter table public.mp_xi add column if not exists came_by text;                              -- 'sub' / 'impact' for players brought in
+create table if not exists public.mp_changes (
+  id bigint generated always as identity primary key, match_id bigint not null references public.mp_matches (id) on delete cascade,
+  team text not null, kind text not null check (kind in ('sub', 'impact')), out_key text not null, in_key text not null, counted boolean not null, at timestamptz not null default now());
+alter table public.mp_changes enable row level security;
 create table if not exists public.mp_innings (
   match_id bigint not null references public.mp_matches (id) on delete cascade, inns int not null, bat_team text not null, bowl_team text not null,
   runs int not null default 0, wkts int not null default 0, balls int not null default 0, extras int not null default 0,
   batter text, free_hit boolean not null default false, over_no int not null default 1, done boolean not null default false,
+  bat_changes int not null default 0, bat_blocked text[] not null default '{}', batter_from int not null default 0,
   primary key (match_id, inns));
 create table if not exists public.mp_overs (
   match_id bigint not null references public.mp_matches (id) on delete cascade, inns int not null, over_no int not null,
   bowler text, bowl_digits text,                      -- secret until each ball is played
   status text not null default 'name_bowler' check (status in ('name_bowler', 'bowl', 'name_batter', 'bat', 'done')),
   called_at timestamptz, ball_next int not null default 1, runs int not null default 0, wkts int not null default 0, penalty boolean not null default false,
+  changes int not null default 0, blocked text[] not null default '{}',
   primary key (match_id, inns, over_no));
 create table if not exists public.mp_balls (
   id bigint generated always as identity primary key, match_id bigint not null references public.mp_matches (id) on delete cascade,
@@ -81,3 +93,8 @@ create or replace function public.mp_comm(bowler text, batter text, bw int, bt i
          when runs = 4 then 'FOUR! 🏏 (' || bowler || ' had ' || bw || ')'
          else runs || ' run' || case when runs = 1 then '' else 's' end || ' (' || batter || ' ' || bt || ', ' || bowler || ' ' || bw || ')' end
     || case when fh and not (bw = bt) then ' · free hit' else '' end $$;
+alter table public.mp_innings add column if not exists bat_changes int not null default 0;
+alter table public.mp_innings add column if not exists bat_blocked text[] not null default '{}';
+alter table public.mp_innings add column if not exists batter_from int not null default 0;
+alter table public.mp_overs add column if not exists changes int not null default 0;
+alter table public.mp_overs add column if not exists blocked text[] not null default '{}';
