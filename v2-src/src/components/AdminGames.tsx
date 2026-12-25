@@ -15,7 +15,7 @@ export default function AdminGames() {
     <div className="grid gap-5 lg:grid-cols-2"><GiftCoins /><Notice /></div>
     <Suspense fallback={null}><AdminCommunity /></Suspense>
     <Pools />
-    <Inbox />
+    <div id="a-feedback" className="scroll-mt-24"><Inbox /></div>
   </>;
 }
 

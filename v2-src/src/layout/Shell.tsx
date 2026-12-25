@@ -1,3 +1,4 @@
+import { AdminPending } from '../components/AdminPending';
 import { pagePath, trackPage } from '../lib/usage';
 import { reloadIfNewer } from '../lib/update';
 import { whatsNewUnseen } from '../pages/Guide';
@@ -116,6 +117,7 @@ export default function Shell() {
       <Welcome />
       <Campaigns />
       <ShareFab />
+      <AdminPending />
       <LinkNudge />
       {/* top bar */}
       <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
