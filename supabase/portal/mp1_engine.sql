@@ -80,11 +80,12 @@ end $$;
 create or replace function public.mp_check_bowl(f public.mp_formats, d text, over_no int) returns text language plpgsql immutable as $$
 declare cnt int[];
 begin
-  if d !~ '^[0-9]{6}$' then return 'Enter exactly 6 digits.'; end if;
+  if d !~ '^[0-9]{1,6}$' then return 'Enter 1 to 6 digits.'; end if;
   if exists (select 1 from regexp_split_to_table(d, '') x where x::int <> all (f.bowl_digits)) then return 'Allowed digits: ' || array_to_string(f.bowl_digits, ', ') || '.'; end if;
   select array_agg(c order by c desc) into cnt from (select count(*) c from regexp_split_to_table(d, '') x group by x) z;
   if over_no = any (f.pp_overs) then
-    if cnt <> '{2,1,1,1,1}'::int[] then return 'Powerplay over: use one digit twice and every other digit once (e.g. 662341).'; end if;
+    -- Powerplay (rule book 5.3): for the balls being bowled — 6, 5, 4 or 3 — one digit exactly twice and every other digit once
+    if length(d) >= 3 and (cnt[1] <> 2 or coalesce(cnt[2], 1) <> 1) then return 'Powerplay: one digit twice and every other digit once (e.g. 662341, 66213, 6621, 626).'; end if;
   elsif cnt[1] > f.normal_max_repeat then return 'No digit more than ' || f.normal_max_repeat || ' times in an over.'; end if;
   return null;
 end $$;

@@ -30,9 +30,10 @@ def human(m,u):
         prev=[b for b in s['balls'] if b['i']==x['inns'] and b['o']==now['over']-1 and b['bowl']]
         k=[z for z in k if not prev or z!=prev[-1]['bowl']] or k
         random.shuffle(k); sql("select mp_name(%s,'bowler',%s)",(m,k[0])); return 'bowler'
+    if now['status']=='bowl' and now['bowler'] in ctl and now.get('fh_extra'): sql("select mp_bowl(%s,%s)",(m,random.choice('12346'))); return 'fh bowl'
     if now['status']=='bowl' and now['bowler'] in ctl and now.get('rebowl'): sql("select mp_bowl(%s,%s)",(m,now['my_over'][now['ball_next']-1:])); return 'rebowl'
     if now['status']=='bowl' and now['bowler'] in ctl: sql("select mp_bowl(%s,%s)",(m,bowl(now['powerplay']))); return 'bowl'
-    if now['status']=='bat' and inn['batter'] in ctl: sql("select mp_bat(%s,%s)",(m,''.join(random.choice('12346') for _ in range(7-now['ball_next'])))); return 'bat'
+    if now['status']=='bat' and inn['batter'] in ctl: sql("select mp_bat(%s,%s)",(m,''.join(random.choice('12346') for _ in range(1 if now.get('fh_extra') else 7-now['ball_next'])))); return 'bat'
 def run(mode, humans, me=None):
     n0=notif_real(); as_(A)
     p={'title':'Test '+mode,'team_a':'TEAM X','team_b':'TEAM Y','start_at':'2020-01-01T00:00:00Z','test':True,'mode':mode,'squads':P}

@@ -1,0 +1,2 @@
+select d, case when mp_check_bowl(f, d, 1) is null then 'valid' else 'INVALID' end as powerplay, case when mp_check_bowl(f, d, 4) is null then 'valid' else 'INVALID' end as normal
+from (select * from mp_formats where code='lcl8') f, unnest(array['662341','123164','112233','123123','222364','66213','12264','34426','66612','22446','6621','1226','4146','6664','1234','626','242','464','612','421','246','661224','123466','666212','664441','224466','12346']) d;

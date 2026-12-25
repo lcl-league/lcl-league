@@ -23,11 +23,10 @@ except Exception as e: print('member resume refused ✓')
 as_(ADMIN); q.execute("select mp_admin(%s,'resume')",(m,)); print('resumed:', one("select status from mp_matches where id=%s",(m,)))
 # 4) free hit check on the next ball after a penalty: batter matching digit -> not out, 0
 q.execute("update mp_innings set free_hit=true where match_id=%s",(m,))
-as_(U(bt+'1')); q.execute("select mp_name(%s,'batter',%s)",(m,bt+'2'))
-g=one("select mp_get(%s)",(m,)); 
-dig=one("select bowl_digits from mp_overs where match_id=%s and inns=1 and over_no=2",(m,)); nb=g['now']['ball_next']
-as_(U(bt+'2')); first=dig[nb-1]; rest=''.join('1' if d!='1' else '2' for d in dig[nb:])
-q.execute("select mp_bat(%s,%s)",(m,first+rest)); g=one("select mp_get(%s)",(m,)); fb=[b for b in g['balls'] if b['o']==2][1]
+g=one("select mp_get(%s)",(m,)); ov=g['now']['over']
+as_(U(bo+'1')); q.execute("select mp_name(%s,'bowler',%s)",(m,bo+'5')); as_(U(bo+'5')); q.execute("select mp_bowl(%s,'121346')",(m,))
+as_(U(bt+'1')); q.execute("select mp_name(%s,'batter',%s)",(m,bt+'2')); q.execute("update mp_innings set free_hit=true where match_id=%s",(m,))
+as_(U(bt+'2')); q.execute("select mp_bat(%s,%s)",(m,'1'+'66666')); g=one("select mp_get(%s)",(m,)); fb=[b for b in g['balls'] if b['o']==ov and b['b']==1][0]
 print('free hit ball:', fb['c'], '| wicket', fb['w'], 'runs', fb['r'])
 # 5) secrecy: bowler's digits of the current over not visible to others
 as_(U(bo+'1')); q.execute("select mp_name(%s,'bowler',%s)",(m,bo+'3')); as_(U(bo+'3')); q.execute("select mp_bowl(%s,'121346')",(m,))

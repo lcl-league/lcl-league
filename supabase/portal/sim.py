@@ -46,9 +46,9 @@ while steps<400:
         as_(P[now['bowler']])
         try: sql("select mp_bowl(%s,%s)",(m,'123456'))   # invalid (5) must be refused
         except Exception as e: errs.append('ok-refused')
-        sql("select mp_bowl(%s,%s)",(m,(one("select substr(bowl_digits, ball_next) from mp_overs where match_id=%s and inns=(select inns from mp_matches where id=%s) and over_no=%s",(m,m,now['over'])) if now.get('rebowl') else bowl_pattern(now['over'])))); continue
+        sql("select mp_bowl(%s,%s)",(m,'4' if now.get('fh_extra') else (one("select substr(bowl_digits, ball_next) from mp_overs where match_id=%s and inns=(select inns from mp_matches where id=%s) and over_no=%s",(m,m,now['over'])) if now.get('rebowl') else bowl_pattern(now['over'])))); continue
     if now['status']=='bat':
-        n=7-now['ball_next']; as_(P[inn['batter']])
+        n=1 if now.get('fh_extra') else 7-now['ball_next']; as_(P[inn['batter']])
         try: sql("select mp_bat(%s,%s)",(m,'5'*n)); errs.append('BAD: 5 accepted')
         except Exception: pass
         sql("select mp_bat(%s,%s)",(m,''.join(random.choice('12346') for _ in range(n)))); continue

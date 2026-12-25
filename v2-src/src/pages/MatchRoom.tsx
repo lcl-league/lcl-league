@@ -134,7 +134,7 @@ function Rebowl({ now, id, act, busy, nm }: any) {
   const head = now.rebowl_why === 'wicket' ? `🎯 Wicket! Bowl the last ${n} ball${n > 1 ? 's' : ''} to ${nm(now.batter)}` : `🔁 New batter: ${nm(now.batter)}. Keep your digits or change them?`;
   return <div className="space-y-3"><b className="block text-[14.5px]">{head}</b>
     <button className="btn-gold w-full" disabled={busy} onClick={() => act(() => mp.bowl(id, rest))}>✅ Keep the same: {rest.split('').join(' ')}</button>
-    <div className="border-t border-line pt-3"><Keypad n={n} busy={busy} start={rest} label="…or type new digits" sendText="Bowl" tip={now.powerplay ? POWER_TIP + ' The balls already played count too.' : NORMAL_TIP + ' The balls already played count too.'} onSend={d => act(() => mp.bowl(id, d))} /></div>
+    <div className="border-t border-line pt-3"><Keypad n={n} busy={busy} start={rest} label="…or type new digits" sendText="Bowl" tip={(now.powerplay && n >= 3 ? `Powerplay, ${n} balls: one digit twice and every other digit once (e.g. ${['', '', '', '626', '6621', '66213'][n]}).` : now.powerplay ? `Powerplay, ${n} ball${n > 1 ? 's' : ''}: any digits.` : 'No digit more than twice.') + ' Only the balls you type now are checked. If they break the rule, the rest of the over is a no-ball and the batter gets a Free Hit ball.'} onSend={d => act(() => mp.bowl(id, d))} /></div>
     <p className="text-[11.5px] text-mute">If you don't answer in time, your earlier digits are used.</p></div>;
 }
 const POWER_TIP = 'Powerplay over: use one digit twice and every other digit once (e.g. 6 6 2 3 4 1). If you break this, it is a no-ball over: the batter scores all his runs safely and gets a Free Hit.';

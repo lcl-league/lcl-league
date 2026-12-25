@@ -190,16 +190,16 @@ begin
     if d !~ '^[0-9]$' or d::int <> all ((public.mp_fmt(m)).bowl_digits) then raise exception 'Bowl one digit: %.', array_to_string((public.mp_fmt(m)).bowl_digits, ', '); end if;
     if o.status = 'bat' and o.ball_next = 7 and o.bowl_digits is not null then update public.mp_overs set bowl_digits = d where match_id = m and inns = x.inns and over_no = r.over_no; return; end if;
     if o.status <> 'bowl' then raise exception 'It is not time to bowl.'; end if;
-    update public.mp_overs set bowl_digits = d, status = 'bat', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-    perform public.mp_ping(m, r.batter, 'bat the Free Hit ball'); return;
+    update public.mp_overs set bowl_digits = d, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+    if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat the Free Hit ball'); end if; return;
   end if;
   if d !~ '^[0-9]{1,6}$' or exists (select 1 from regexp_split_to_table(d, '') z where z::int <> all ((public.mp_fmt(m)).bowl_digits)) then
     raise exception 'Use only the digits %.', array_to_string((public.mp_fmt(m)).bowl_digits, ', '); end if;
   if o.bowl_digits is not null and o.status in ('bowl', 'name_batter', 'bat') then
     -- typing again (after a wicket / a batter change) or changing the balls not played yet; played balls stay as they were
     if length(d) <> 7 - o.ball_next then raise exception 'Enter % digit(s) for the balls left.', 7 - o.ball_next; end if;
+    e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);          -- the new balls are checked on their own (Ball 5 / 4 / 3 rule)
     d := left(o.bowl_digits, o.ball_next - 1) || d;
-    e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);
     update public.mp_overs set bowl_digits = d, noball = e is not null, rebowl = false,
       status = case when o.status = 'bowl' then case when r.batter is null then 'name_batter' else 'bat' end else o.status end,
       called_at = case when o.status = 'bowl' then now() else called_at end where match_id = m and inns = x.inns and over_no = r.over_no;

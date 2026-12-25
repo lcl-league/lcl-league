@@ -6,6 +6,12 @@ create or replace function public.mp_shuffle(a int[]) returns int[] language sql
 create or replace function public.mp_rand_bowl(pp boolean) returns text language sql volatile as $$
   select case when pp then array_to_string(public.mp_shuffle(array[1, 2, 3, 4, 6] || (array[1, 2, 3, 4, 6])[1 + floor(random() * 5)::int]), '')
          else array_to_string((public.mp_shuffle(array[1, 1, 2, 2, 3, 3, 4, 4, 6, 6]))[1:6], '') end $$;
+create or replace function public.mp_rand_bowl_n(n int, pp boolean) returns text language plpgsql volatile as $$
+declare dd int[] := public.mp_shuffle(array[1, 2, 3, 4, 6]);
+begin
+  if pp and n >= 3 then return array_to_string(public.mp_shuffle(dd[1:n - 1] || dd[1]), ''); end if;    -- one digit twice, the rest once
+  return array_to_string((public.mp_shuffle(array[1, 1, 2, 2, 3, 3, 4, 4, 6, 6]))[1:n], '');
+end $$;
 create or replace function public.mp_rand_bat(n int) returns text language sql volatile as $$
   select string_agg(((array[0, 1, 2, 3, 4, 6])[1 + floor(random() * 6)::int])::text, '') from generate_series(1, n) $$;
 
@@ -55,7 +61,8 @@ begin
           order by (p.user_id is not null and r.over_no in (1, 5)) desc, (select count(*) from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.bowler = p.player_key) , random() limit 1;
         if k is not null then perform public.mp_name(m, 'bowler', k); did := 'bowler ' || k; end if;
       elsif o.status = 'bowl' and o.bowl_digits is not null and not o.fh_extra and public.mp_botplayer(m, o.bowler) then
-        perform public.mp_bowl(m, substr(o.bowl_digits, o.ball_next)); did := 'bowled again';
+        perform public.mp_bowl(m, case when public.mp_check_bowl(f, substr(o.bowl_digits, o.ball_next), r.over_no) is null then substr(o.bowl_digits, o.ball_next)
+          else public.mp_rand_bowl_n(7 - o.ball_next, r.over_no = any (f.pp_overs)) end); did := 'bowled again';
       elsif o.status = 'bowl' and public.mp_botplayer(m, o.bowler) then
         perform public.mp_bowl(m, case when o.fh_extra then ((array[1, 2, 3, 4, 6])[1 + floor(random() * 5)::int])::text else public.mp_rand_bowl(r.over_no = any (f.pp_overs)) end); did := 'bowled';
       elsif o.status = 'bat' and public.mp_botplayer(m, r.batter) then

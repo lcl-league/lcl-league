@@ -2,7 +2,7 @@
 
 -- every minute: toss at the start time, and the 1 + 1 + 1 minute calls
 create or replace function public.mp_tick() returns text language plpgsql security definer set search_path = public as $$
-declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats; lim interval; pen int; cap text; nb text; n int := 0;
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats; lim interval; pen int; cap text; nb text; n int := 0; b int;
 begin
   for x in select * from public.mp_matches where status in ('scheduled', 'toss', 'xi', 'live', 'break') or (test and status = 'hold') for update skip locked loop
     f := public.mp_fmt(x.id); lim := public.mp_limit(x.id);
@@ -29,10 +29,10 @@ begin
     -- the time is up for this step
     if o.fh_extra and o.status in ('bowl', 'bat') then       -- the Free Hit ball: bowler missing → 6 runs; batter missing → dot ball (can't be out)
       update public.mp_overs set ball_next = 8 where match_id = x.id and inns = x.inns and over_no = r.over_no;
-      if o.status = 'bowl' then perform public.mp_ball(x.id, x.inns, r.over_no, 7, r.batter, o.bowler, null, null, 0, 6, false, 'penalty', true);
-        update public.mp_balls set comm = '🟢 FREE HIT ball — ' || public.mp_pname(x.id, o.bowler) || ' missed the bowling time: 6 runs awarded' where id = (select max(id) from public.mp_balls where match_id = x.id);
-      else perform public.mp_ball(x.id, x.inns, r.over_no, 7, r.batter, o.bowler, o.bowl_digits::int, null, 0, 0, false, 'fhrun', true);
-        update public.mp_balls set comm = '🟢 FREE HIT ball — ' || public.mp_pname(x.id, r.batter) || ' missed the batting time: dot ball (can''t be out on a Free Hit)' where id = (select max(id) from public.mp_balls where match_id = x.id); end if;
+      if o.status = 'bowl' then perform public.mp_ball(x.id, x.inns, r.over_no, 7, r.batter, o.bowler, null, null, 6, 0, false, 'fhrun', true);
+        update public.mp_balls set comm = '🟢 FREE HIT ball — ' || public.mp_pname(x.id, o.bowler) || ' missed the bowling time: 6 runs to ' || coalesce(public.mp_pname(x.id, r.batter), 'the batter') where id = (select max(id) from public.mp_balls where match_id = x.id);
+      else perform public.mp_ball(x.id, x.inns, r.over_no, 7, r.batter, o.bowler, o.bowl_digits::int, null, 0, 0, true, 'hitwicket', true);
+        update public.mp_balls set comm = '🟢 FREE HIT ball — HIT WICKET: ' || public.mp_pname(x.id, r.batter) || ' did not bat in time' where id = (select max(id) from public.mp_balls where match_id = x.id); end if;
       perform public.mp_advance(x.id);
     elsif o.status = 'bowl' and o.bowl_digits is not null then       -- asked to type again but silent: his earlier digits stay
       update public.mp_overs set rebowl = false, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = x.id and inns = x.inns and over_no = r.over_no;
@@ -52,10 +52,14 @@ begin
       update public.mp_innings set batter = nb where match_id = x.id and inns = x.inns;
       update public.mp_overs set status = case when o.rebowl then 'bowl' else 'bat' end, called_at = now() where match_id = x.id and inns = x.inns and over_no = r.over_no;
       perform public.mp_ping(x.id, case when o.rebowl then o.bowler else nb end, case when o.rebowl then 'bowl the rest of the over' else 'bat' end);
-    elsif o.status = 'bat' then                           -- rule 3.2: batter missing → Hit Wicket on the next ball
-      update public.mp_overs set ball_next = ball_next + 1 where match_id = x.id and inns = x.inns and over_no = r.over_no;
+    elsif o.status = 'bat' then                           -- rule 3.2: batter missing → the balls left are dots and he is out (Hit Wicket) on the last ball
+      for b in o.ball_next .. 5 loop
+        perform public.mp_ball(x.id, x.inns, r.over_no, b, r.batter, o.bowler, substr(o.bowl_digits, b, 1)::int, null, 0, 0, false, 'dot', false);
+        update public.mp_balls set comm = (r.over_no - 1) || '.' || b || ' dot ball — ' || public.mp_pname(x.id, r.batter) || ' did not bat in time' where id = (select max(id) from public.mp_balls where match_id = x.id);
+      end loop;
+      update public.mp_overs set ball_next = 7 where match_id = x.id and inns = x.inns and over_no = r.over_no;
       update public.mp_innings set free_hit = false where match_id = x.id and inns = x.inns;
-      perform public.mp_ball(x.id, x.inns, r.over_no, o.ball_next, r.batter, o.bowler, substr(o.bowl_digits, o.ball_next, 1)::int, null, 0, 0, true, 'hitwicket', false);
+      perform public.mp_ball(x.id, x.inns, r.over_no, 6, r.batter, o.bowler, substr(o.bowl_digits, 6, 1)::int, null, 0, 0, true, 'hitwicket', false);
       perform public.mp_advance(x.id);
     end if;
     n := n + 1;
