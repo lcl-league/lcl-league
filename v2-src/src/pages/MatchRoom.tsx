@@ -4,7 +4,7 @@ import { Pause, Play, Send } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useData } from '../lib/data';
 import { Empty, Loading, PageHead, Section, TeamBadge } from '../components/ui';
-import { bowlHint, mp, overs, type MPBall, type MPState } from '../lib/portal';
+import { mp, overs, type MPBall, type MPState } from '../lib/portal';
 
 // LCL Match Portal — admins only while testing (the database refuses everyone else too).
 const nice = (s: string | null | undefined) => String(s || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/ Lcl\b/g, '').replace(/Gaints/g, 'Giants');
@@ -59,9 +59,9 @@ function RoomList() {
 
 // ───────── one match ─────────
 function Room({ id }: { id: number }) {
-  const [s, setS] = useState<MPState | null | undefined>(undefined), [err, setErr] = useState(''), [busy, setBusy] = useState(false); const off = useRef(0), auto = useRef(false);
+  const [s, setS] = useState<MPState | null | undefined>(undefined), [err, setErr] = useState(''), [busy, setBusy] = useState(false); const off = useRef(0), auto = useRef(false); const [net, setNet] = useState(false);
   if (s?.match?.test && s.role.admin) auto.current = true;
-  const load = () => (auto.current ? mp.auto(id).catch(() => null) : Promise.resolve(null)).then(() => mp.get(id)).then(x => { if (x) off.current = Date.parse(x.server_time) - Date.now(); setS(x); }).catch(e => { setErr(e.message); setS(null); });
+  const load = () => (auto.current ? mp.auto(id).catch(() => null) : Promise.resolve(null)).then(() => mp.get(id)).then(x => { if (x) off.current = Date.parse(x.server_time) - Date.now(); setS(x); }).then(() => setNet(false)).catch(e => { if (/fetch|network|load failed/i.test(e.message)) setNet(true); else { setErr(e.message); setS(x => x === undefined ? null : x); } });
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [id]);
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
   if (s === undefined) return <Loading />;
@@ -87,7 +87,8 @@ function Room({ id }: { id: number }) {
       <div className={`score text-[34px] ${left < 60 ? 'text-red' : 'text-gold'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div><div className="text-[11.5px] text-mute">{call} · {({ name_bowler: 'bowling captain names the bowler', bowl: `${nm(s.now.bowler)} to bowl`, name_batter: 'batting captain names the batter', bat: `${nm(s.now.batter)} to bat` } as any)[s.now.status]}</div>
       <OverBalls balls={s.balls.filter(b => b.i === x.inns && b.o === s.now!.over && b.b > 0)} /></div>}
     <Actions {...P} />
-    {err && <p className="card p-3 text-[13px] text-red">{err}</p>}
+    {net && <p className="text-center text-[12px] text-mute">📶 Reconnecting… (your phone lost the connection for a moment)</p>}
+    {err && <p className="card p-3 text-[13px] text-red">{/fetch/i.test(err) ? 'No connection — please try again.' : err}</p>}
     <Section title="🎙️ Commentary"><div className="card divide-y divide-line/60">{[...s.balls].reverse().slice(0, 60).map((b, n) => <div key={n} className={`px-3 py-2 text-[13px] ${b.w ? 'text-red' : b.k === 'note' || b.k === 'award' ? 'text-mute' : b.r >= 4 ? 'text-gold' : ''}`}>{b.c}</div>)}{!s.balls.length && <p className="px-3 py-3 text-[13px] text-mute">Ball-by-ball commentary appears here.</p>}</div></Section>
     <Scorecards s={s} nm={nm} />
     <Chat id={id} s={s} />
@@ -98,18 +99,36 @@ function Room({ id }: { id: number }) {
 
 function OverBalls({ balls }: { balls: MPBall[] }) {
   return <div className="mt-2 flex justify-center gap-1.5">{Array.from({ length: 6 }, (_, i) => { const b = balls.find(z => z.b === i + 1);
-    return <span key={i} className={`grid h-8 w-8 place-items-center rounded-full text-[13px] font-bold ${!b ? 'border border-dashed border-line text-mute' : b.w ? 'bg-red text-white' : b.k === 'penalty' ? 'bg-gold text-deep' : b.r >= 4 ? 'bg-gold/80 text-deep' : 'bg-card2'}`}>{!b ? '' : b.w ? 'W' : b.k === 'penalty' ? '+' + b.x : b.r}</span>; })}</div>;
+    return <span key={i} className={`grid h-8 w-8 place-items-center rounded-full text-[13px] font-bold ${!b ? 'border border-dashed border-line text-mute' : b.w ? 'bg-red text-white' : b.k === 'penalty' ? 'bg-gold text-deep' : b.r >= 4 ? 'bg-gold/80 text-deep' : 'bg-card2'}`}>{!b ? '' : b.w ? 'W' : b.k === 'penalty' ? '+' + b.x : b.k === 'noball' ? b.r + 'nb' : b.r}</span>; })}</div>;
 }
 
-function Keypad({ n, label, hint, onSend, busy }: { n: number; label: string; hint?: (d: string) => string | null; onSend: (d: string) => void; busy: boolean }) {
-  const [d, setD] = useState(''); const h = hint ? hint(d) : null;
-  return <div className="space-y-2"><b className="block text-[14px]">{label}</b>
-    <div className="flex justify-center gap-1.5">{Array.from({ length: n }, (_, i) => <span key={i} className={`grid h-11 w-10 place-items-center rounded-xl text-[22px] font-black ${d[i] ? 'bg-gold text-deep' : 'border border-line'}`}>{d[i] ? '•' : ''}</span>)}</div>
-    <div className="grid grid-cols-3 gap-2">{['1', '2', '3', '4', '6'].map(k => <button key={k} className="btn-ghost text-[20px] font-bold" disabled={d.length >= n} onClick={() => setD(d + k)}>{k}</button>)}<button className="btn-ghost" onClick={() => setD(d.slice(0, -1))}>⌫</button></div>
-    {h && <p className="text-[12px] text-red">{h}</p>}
-    <button className="btn-gold w-full" disabled={busy || d.length !== n || !!h} onClick={() => { onSend(d); setD(''); }}>Send {d.length}/{n}</button>
-    <p className="text-[11px] text-mute">Your digits are hidden — dots only. Nobody sees them until each ball is played.</p></div>;
+function Keypad({ n, label, tip, start = '', sendText = 'Send', keys = ['1', '2', '3', '4', '6'], onSend, onCancel, busy }: { n: number; keys?: string[]; label: string; tip?: string; start?: string; sendText?: string; onSend: (d: string) => void; onCancel?: () => void; busy: boolean }) {
+  const [d, setD] = useState<string[]>(() => Array.from({ length: n }, (_, i) => start[i] || '')), [cur, setCur] = useState(() => Math.min(start.length, n - 1));
+  useEffect(() => { setD(Array.from({ length: n }, (_, i) => start[i] || '')); setCur(Math.min(start.length, n - 1)); }, [n, start]);
+  const put = (k: string) => { const x = [...d]; x[cur] = k; setD(x); const e = x.findIndex((v, i) => !v && i > cur); setCur(e >= 0 ? e : x.findIndex(v => !v) >= 0 ? x.findIndex(v => !v) : Math.min(cur + 1, n - 1)); };
+  const del = () => { const x = [...d]; if (x[cur]) x[cur] = ''; else if (cur > 0) { x[cur - 1] = ''; setCur(cur - 1); } setD(x); };
+  const full = d.every(Boolean);
+  return <div className="space-y-2.5"><b className="block text-[14px]">{label}</b>
+    <div className="flex justify-center gap-1.5">{d.map((v, i) => <button key={i} onClick={() => setCur(i)} aria-label={`Ball ${i + 1}`}
+      className={`relative grid h-12 w-11 place-items-center rounded-xl text-[24px] font-black ${i === cur ? 'ring-2 ring-gold ring-offset-2 ring-offset-card' : ''} ${v ? 'bg-gold text-deep' : 'border border-dashed border-line text-mute'}`}>
+      {v}<span className="absolute -bottom-4 text-[9.5px] font-semibold text-mute">{i + 1}</span></button>)}</div>
+    <p className="pt-2 text-center text-[11.5px] text-mute">Tap a box to change that ball.</p>
+    <div className="grid grid-cols-3 gap-2">{keys.map(k => <button key={k} className="btn-ghost h-12 text-[22px] font-bold" onClick={() => put(k)}>{k}</button>)}<button className={`btn-ghost h-12 ${keys.length % 3 === 2 ? '' : 'col-span-3'}`} onClick={del} aria-label="Delete">⌫ Delete</button></div>
+    {tip && <p className="text-[11.5px] text-mute">💡 {tip}</p>}
+    <div className="flex gap-2">{onCancel && <button className="btn-ghost" onClick={onCancel}>Cancel</button>}
+      <button className="btn-gold flex-1" disabled={busy || !full} onClick={() => onSend(d.join(''))}>{full ? `${sendText} ${d.join(' ')}` : `Enter ${d.filter(v => !v).length} more`}</button></div>
+    <p className="text-[11px] text-mute">🔒 Only you see these digits. Nobody else sees them until each ball is played.</p></div>;
 }
+
+function MyOver({ now, id, act, busy }: any) {
+  const [edit, setEdit] = useState(false);
+  if (edit) return <Keypad n={6} busy={busy} start={now.my_over} label="✏️ Change your over" sendText="Save" tip={now.powerplay ? POWER_TIP : NORMAL_TIP} onCancel={() => setEdit(false)} onSend={d => act(async () => { await mp.bowl(id, d); setEdit(false); })} />;
+  return <div className="space-y-2"><b className="block text-[14px]">🎯 Your over is in</b>
+    <div className="flex justify-center gap-1.5">{[...now.my_over].map((v: string, i: number) => <span key={i} className={`grid h-11 w-10 place-items-center rounded-xl text-[22px] font-black ${i < now.ball_next - 1 ? 'bg-card2 text-mute line-through' : 'bg-gold/80 text-deep'}`}>{v}</span>)}</div>
+    {now.ball_next === 1 ? <button className="btn-ghost w-full" onClick={() => setEdit(true)}>✏️ Change my over (until the first ball is played)</button> : <p className="text-center text-[12px] text-mute">Balls are being played — the over can't be changed now.</p>}</div>;
+}
+const POWER_TIP = 'Powerplay over: use one digit twice and every other digit once (e.g. 6 6 2 3 4 1). If you break this, it is a no-ball over: the batter scores all his runs safely and gets a Free Hit.';
+const NORMAL_TIP = 'Use no digit more than twice. If you break this, it is a no-ball over: the batter scores all his runs safely and gets a Free Hit.';
 
 function Actions({ s, id, act, busy, nm, inn, cap, adm }: any) {
   const x = s.match, mine = (k: string | null) => !!k && (s.role.controls || []).includes(k), now = s.now;
@@ -129,8 +148,9 @@ function Actions({ s, id, act, busy, nm, inn, cap, adm }: any) {
     return <button key={p.key} className="btn-ghost justify-between" disabled={busy || used >= s.format.max_overs_bowler} onClick={() => act(() => mp.name(id, 'bowler', p.key))}><span className="truncate">{p.name}</span><span className="text-[11px] text-mute">{used}/{s.format.max_overs_bowler}{p.linked ? '' : ' · no account'}</span></button>; })}</div></>));
   if (!inn.batter && batCap && ['name_bowler', 'bowl', 'name_batter'].includes(now.status)) out.push(box(<><b className="text-[14px]">🏏 Name the batter</b><div className="grid grid-cols-2 gap-2">{active(inn.bat_team).filter((p: any) => !s.out.includes(p.key) && !(now.bat_blocked || []).includes(p.key)).map((p: any) =>
     <button key={p.key} className="btn-ghost" disabled={busy} onClick={() => act(() => mp.name(id, 'batter', p.key))}>{p.name}{p.linked ? '' : ' ·⚠'}</button>)}</div></>));
-  if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={6} busy={busy} label={`🎯 ${nm(now.bowler)} — your over ${now.over}${now.powerplay ? ' (Powerplay: one digit twice, the rest once)' : ' (no digit more than twice)'}`} hint={d => bowlHint(d, now.powerplay)} onSend={d => act(() => mp.bowl(id, d))} />));
-  if (now.status === 'bat' && mine(inn.batter)) out.push(box(<Keypad n={7 - now.ball_next} busy={busy} label={`🏏 ${nm(inn.batter)} — bat ${7 - now.ball_next} ball${now.ball_next === 6 ? '' : 's'}${now.free_hit ? ' · first ball is a FREE HIT' : ''}`} onSend={d => act(() => mp.bat(id, d))} />));
+  if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={6} busy={busy} label={`🎯 ${nm(now.bowler)} — bowl over ${now.over}${now.powerplay ? ' ⚡ Powerplay' : ''}`} tip={now.powerplay ? POWER_TIP : NORMAL_TIP} sendText="Bowl" onSend={d => act(() => mp.bowl(id, d))} />));
+  if (['name_batter', 'bat'].includes(now.status) && mine(now.bowler) && now.my_over) out.push(box(<MyOver now={now} id={id} act={act} busy={busy} />));
+  if (now.status === 'bat' && mine(inn.batter)) out.push(box(<Keypad n={7 - now.ball_next} busy={busy} label={`🏏 ${nm(inn.batter)} — bat ${7 - now.ball_next} ball${now.ball_next === 6 ? '' : 's'}${now.free_hit ? ' · first ball is a FREE HIT 🟢' : ''}`} keys={['0', '1', '2', '3', '4', '6']} tip="Same digit as the bowler on a ball = out. Any other digit = that many runs. 0 = a safe dot ball (no run)." sendText="Bat" onSend={d => act(() => mp.bat(id, d))} />));
   if (now.status === 'bowl' && bowlCap && now.changes < s.format.mention_changes) out.push(box(<ChangeName label={`🔁 Bowler not online? Change the bowler (${s.format.mention_changes - now.changes} left this over)`} options={active(inn.bowl_team).filter((p: any) => p.key !== now.bowler && (s.bowler_overs[p.key] || 0) < s.format.max_overs_bowler)} onPick={(k: string) => act(() => mp.rename(id, 'bowler', k))} busy={busy} />));
   if (now.status === 'bat' && batCap && now.bat_changes < s.format.mention_changes) out.push(box(<ChangeName label={`🔁 Batter not online? Change the batter (${s.format.mention_changes - now.bat_changes} left before the next wicket)`} options={active(inn.bat_team).filter((p: any) => p.key !== inn.batter && !s.out.includes(p.key) && !(now.bat_blocked || []).includes(p.key))} onPick={(k: string) => act(() => mp.rename(id, 'batter', k))} busy={busy} />));
   if (!out.length) out.push(<div className="card p-3 text-center text-[13px] text-mute">{x.test ? '🤖 ' : ''}Waiting for {now.status === 'bowl' ? nm(now.bowler) + ' to bowl' : now.status === 'bat' ? nm(inn.batter) + ' to bat' : now.status === 'name_bowler' ? 'the bowling captain' : 'the batting captain'}…</div>);

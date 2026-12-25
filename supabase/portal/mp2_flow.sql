@@ -61,6 +61,7 @@ begin
   insert into public.mp_balls (match_id, inns, over_no, ball, batter, bowler, bowl_d, bat_d, runs, extras, wicket, kind, free_hit, comm)
   values (m, i, ov, b, p_batter, p_bowler, bw, bt, p_runs, p_extras, wkt, p_kind, fh,
     case p_kind when 'penalty' then 'Over ' || ov || ': ' || public.mp_pname(m, p_bowler) || '''s side missed the bowling time — ' || p_extras || ' runs awarded + Free Hit (rule 6.1)'
+              when 'noball' then (ov - 1) || '.' || b || ' NO BALL over 🚫 — ' || public.mp_pname(m, p_bowler) || ' broke the over rule. ' || public.mp_pname(m, p_batter) || ' scores ' || p_runs || ' safely (' || public.mp_pname(m, p_bowler) || ' had ' || bw || ')'
               when 'hitwicket' then (ov - 1) || '.' || b || ' HIT WICKET — ' || public.mp_pname(m, p_batter) || ' did not bat in time'
               else public.mp_comm(public.mp_pname(m, p_bowler), public.mp_pname(m, p_batter), bw, bt, p_runs, wkt, fh, ov, b) end);
   update public.mp_innings n set runs = n.runs + p_runs + p_extras, extras = n.extras + p_extras, wkts = n.wkts + case when wkt then 1 else 0 end,
@@ -177,10 +178,15 @@ begin
   select * into x from public.mp_matches where id = m for update;
   if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
-  if o.status <> 'bowl' then raise exception 'It is not time to bowl.'; end if;
   if not public.mp_uid_ok(m, o.bowler) then raise exception 'Only % can bowl this over.', public.mp_pname(m, o.bowler); end if;
-  e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no); if e is not null then raise exception '%', e; end if;
-  update public.mp_overs set bowl_digits = d, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+  if d !~ '^[0-9]{6}$' or exists (select 1 from regexp_split_to_table(d, '') z where z::int <> all ((public.mp_fmt(m)).bowl_digits)) then
+    raise exception 'Enter 6 digits using %.', array_to_string((public.mp_fmt(m)).bowl_digits, ', '); end if;
+  e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);      -- breaking the over's rule is allowed, but it is a no-ball over
+  if o.status in ('name_batter', 'bat') and o.bowl_digits is not null and o.ball_next = 1 then        -- change the over before the first ball is played
+    update public.mp_overs set bowl_digits = d, noball = e is not null where match_id = m and inns = x.inns and over_no = r.over_no; return;
+  end if;
+  if o.status <> 'bowl' then raise exception 'It is not time to bowl (or the first ball of your over has been played).'; end if;
+  update public.mp_overs set bowl_digits = d, noball = e is not null, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
   if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
 end $$;
 grant execute on function public.mp_bowl(bigint, text) to authenticated;
@@ -203,12 +209,15 @@ begin
     select free_hit into fh from public.mp_innings where match_id = m and inns = x.inns;
     update public.mp_innings set free_hit = false where match_id = m and inns = x.inns;
     update public.mp_overs set ball_next = ball_next + 1 where match_id = m and inns = x.inns and over_no = r.over_no;
-    if bw = bt and not fh then
+    if o.noball then
+      perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, bt, 0, false, 'noball', fh); got := got + bt;
+    elsif bw = bt and not fh then
       perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, 0, 0, true, 'wicket', false); out := true; exit;
     elsif bw = bt then perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, 0, 0, false, 'freehit', true);
     else perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, bt, 0, false, 'run', fh); got := got + bt; end if;
     if x.inns = 2 and (select runs from public.mp_innings where match_id = m and inns = 2) >= x.target then exit; end if;
   end loop;
+  if o.noball then update public.mp_innings set free_hit = true where match_id = m and inns = x.inns; end if;   -- Free Hit on the next ball
   perform public.mp_advance(m);
   return jsonb_build_object('runs', got, 'out', out);
 end $$;

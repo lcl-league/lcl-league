@@ -7,7 +7,7 @@ create or replace function public.mp_rand_bowl(pp boolean) returns text language
   select case when pp then array_to_string(public.mp_shuffle(array[1, 2, 3, 4, 6] || (array[1, 2, 3, 4, 6])[1 + floor(random() * 5)::int]), '')
          else array_to_string((public.mp_shuffle(array[1, 1, 2, 2, 3, 3, 4, 4, 6, 6]))[1:6], '') end $$;
 create or replace function public.mp_rand_bat(n int) returns text language sql volatile as $$
-  select string_agg(((array[1, 2, 3, 4, 6])[1 + floor(random() * 5)::int])::text, '') from generate_series(1, n) $$;
+  select string_agg(((array[0, 1, 2, 3, 4, 6])[1 + floor(random() * 6)::int])::text, '') from generate_series(1, n) $$;
 
 -- one computer / umpire step for a test match (called every few seconds while an admin watches, and every minute by the clock)
 create or replace function public.mp_auto_run(m bigint) returns text language plpgsql security definer set search_path = public as $$

@@ -1,6 +1,6 @@
 import { sb } from './supabase';
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
-const sample = async (m: number) => { const s: any = JSON.parse(JSON.stringify((m === 71 ? await import('./testdata/mp71.json') : await import('./testdata/mp69.json')).default)); s.server_time = new Date().toISOString(); if (s.now) s.now.deadline = new Date(Date.now() + 100e3).toISOString(); return s; };
+const sample = async (m: number) => { const s: any = JSON.parse(JSON.stringify((m === 71 ? await import('./testdata/mp71.json') : await import('./testdata/mp69.json')).default)); s.server_time = new Date().toISOString(); s.role.controls = s.now ? [s.now.batter, s.now.bowler] : []; if (s.now) s.now.deadline = new Date(Date.now() + 100e3).toISOString(); return s; };
 
 // LCL Match Portal (supabase/portal/*.sql). Admins only while it is being tested.
 const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Error(r.error.message); return r.data as T; };
@@ -11,7 +11,7 @@ export type MPState = {
   xi: { team: string; slot: number; key: string; name: string; linked: boolean; active: boolean; came_by: string | null }[];
   changes: any[]; left: Record<string, { sub: number; impact: number }>;
   innings: { inns: number; bat_team: string; bowl_team: string; runs: number; wkts: number; balls: number; extras: number; batter: string | null; free_hit: boolean; over_no: number; done: boolean }[];
-  now: null | { over: number; status: string; bowler: string | null; ball_next: number; called_at: string; deadline: string; bowled: boolean; powerplay: boolean; batter: string | null; free_hit: boolean; changes: number; bat_changes: number; bat_blocked: string[] };
+  now: null | { over: number; status: string; bowler: string | null; ball_next: number; called_at: string; deadline: string; bowled: boolean; powerplay: boolean; batter: string | null; free_hit: boolean; changes: number; bat_changes: number; bat_blocked: string[]; my_over?: string | null };
   bowler_overs: Record<string, number>; out: string[]; balls: MPBall[]; server_time: string;
 };
 export const mp = {

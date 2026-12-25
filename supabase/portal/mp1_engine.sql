@@ -14,6 +14,7 @@ alter table public.mp_formats add column if not exists impacts int not null defa
 alter table public.mp_formats add column if not exists mention_changes int not null default 2;
 insert into public.mp_formats (code, name, overs, wickets, players, max_overs_bowler, call_mins) values ('lcl8', 'LCL 8 Overs', 8, 6, 6, 2, '{1,1,1}')
 on conflict (code) do update set players = 6, call_mins = '{1,1,1}', wickets = 6;
+update public.mp_formats set bat_digits = '{0,1,2,3,4,6}' where code = 'lcl8';   -- batters may also play 0 (a dot ball)
 
 create table if not exists public.mp_matches (
   id bigint generated always as identity primary key, fixture_id text, title text not null, format text not null references public.mp_formats (code),
@@ -43,6 +44,7 @@ create table if not exists public.mp_overs (
   called_at timestamptz, ball_next int not null default 1, runs int not null default 0, wkts int not null default 0, penalty boolean not null default false,
   changes int not null default 0, blocked text[] not null default '{}',
   primary key (match_id, inns, over_no));
+alter table public.mp_overs add column if not exists noball boolean not null default false;   -- the bowler broke the over's digit rule: no-ball over
 create table if not exists public.mp_balls (
   id bigint generated always as identity primary key, match_id bigint not null references public.mp_matches (id) on delete cascade,
   inns int not null, over_no int not null, ball int not null, batter text, bowler text, bowl_d int, bat_d int,
@@ -92,6 +94,7 @@ create or replace function public.mp_comm(bowler text, batter text, bw int, bt i
          when fh and bw = bt then 'FREE HIT saves ' || batter || '! Both went ' || bt || ' — not out, no run.'
          when runs = 6 then 'SIX! 💥 ' || batter || ' goes big (' || bowler || ' had ' || bw || ')'
          when runs = 4 then 'FOUR! 🏏 (' || bowler || ' had ' || bw || ')'
+         when runs = 0 then 'dot ball • (' || batter || ' 0, ' || bowler || ' ' || bw || ')'
          else runs || ' run' || case when runs = 1 then '' else 's' end || ' (' || batter || ' ' || bt || ', ' || bowler || ' ' || bw || ')' end
     || case when fh and not (bw = bt) then ' · free hit' else '' end $$;
 alter table public.mp_innings add column if not exists bat_changes int not null default 0;
