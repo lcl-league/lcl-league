@@ -54,6 +54,8 @@ begin
           and p.player_key is distinct from (select bowler from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.over_no = r.over_no - 1)
           order by (p.user_id is not null and r.over_no in (1, 5)) desc, (select count(*) from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.bowler = p.player_key) , random() limit 1;
         if k is not null then perform public.mp_name(m, 'bowler', k); did := 'bowler ' || k; end if;
+      elsif o.status = 'bowl' and o.bowl_digits is not null and not o.fh_extra and public.mp_botplayer(m, o.bowler) then
+        perform public.mp_bowl(m, substr(o.bowl_digits, o.ball_next)); did := 'bowled again';
       elsif o.status = 'bowl' and public.mp_botplayer(m, o.bowler) then
         perform public.mp_bowl(m, case when o.fh_extra then ((array[1, 2, 3, 4, 6])[1 + floor(random() * 5)::int])::text else public.mp_rand_bowl(r.over_no = any (f.pp_overs)) end); did := 'bowled';
       elsif o.status = 'bat' and public.mp_botplayer(m, r.batter) then

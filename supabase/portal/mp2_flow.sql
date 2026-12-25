@@ -95,7 +95,7 @@ begin
     return;
   end if;
   -- balls left in this over: the batter's turn (or name a new batter after a wicket)
-  update public.mp_overs set status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+  update public.mp_overs set status = case when r.batter is null then 'name_batter' else 'bat' end, rebowl = r.batter is null, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
   if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat ' || (7 - o.ball_next) || ' ball' || case when o.ball_next = 6 then '' else 's' end); end if;
 end $$;
 revoke all on function public.mp_advance(bigint) from public, anon, authenticated;
@@ -171,8 +171,8 @@ begin
     if k = any (r.bat_blocked) then raise exception 'That batter was changed for this wicket — he can bat again after the next wicket.'; end if;
     if exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and batter = k and wicket) then raise exception 'That batter is already out.'; end if;
     update public.mp_innings set batter = k, batter_from = (select count(*) from public.mp_balls b where b.match_id = m and b.inns = x.inns and b.kind <> 'note' and b.ball > 0) where match_id = m and inns = x.inns;
-    if o.status = 'name_batter' then update public.mp_overs set status = 'bat', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-      perform public.mp_ping(m, k, 'bat'); end if;
+    if o.status = 'name_batter' then update public.mp_overs set status = case when o.rebowl then 'bowl' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+      if o.rebowl then perform public.mp_ping(m, o.bowler, 'bowl the last ' || (7 - o.ball_next) || ' ball(s) to the new batter'); else perform public.mp_ping(m, k, 'bat'); end if; end if;
   else raise exception 'Name a batter or a bowler.'; end if;
 end $$;
 grant execute on function public.mp_name(bigint, text, text) to authenticated;
@@ -193,12 +193,21 @@ begin
     update public.mp_overs set bowl_digits = d, status = 'bat', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
     perform public.mp_ping(m, r.batter, 'bat the Free Hit ball'); return;
   end if;
-  if d !~ '^[0-9]{6}$' or exists (select 1 from regexp_split_to_table(d, '') z where z::int <> all ((public.mp_fmt(m)).bowl_digits)) then
-    raise exception 'Enter 6 digits using %.', array_to_string((public.mp_fmt(m)).bowl_digits, ', '); end if;
-  e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);      -- breaking the over's rule is allowed, but it is a no-ball over
-  if o.status in ('name_batter', 'bat') and o.bowl_digits is not null and o.ball_next = 1 then        -- change the over before the first ball is played
-    update public.mp_overs set bowl_digits = d, noball = e is not null where match_id = m and inns = x.inns and over_no = r.over_no; return;
+  if d !~ '^[0-9]{1,6}$' or exists (select 1 from regexp_split_to_table(d, '') z where z::int <> all ((public.mp_fmt(m)).bowl_digits)) then
+    raise exception 'Use only the digits %.', array_to_string((public.mp_fmt(m)).bowl_digits, ', '); end if;
+  if o.bowl_digits is not null and o.status in ('bowl', 'name_batter', 'bat') then
+    -- typing again (after a wicket / a batter change) or changing the balls not played yet; played balls stay as they were
+    if length(d) <> 7 - o.ball_next then raise exception 'Enter % digit(s) for the balls left.', 7 - o.ball_next; end if;
+    d := left(o.bowl_digits, o.ball_next - 1) || d;
+    e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);
+    update public.mp_overs set bowl_digits = d, noball = e is not null, rebowl = false,
+      status = case when o.status = 'bowl' then case when r.batter is null then 'name_batter' else 'bat' end else o.status end,
+      called_at = case when o.status = 'bowl' then now() else called_at end where match_id = m and inns = x.inns and over_no = r.over_no;
+    if o.status = 'bowl' and r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
+    return;
   end if;
+  if length(d) <> 6 then raise exception 'Enter 6 digits for your over.'; end if;
+  e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);      -- breaking the over's rule is allowed, but it is a no-ball over
   if o.status <> 'bowl' then raise exception 'It is not time to bowl (or the first ball of your over has been played).'; end if;
   update public.mp_overs set bowl_digits = d, noball = e is not null, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
   if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
@@ -255,12 +264,12 @@ begin
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
   if p_role = 'bowler' then
     if not public.mp_can_cap(m, r.bowl_team) then raise exception 'Only the bowling captain can change the bowler.'; end if;
-    if o.status <> 'bowl' then raise exception 'The bowler can only be changed before he bowls.'; end if;
+    if o.status not in ('bowl', 'name_batter', 'bat') or o.ball_next > 1 or o.fh_extra then raise exception 'The bowler can only be changed before the first ball of the over.'; end if;
     if o.changes >= f.mention_changes then raise exception 'Only % bowler changes are allowed in one over.', f.mention_changes; end if;
     if k = o.bowler or k = any (o.blocked) then raise exception 'Pick a different bowler.'; end if;
     if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bowl_team) and player_key = k and active) then raise exception 'Pick a bowler from your Playing VI.'; end if;
     if (select count(*) from public.mp_overs where match_id = m and inns = x.inns and bowler = k and not penalty and over_no <> r.over_no) >= f.max_overs_bowler then raise exception 'That bowler has bowled his % overs.', f.max_overs_bowler; end if;
-    update public.mp_overs set blocked = blocked || o.bowler, bowler = k, changes = changes + 1, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+    update public.mp_overs set blocked = blocked || o.bowler, bowler = k, changes = changes + 1, bowl_digits = null, noball = false, rebowl = false, status = 'bowl', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
     perform public.mp_ping(m, k, 'bowl over ' || r.over_no || ' (bowler change)');
   elsif p_role = 'batter' then
     if not public.mp_can_cap(m, r.bat_team) then raise exception 'Only the batting captain can change the batter.'; end if;
@@ -272,8 +281,10 @@ begin
     if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bat_team) and player_key = k and active) then raise exception 'Pick a batter from your Playing VI.'; end if;
     if exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and batter = k and wicket) then raise exception 'That batter is already out.'; end if;
     update public.mp_innings set bat_blocked = bat_blocked || r.batter, batter = k, bat_changes = bat_changes + 1 where match_id = m and inns = x.inns;
-    if o.status = 'bat' then update public.mp_overs set called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no; end if;
-    perform public.mp_ping(m, k, 'bat (batter change)');
+    if o.status = 'bat' then         -- the bowler already typed: ask him to keep or change his digits for the new batter
+      update public.mp_overs set status = 'bowl', rebowl = true, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+      perform public.mp_ping(m, o.bowler, 'new batter — keep or change your digits');
+    else perform public.mp_ping(m, k, 'bat (batter change)'); end if;
   else raise exception 'Change a batter or a bowler.'; end if;
   insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, r.over_no, 0, 'note', '🔁 ' || initcap(p_role) || ' change: ' || public.mp_pname(m, k) || ' comes in');
 end $$;

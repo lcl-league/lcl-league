@@ -1,6 +1,6 @@
 import psycopg2, random, uuid, sys
 random.seed(int(sys.argv[1]) if len(sys.argv)>1 else 1)
-c=psycopg2.connect(host='localhost',port=5499,dbname='tx',user='postgres',password='pw'); c.autocommit=True; q=c.cursor()
+c=psycopg2.connect(host='localhost',port=5499,dbname='tx',user='postgres',password='pw'); c.autocommit=True; import keep; q=keep.install(c)
 def sql(s,a=()): q.execute(s,a); 
 def one(s,a=()): q.execute(s,a); return q.fetchone()[0]
 def as_(u): sql("update t set uid=%s",(u,))
@@ -16,7 +16,7 @@ for tm,code in [('TEAM X','TX'),('TEAM Y','TY')]:
     sql("insert into lcl_teams(code,name,captain_key,captain_name) values (%s,%s,%s,%s) on conflict (code) do update set name=excluded.name,captain_key=excluded.captain_key",(code,tm,code.lower()+'1',code+'1'))
 cap={'TEAM X':P['tx1'],'TEAM Y':P['ty1']}
 as_(ADMIN)
-m=one("select mp_create(%s)",('{"title":"Test","team_a":"TEAM X","team_b":"TEAM Y","start_at":"2020-01-01T00:00:00Z"}',))
+m=one("select mp_create(%s)",('{"title":"Test","team_a":"TEAM X","team_b":"TEAM Y","start_at":"2020-01-01T00:00:00Z","test":false}',))
 one("select mp_tick()")
 tw=one("select toss_winner from mp_matches where id=%s",(m,)); as_(cap[tw]); sql("select mp_toss_choose(%s,%s)",(m,random.choice(['bat','bowl'])))
 import json
@@ -46,7 +46,7 @@ while steps<400:
         as_(P[now['bowler']])
         try: sql("select mp_bowl(%s,%s)",(m,'123456'))   # invalid (5) must be refused
         except Exception as e: errs.append('ok-refused')
-        sql("select mp_bowl(%s,%s)",(m,bowl_pattern(now['over']))); continue
+        sql("select mp_bowl(%s,%s)",(m,(one("select substr(bowl_digits, ball_next) from mp_overs where match_id=%s and inns=(select inns from mp_matches where id=%s) and over_no=%s",(m,m,now['over'])) if now.get('rebowl') else bowl_pattern(now['over'])))); continue
     if now['status']=='bat':
         n=7-now['ball_next']; as_(P[inn['batter']])
         try: sql("select mp_bat(%s,%s)",(m,'5'*n)); errs.append('BAD: 5 accepted')

@@ -121,12 +121,20 @@ function Keypad({ n, label, tip, start = '', sendText = 'Send', keys = ['1', '2'
     <p className="text-[11px] text-mute">🔒 Only you see these digits. Nobody else sees them until each ball is played.</p></div>;
 }
 
-function MyOver({ now, id, act, busy }: any) {
-  const [edit, setEdit] = useState(false);
-  if (edit) return <Keypad n={now.my_over.length} busy={busy} start={now.my_over} label="✏️ Change your over" sendText="Save" tip={now.powerplay ? POWER_TIP : NORMAL_TIP} onCancel={() => setEdit(false)} onSend={d => act(async () => { await mp.bowl(id, d); setEdit(false); })} />;
-  return <div className="space-y-2"><b className="block text-[14px]">🎯 Your over is in</b>
-    <div className="flex justify-center gap-1.5">{[...now.my_over].map((v: string, i: number) => <span key={i} className={`grid h-11 w-10 place-items-center rounded-xl text-[22px] font-black ${!now.fh_extra && i < now.ball_next - 1 ? 'bg-card2 text-mute line-through' : 'bg-gold/80 text-deep'}`}>{v}</span>)}</div>
-    {now.ball_next === 1 || (now.fh_extra && now.ball_next === 7) ? <button className="btn-ghost w-full" onClick={() => setEdit(true)}>✏️ Change my over (until the first ball is played)</button> : <p className="text-center text-[12px] text-mute">Balls are being played — the over can't be changed now.</p>}</div>;
+function MyOver({ now, id, act, busy, nm }: any) {
+  const [edit, setEdit] = useState(false); const done = now.fh_extra ? 0 : now.ball_next - 1, rest = now.my_over.slice(done);
+  if (edit) return <Keypad n={rest.length} busy={busy} start={rest} label={done ? `✏️ Change the last ${rest.length} ball${rest.length > 1 ? 's' : ''}` : '✏️ Change your over'} sendText="Save" tip={now.fh_extra ? undefined : now.powerplay ? POWER_TIP : NORMAL_TIP} onCancel={() => setEdit(false)} onSend={d => act(async () => { await mp.bowl(id, d); setEdit(false); })} />;
+  return <div className="space-y-2"><b className="block text-[14px]">🎯 Your digits are in{now.batter ? ` — waiting for ${nm(now.batter)} to bat` : ''}</b>
+    <div className="flex justify-center gap-1.5">{[...now.my_over].map((v: string, i: number) => <span key={i} className={`grid h-11 w-10 place-items-center rounded-xl text-[22px] font-black ${i < done ? 'bg-card2 text-mute line-through' : 'bg-gold/80 text-deep'}`}>{v}</span>)}</div>
+    <button className="btn-ghost w-full" onClick={() => setEdit(true)}>✏️ Change my digits (until the batter plays)</button></div>;
+}
+function Rebowl({ now, id, act, busy, nm }: any) {
+  const done = now.ball_next - 1, rest = now.my_over.slice(done), n = rest.length;
+  const head = now.rebowl_why === 'wicket' ? `🎯 Wicket! Bowl the last ${n} ball${n > 1 ? 's' : ''} to ${nm(now.batter)}` : `🔁 New batter: ${nm(now.batter)}. Keep your digits or change them?`;
+  return <div className="space-y-3"><b className="block text-[14.5px]">{head}</b>
+    <button className="btn-gold w-full" disabled={busy} onClick={() => act(() => mp.bowl(id, rest))}>✅ Keep the same: {rest.split('').join(' ')}</button>
+    <div className="border-t border-line pt-3"><Keypad n={n} busy={busy} start={rest} label="…or type new digits" sendText="Bowl" tip={now.powerplay ? POWER_TIP + ' The balls already played count too.' : NORMAL_TIP + ' The balls already played count too.'} onSend={d => act(() => mp.bowl(id, d))} /></div>
+    <p className="text-[11.5px] text-mute">If you don't answer in time, your earlier digits are used.</p></div>;
 }
 const POWER_TIP = 'Powerplay over: use one digit twice and every other digit once (e.g. 6 6 2 3 4 1). If you break this, it is a no-ball over: the batter scores all his runs safely and gets a Free Hit.';
 const NORMAL_TIP = 'Use no digit more than twice. If you break this, it is a no-ball over: the batter scores all his runs safely and gets a Free Hit.';
@@ -149,12 +157,13 @@ function Actions({ s, id, act, busy, nm, inn, cap, adm }: any) {
     return <button key={p.key} className="btn-ghost justify-between" disabled={busy || used >= s.format.max_overs_bowler} onClick={() => act(() => mp.name(id, 'bowler', p.key))}><span className="truncate">{p.name}</span><span className="text-[11px] text-mute">{used}/{s.format.max_overs_bowler}{p.linked ? '' : ' · no account'}</span></button>; })}</div></>));
   if (!inn.batter && batCap && ['name_bowler', 'bowl', 'name_batter'].includes(now.status)) out.push(box(<><b className="text-[14px]">🏏 Name the batter</b><div className="grid grid-cols-2 gap-2">{active(inn.bat_team).filter((p: any) => !s.out.includes(p.key) && !(now.bat_blocked || []).includes(p.key)).map((p: any) =>
     <button key={p.key} className="btn-ghost" disabled={busy} onClick={() => act(() => mp.name(id, 'batter', p.key))}>{p.name}{p.linked ? '' : ' ·⚠'}</button>)}</div></>));
-  if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={now.fh_extra ? 1 : 6} busy={busy} label={now.fh_extra ? `🟢 ${nm(now.bowler)} — bowl the FREE HIT ball (1 digit)` : `🎯 ${nm(now.bowler)} — bowl over ${now.over}${now.powerplay ? ' ⚡ Powerplay' : ''}`} tip={now.fh_extra ? 'Your last over was a no-ball over, so you bowl one extra ball. It is a Free Hit: the batter can\'t be out on it.' : now.powerplay ? POWER_TIP : NORMAL_TIP} sendText="Bowl" onSend={d => act(() => mp.bowl(id, d))} />));
-  if (['name_batter', 'bat'].includes(now.status) && mine(now.bowler) && now.my_over) out.push(box(<MyOver now={now} id={id} act={act} busy={busy} />));
+  if (now.status === 'bowl' && mine(now.bowler) && now.rebowl && now.my_over) out.push(box(<Rebowl now={{ ...now, batter: inn.batter }} id={id} act={act} busy={busy} nm={nm} />));
+  else if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={now.fh_extra ? 1 : 6} busy={busy} label={now.fh_extra ? `🟢 ${nm(now.bowler)} — bowl the FREE HIT ball (1 digit)` : `🎯 ${nm(now.bowler)} — bowl over ${now.over}${now.powerplay ? ' ⚡ Powerplay' : ''}`} tip={now.fh_extra ? 'Your last over was a no-ball over, so you bowl one extra ball. It is a Free Hit: the batter can\'t be out on it.' : now.powerplay ? POWER_TIP : NORMAL_TIP} sendText="Bowl" onSend={d => act(() => mp.bowl(id, d))} />));
+  if (['name_batter', 'bat'].includes(now.status) && mine(now.bowler) && now.my_over) out.push(box(<MyOver now={{ ...now, batter: inn.batter }} id={id} act={act} busy={busy} nm={nm} />));
   if (now.status === 'bat' && mine(inn.batter)) out.push(box(<Keypad n={now.fh_extra ? 1 : 7 - now.ball_next} busy={busy} label={now.fh_extra ? `🟢 ${nm(inn.batter)} — bat the FREE HIT ball (1 digit, you can't be out)` : `🏏 ${nm(inn.batter)} — bat ${7 - now.ball_next} ball${now.ball_next === 6 ? '' : 's'}${now.free_hit ? ' · first ball is a FREE HIT 🟢' : ''}`} keys={['0', '1', '2', '3', '4', '6']} tip="Same digit as the bowler on a ball = out. Any other digit = that many runs. 0 = a safe dot ball (no run)." sendText="Bat" onSend={d => act(() => mp.bat(id, d))} />));
   if (now.status === 'bowl' && bowlCap && now.changes < s.format.mention_changes) out.push(box(<ChangeName label={`🔁 Bowler not online? Change the bowler (${s.format.mention_changes - now.changes} left this over)`} options={active(inn.bowl_team).filter((p: any) => p.key !== now.bowler && (s.bowler_overs[p.key] || 0) < s.format.max_overs_bowler)} onPick={(k: string) => act(() => mp.rename(id, 'bowler', k))} busy={busy} />));
   if (now.status === 'bat' && batCap && now.bat_changes < s.format.mention_changes) out.push(box(<ChangeName label={`🔁 Batter not online? Change the batter (${s.format.mention_changes - now.bat_changes} left before the next wicket)`} options={active(inn.bat_team).filter((p: any) => p.key !== inn.batter && !s.out.includes(p.key) && !(now.bat_blocked || []).includes(p.key))} onPick={(k: string) => act(() => mp.rename(id, 'batter', k))} busy={busy} />));
-  if (!out.length) out.push(<div className="card p-3 text-center text-[13px] text-mute">{x.test ? '🤖 ' : ''}Waiting for {now.status === 'bowl' ? nm(now.bowler) + ' to bowl' : now.status === 'bat' ? nm(inn.batter) + ' to bat' : now.status === 'name_bowler' ? 'the bowling captain' : 'the batting captain'}…</div>);
+  if (!out.length) out.push(<div className="card p-3 text-center text-[13px] text-mute">{x.test ? '🤖 ' : ''}Waiting for {now.status === 'bowl' ? nm(now.bowler) + (now.rebowl ? (now.rebowl_why === 'wicket' ? ' to bowl the rest of the over' : ' to keep or change his digits for the new batter') : ' to bowl') : now.status === 'bat' ? nm(inn.batter) + ' to bat' : now.status === 'name_bowler' ? 'the bowling captain' : 'the batting captain'}…</div>);
   return <div className="space-y-3">{out.map((c, i) => <div key={i}>{c}</div>)}</div>;
 }
 
