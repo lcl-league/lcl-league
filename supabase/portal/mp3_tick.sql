@@ -133,7 +133,7 @@ declare v bigint;
 begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
   if coalesce((p ->> 'test')::boolean, true) then
-    if coalesce(p ->> 'mode', '') not in ('solo', 'team', 'split') then raise exception 'Pick how you want to test.'; end if;
+    if coalesce(p ->> 'mode', '') not in ('solo', 'team', 'split', 'squad') then raise exception 'Pick how you want to test.'; end if;
     if p ->> 'mode' = 'solo' and coalesce(p ->> 'me', '') = '' then raise exception 'Pick the player you will be.'; end if;
   end if;
   insert into public.mp_matches (fixture_id, title, format, team_a, team_b, start_at, created_by, test, mode, test_ctl, squads)
@@ -142,10 +142,13 @@ begin
     case p ->> 'mode' when 'solo' then jsonb_build_object(upper(p ->> 'team_a'), jsonb_build_object('uid', auth.uid(), 'who', lower(p ->> 'me')))
                       when 'team' then jsonb_build_object(upper(p ->> 'team_a'), jsonb_build_object('uid', auth.uid(), 'who', 'all'))
                       when 'split' then jsonb_build_object(upper(p ->> 'team_a'), jsonb_build_object('uid', auth.uid(), 'who', 'all'), upper(p ->> 'team_b'), jsonb_build_object('uid', null, 'who', 'all'))
+                      when 'squad' then jsonb_build_object(upper(p ->> 'team_a'), jsonb_build_object('uid', auth.uid(), 'who', 'all', 'members', jsonb_build_array(auth.uid()::text), 'size', least(greatest(coalesce((p ->> 'size')::int, 2), 1), 6)),
+                                                           upper(p ->> 'team_b'), jsonb_build_object('uid', null, 'who', 'all', 'members', '[]'::jsonb, 'size', least(greatest(coalesce((p ->> 'size')::int, 2), 1), 6)))
                       else '{}' end,
     coalesce(p -> 'squads', '{}')) returning id into v;
-  if p ->> 'mode' = 'split' then      -- invite the other admins to take Team B
-    perform public.lcl_notify(a.id, 'website', '🏏 Test match: play ' || initcap(p ->> 'team_b') || '?', coalesce(public.arena_name(auth.uid()), 'An admin') || ' wants a test match — open it and tap "Play as ' || initcap(p ->> 'team_b') || '".',
+  if p ->> 'mode' in ('split', 'squad') then      -- invite the other admins
+    perform public.lcl_notify(a.id, 'website', '🏏 Test match: ' || case when p ->> 'mode' = 'squad' then coalesce(p ->> 'size', '2') || ' v ' || coalesce(p ->> 'size', '2') || ' admins' else 'play ' || initcap(p ->> 'team_b') || '?' end,
+      coalesce(public.arena_name(auth.uid()), 'An admin') || ' wants a test match — open it and ' || case when p ->> 'mode' = 'squad' then 'join a team.' else 'tap "Play as ' || initcap(p ->> 'team_b') || '".' end,
       '#/match-room/' || v, 'mp-join:' || v, 'normal', true, 'admin')
     from public.profiles a where a.role::text = 'admin' and a.id <> auth.uid() and not coalesce(a.blocked, false);
   end if;

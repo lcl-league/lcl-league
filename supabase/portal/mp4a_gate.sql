@@ -9,7 +9,7 @@ create or replace function public.mp_open() returns boolean language sql stable 
     and exists (select 1 from public.lcl_player_links where user_id = auth.uid() and status = 'approved')) $$;
 grant execute on function public.mp_open() to authenticated;
 -- test matches: who controls each side. test_ctl = {"TEAM": {"uid": admin|null, "who": "all" | player key}}; a team missing from it is played by the computer.
-alter table public.mp_matches add column if not exists mode text;            -- solo | team | split (test matches only)
+alter table public.mp_matches add column if not exists mode text;            -- solo | team | split | squad (test matches only)
 alter table public.mp_matches add column if not exists test_ctl jsonb not null default '{}';
 alter table public.mp_matches add column if not exists squads jsonb not null default '{}';
 -- the human who controls a test team's captain decisions (null = computer)
@@ -29,7 +29,10 @@ declare x public.mp_matches; c jsonb;
 begin
   select * into x from public.mp_matches where id = new.match_id;
   if x.test then c := x.test_ctl -> upper(new.team);
-    new.user_id := case when c ->> 'who' = 'all' or c ->> 'who' = new.player_key then (c ->> 'uid')::uuid end; end if;
+    if jsonb_array_length(coalesce(c -> 'members', '[]')) > 0 then
+      new.user_id := (c -> 'members' ->> ((new.slot - 1) % jsonb_array_length(c -> 'members')))::uuid;
+    else new.user_id := case when c ->> 'who' = 'all' or c ->> 'who' = new.player_key then (c ->> 'uid')::uuid end; end if;
+  end if;
   return new;
 end $$;
 drop trigger if exists mp_xi_ctl on public.mp_xi;

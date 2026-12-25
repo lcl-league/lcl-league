@@ -7,7 +7,7 @@ const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Err
 const rpc = async <T,>(fn: string, a: any = {}) => ok<T>(await sb.rpc(fn, a));
 export type MPBall = { i: number; o: number; b: number; bat: string | null; bowl: string | null; bw: number | null; bt: number | null; r: number; x: number; w: boolean; k: string; fh: boolean; c: string; at: string };
 export type MPState = {
-  match: any; format: any; role: { admin: boolean; captain_of: string | null; team: string | null; player: string | null; controls?: string[]; test_team?: string | null; can_take?: string | null; acting?: string | null };
+  match: any; format: any; role: { admin: boolean; captain_of: string | null; team: string | null; player: string | null; controls?: string[]; test_team?: string | null; can_take?: string | null; acting?: string | null; following?: boolean };
   xi: { team: string; slot: number; key: string; name: string; linked: boolean; active: boolean; came_by: string | null }[];
   changes: any[]; left: Record<string, { sub: number; impact: number }>;
   innings: { inns: number; bat_team: string; bowl_team: string; runs: number; wkts: number; balls: number; extras: number; batter: string | null; free_hit: boolean; over_no: number; done: boolean }[];
@@ -23,6 +23,12 @@ export const mp = {
   call: (m: number, c: 'heads' | 'tails') => rpc('mp_toss_call', { m, p_call: c }),
   giveCap: (m: number, team: string, key: string) => rpc('mp_give_cap', { m, p_team: team, p_key: key }),
   teammates: (m: number) => rpc<{ key: string; name: string; captain: boolean }[]>('mp_teammates', { m }),
+  follow: (m: number, on: boolean) => rpc<boolean>('mp_follow_set', { m, p_on: on }),
+  report: (m: number, body: string) => rpc<number>('mp_report', { m, p_body: body }),
+  reports: (m: number) => TEST ? Promise.resolve([]) : rpc<{ id: number; name: string; mine: boolean; body: string; at: string; status: string; decision: string | null }[]>('mp_reports_get', { m }),
+  decide: (id: number, text: string) => rpc('mp_decide', { p_id: id, p_decision: text }),
+  sides: (m: number) => TEST ? Promise.resolve({}) : rpc<Record<string, { size: number; people: { name: string; captain: boolean; me: boolean; players: string[] }[] }>>('mp_sides', { m }),
+  joinSide: (m: number, team: string) => rpc('mp_join_side', { m, p_team: team }),
   takeCap: (m: number, team: string) => rpc('mp_take_cap', { m, p_team: team }),
   toss: (m: number, c: 'bat' | 'bowl') => rpc('mp_toss_choose', { m, p_choice: c }),
   xi: (m: number, team: string, p: { key: string; name: string }[]) => rpc('mp_set_xi', { m, p_team: team, p }),

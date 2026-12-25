@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Pause, Play, Send } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import { push } from '../lib/manage';
 import { useData } from '../lib/data';
 import { Empty, Loading, PageHead, Section, TeamBadge } from '../components/ui';
 import { mp, overs, type MPBall, type MPState } from '../lib/portal';
@@ -22,15 +23,16 @@ const MODES = [
   { id: 'solo', icon: '🧍', title: 'Me + computer', sub: 'You are one player in your team. The computer plays everyone else, captains both teams and gives you overs to bowl and an innings to bat.' },
   { id: 'team', icon: '🧢', title: 'My team v computer', sub: 'You are the captain and play every player in your team. The computer plays the other team.' },
   { id: 'split', icon: '🤝', title: 'Admin v admin', sub: 'You play your team. Another admin taps "Play as …" to take the other team (all admins get an alert).' },
+  { id: 'squad', icon: '👥', title: 'Admin teams (2 v 2, 3 v 3…)', sub: 'Admins join a side like a real match. The first admin of each side is captain; the Playing VI is shared out so each admin plays his own players.' },
 ] as const;
 function RoomList() {
   const { s09 } = useData(); const nav = useNavigate(); const [L, setL] = useState<any[] | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const teams = (s09?.teams || []) as any[];
-  const [mode, setMode] = useState<'solo' | 'team' | 'split'>('solo'), [a, setA] = useState(''), [b, setB] = useState(''), [me, setMe] = useState(''), [when, setWhen] = useState('now'), [at, setAt] = useState(() => new Date(Date.now() + 36e5 - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16));
+  const [size, setSize] = useState(2); const [mode, setMode] = useState<'solo' | 'team' | 'split' | 'squad'>('solo'), [a, setA] = useState(''), [b, setB] = useState(''), [me, setMe] = useState(''), [when, setWhen] = useState('now'), [at, setAt] = useState(() => new Date(Date.now() + 36e5 - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16));
   useEffect(() => { mp.list().then(x => setL(x || [])).catch(e => { setErr(/function|schema/i.test(e.message) ? 'Run 27 match portal.sql in Supabase first.' : e.message); setL([]); }); }, []);
   const squad = (t: string) => (teams.find(x => x.name === t)?.players || []).map((p: any) => ({ key: String(p.id), name: p.name }));
   const create = async () => { setErr(''); setBusy(true); try {
-    const v = await mp.create({ title: 'Test match', team_a: a, team_b: b, start_at: (when === 'now' ? new Date(Date.now() + 6e4) : new Date(at)).toISOString(), test: true, format: 'lcl8', mode, me: mode === 'solo' ? me : undefined, squads: { [a.toUpperCase()]: squad(a), [b.toUpperCase()]: squad(b) } });
+    const v = await mp.create({ title: 'Test match', team_a: a, team_b: b, start_at: (when === 'now' ? new Date(Date.now() + 6e4) : new Date(at)).toISOString(), test: true, format: 'lcl8', mode, size: mode === 'squad' ? size : undefined, me: mode === 'solo' ? me : undefined, squads: { [a.toUpperCase()]: squad(a), [b.toUpperCase()]: squad(b) } });
     nav('/match-room/' + v); } catch (e: any) { setErr(e.message); } setBusy(false); };
   return <div className="space-y-4">
     <PageHead eyebrow="Admins only · testing" title="🏏 Match Room" sub="Test LCL 8-over matches on the website. The umpire is automatic: toss, time calls, penalties, Free Hits and holds are all handled by the website. Only admins can see this page." />
@@ -39,8 +41,9 @@ function RoomList() {
         <span className="text-[22px]">{o.icon}</span><span><b className="block text-[14px]">{n + 1}. {o.title}</b><span className="text-[12px] text-mute">{o.sub}</span></span></button>)}</div>
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0 text-[12px] text-sub">Your team<select className="select mt-1 w-full" value={a} onChange={e => { setA(e.target.value); setMe(''); }}><option value="">Pick…</option>{teams.map(t => <option key={t.name} value={t.name} disabled={t.name === b}>{nice(t.name)}</option>)}</select></label>
-        <label className="min-w-0 text-[12px] text-sub">{mode === 'split' ? 'Other admin plays' : 'Computer plays'}<select className="select mt-1 w-full" value={b} onChange={e => setB(e.target.value)}><option value="">Pick…</option>{teams.map(t => <option key={t.name} value={t.name} disabled={t.name === a}>{nice(t.name)}</option>)}</select></label>
+        <label className="min-w-0 text-[12px] text-sub">{mode === 'split' || mode === 'squad' ? 'Other side' : 'Computer plays'}<select className="select mt-1 w-full" value={b} onChange={e => setB(e.target.value)}><option value="">Pick…</option>{teams.map(t => <option key={t.name} value={t.name} disabled={t.name === a}>{nice(t.name)}</option>)}</select></label>
       </div>
+      {mode === 'squad' && <label className="block text-[12px] text-sub">Admins on each side<select className="select mt-1 block w-full" value={size} onChange={e => setSize(+e.target.value)}>{[2, 3, 4, 6].map(n => <option key={n} value={n}>{n} v {n}</option>)}</select></label>}
       {mode === 'solo' && a && <label className="block text-[12px] text-sub">You play as<select className="select mt-1 block w-full" value={me} onChange={e => setMe(e.target.value)}><option value="">Pick a player…</option>{squad(a).map((p: any) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></label>}
       <div className="space-y-2"><b className="block text-[12.5px] text-sub">When</b>
         <div className="grid grid-cols-2 gap-2"><button className={when === 'now' ? 'btn-gold btn-sm' : 'btn-ghost btn-sm'} onClick={() => setWhen('now')}>⚡ Now (toss in 1 min)</button><button className={when === 'later' ? 'btn-gold btn-sm' : 'btn-ghost btn-sm'} onClick={() => setWhen('later')}>🗓️ Schedule</button></div>
@@ -64,6 +67,7 @@ function Room({ id }: { id: number }) {
   const load = () => (auto.current ? mp.auto(id).catch(() => null) : Promise.resolve(null)).then(() => mp.get(id)).then(x => { if (x) off.current = Date.parse(x.server_time) - Date.now(); setS(x); }).then(() => setNet(false)).catch(e => { if (/fetch|network|load failed/i.test(e.message)) setNet(true); else { setErr(e.message); setS(x => x === undefined ? null : x); } });
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [id]);
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
+  const [tab, setTab] = useState<RTab>('live');
   if (s === undefined) return <Loading />;
   if (!s) return <Empty title="Match not found" icon="🏏">{err || 'Run 27 match portal.sql in Supabase first.'}</Empty>;
   const act = async (f: () => Promise<any>) => { setBusy(true); setErr(''); try { await f(); await load(); } catch (e: any) { setErr(e.message); } setBusy(false); };
@@ -81,20 +85,25 @@ function Room({ id }: { id: number }) {
       {x.target && x.inns === 2 && x.status !== 'done' && inn && <p className="mt-2 text-center text-[13px] text-white">Target {x.target} · need <b>{Math.max(0, x.target - inn.runs)}</b> from {Math.max(0, s.format.overs * 6 - inn.balls)} balls</p>}
       {x.result && <p className="mt-2 text-center text-[14px] font-bold text-gold">🏆 {nice(x.result.text)}</p>}
     </div></div>
-    {x.test && <WhoPlays s={s} id={id} act={act} busy={busy} />}
+    {x.test && ['scheduled', 'toss', 'xi'].includes(x.status) && (x.mode === 'squad' ? <Sides s={s} id={id} act={act} busy={busy} /> : <WhoPlays s={s} id={id} act={act} busy={busy} />)}
     {x.status === 'hold' && <div className="card border-gold/60 p-3 text-[13.5px]">⏸️ <b>Match on hold</b>{x.hold?.name ? ` by ${nice(x.hold.name)}` : ''}: {x.hold?.reason || 'no reason given'}. {x.test ? 'The automatic umpire checks it and resumes play in 30 seconds.' : 'An admin will sort it out and resume.'}</div>}
     {s.now && x.status === 'live' && <div className="card p-3 text-center"><div className="text-[12px] text-mute">Over {s.now.over}{s.now.powerplay ? ' · ⚡ Powerplay' : ''} · {s.now.fh_extra ? 'extra ball after a no-ball over' : 'ball ' + Math.min(6, s.now.ball_next)}{s.now.free_hit ? ' · 🟢 FREE HIT' : ''}</div>
       <div className={`score text-[34px] ${left < 60 ? 'text-red' : 'text-gold'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div><div className="text-[11.5px] text-mute">{call} · {({ name_bowler: 'bowling captain names the bowler', bowl: `${nm(s.now.bowler)} to bowl`, name_batter: 'batting captain names the batter', bat: `${nm(s.now.batter)} to bat` } as any)[s.now.status]}</div>
       <OverBalls fh={s.now.fh_extra} balls={s.balls.filter(b => b.i === x.inns && b.o === s.now!.over && b.b > 0)} /></div>}
     {s.role.can_take && <TakeCap s={s} id={id} act={act} busy={busy} />}
-    <Actions {...P} />
+    <div id="mr-act" className="scroll-mt-28"><Actions {...P} /></div>
     {net && <p className="text-center text-[12px] text-mute">📶 Reconnecting… (your phone lost the connection for a moment)</p>}
     {err && <p className="card p-3 text-[13px] text-red">{/fetch/i.test(err) ? 'No connection — please try again.' : err}</p>}
-    <Section title="🎙️ Commentary"><div className="card divide-y divide-line/60">{[...s.balls].reverse().slice(0, 60).map((b, n) => <div key={n} className={`px-3 py-2 text-[13px] ${b.w ? 'text-red' : b.k === 'note' || b.k === 'award' ? 'text-mute' : b.r >= 4 ? 'text-gold' : ''}`}>{b.c}</div>)}{!s.balls.length && <p className="px-3 py-3 text-[13px] text-mute">Ball-by-ball commentary appears here.</p>}</div></Section>
-    <Scorecards s={s} nm={nm} />
-    <Chat id={id} s={s} />
-    {(cap || adm) && <CaptainTools {...P} />}
-    {adm && !x.test && <AdminTools {...P} />}
+    <QuickBar s={s} id={id} act={act} busy={busy} cap={cap} setTab={setTab} />
+    <RoomTabs tab={tab} setTab={setTab} s={s} cap={cap} adm={adm} />
+    {tab === 'live' && <div className="card divide-y divide-line/60">{[...s.balls].reverse().slice(0, 80).map((b, n) => <div key={n} className={`px-3 py-2 text-[13px] ${b.w ? 'text-red' : b.k === 'note' || b.k === 'award' ? 'text-mute' : b.r >= 4 ? 'text-gold' : ''}`}>{b.c}</div>)}{!s.balls.length && <p className="px-3 py-3 text-[13px] text-mute">Ball-by-ball commentary appears here.</p>}</div>}
+    {tab === 'card' && <Scorecards s={s} nm={nm} />}
+    {tab === 'chat' && <Chat id={id} s={s} />}
+    {tab === 'cap' && (cap || adm) && <CaptainTools {...P} />}
+    {tab === 'ump' && <Umpire s={s} id={id} act={act} busy={busy} />}
+    {tab === 'ump' && adm && !x.test && <AdminTools {...P} />}
+    {tab === 'teams' && x.test && <Sides s={s} id={id} act={act} busy={busy} />}
+    <TurnBar s={s} cap={cap} nm={nm} left={left} />
   </div>;
 }
 
@@ -186,7 +195,7 @@ function XiPicker({ team, s, s09, busy, onSave }: any) {
 
 function Scorecards({ s, nm }: { s: MPState; nm: (k: string | null) => string }) {
   if (!s.innings.length) return null;
-  return <Section title="📋 Scorecard"><div className="grid gap-3 md:grid-cols-2">{s.innings.map(i => {
+  return <div><div className="grid gap-3 md:grid-cols-2">{s.innings.map(i => {
     const B = s.balls.filter(b => b.i === i.inns && b.b > 0);
     const bat = new Map<string, { r: number; b: number; f: number; s: number; out: boolean }>(), bowl = new Map<string, { b: number; r: number; w: number }>();
     B.forEach(b => { if (b.bat && b.k !== 'penalty') { const z = bat.get(b.bat) || { r: 0, b: 0, f: 0, s: 0, out: false }; z.r += b.r; z.b++; if (b.r === 4) z.f++; if (b.r === 6) z.s++; if (b.w) z.out = true; bat.set(b.bat, z); }
@@ -194,7 +203,7 @@ function Scorecards({ s, nm }: { s: MPState; nm: (k: string | null) => string })
     return <div key={i.inns} className="card p-3 text-[12.5px]"><b className="block text-[14px]">{nice(i.bat_team)} {i.runs}/{i.wkts} ({overs(i.balls)})</b>
       <table className="mt-2 w-full"><thead className="text-mute"><tr><th className="text-left font-normal">Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody>{[...bat].map(([k, z]) => <tr key={k}><td>{nm(k)}{z.out ? '' : '*'}</td><td className="text-center font-bold">{z.r}</td><td className="text-center">{z.b}</td><td className="text-center">{z.f}</td><td className="text-center">{z.s}</td></tr>)}</tbody></table>
       <table className="mt-2 w-full"><thead className="text-mute"><tr><th className="text-left font-normal">Bowler</th><th>O</th><th>R</th><th>W</th></tr></thead><tbody>{[...bowl].map(([k, z]) => <tr key={k}><td>{nm(k)}</td><td className="text-center">{overs(z.b)}</td><td className="text-center">{z.r}</td><td className="text-center font-bold">{z.w}</td></tr>)}</tbody></table>
-      {i.extras > 0 && <p className="mt-1 text-mute">Extras / awarded: {i.extras}</p>}</div>; })}</div></Section>;
+      {i.extras > 0 && <p className="mt-1 text-mute">Extras / awarded: {i.extras}</p>}</div>; })}</div></div>;
 }
 
 function Chat({ id, s }: { id: number; s: MPState }) {
@@ -205,11 +214,11 @@ function Chat({ id, s }: { id: number; s: MPState }) {
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [room, id]);
   const closed = room === 'public' && st && !st.public;
   const send = async () => { setErr(''); try { await mp.say(id, room, txt); setTxt(''); load(); } catch (e: any) { setErr(e.message); } };
-  return <Section title="💬 Match chat"><div className="card p-3 space-y-2">
+  return <div><div className="card p-3 space-y-2">
     <div className="flex gap-1.5">{rooms.map(r => <button key={r} onClick={() => setRoom(r)} className={`rounded-full px-3 py-1 text-[12.5px] ${room === r ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{r === 'public' ? '🌍 Match room' : '🔒 ' + nice(r)}</button>)}</div>
     <div className="max-h-[260px] space-y-1 overflow-y-auto">{L.map(m => <div key={m.id} className={`text-[13px] ${m.mine ? 'text-gold' : ''}`}><b>{nice(m.name)}:</b> {m.body}</div>)}{!L.length && <p className="text-[12.5px] text-mute">No messages yet.</p>}</div>
     {closed ? <p className="text-[12.5px] text-mute">🔒 {st.why}</p> : <div className="flex gap-2"><input className="input flex-1" maxLength={300} value={txt} onChange={e => setTxt(e.target.value)} placeholder={room === 'public' ? 'Message everyone…' : 'Only your team sees this…'} /><button className="btn-gold btn-sm" disabled={!txt.trim()} onClick={send}><Send size={14} /></button></div>}
-    {err && <p className="text-[12px] text-red">{err}</p>}</div></Section>;
+    {err && <p className="text-[12px] text-red">{err}</p>}</div></div>;
 }
 
 function CaptainTools({ s, id, act, busy, cap, adm }: any) {
@@ -217,7 +226,7 @@ function CaptainTools({ s, id, act, busy, cap, adm }: any) {
   const squad = ((s09?.teams || []).find((t: any) => t.name.toUpperCase() === team.toUpperCase())?.players || []);
   const bench = squad.filter((p: any) => !s.xi.some((q: any) => q.team === team && q.key === String(p.id)));
   const lf = s.left?.[team] || { sub: 0, impact: 0 };
-  return <Section title="🧢 Captain"><div className="card card-pad space-y-3">
+  return <div><div className="card card-pad space-y-3">
     {['xi', 'live', 'break', 'hold'].includes(x.status) && s.xi.length > 0 && <div className="space-y-2"><b className="text-[13.5px]">🔄 Substitute ({lf.sub} left) · ⚡ Impact Player ({lf.impact} left)</b>
       {adm && <select className="select" value={team} onChange={e => setTeam(e.target.value)}>{[x.team_a, x.team_b].map((t: string) => <option key={t} value={t}>{nice(t)}</option>)}</select>}
       <div className="grid grid-cols-2 gap-1"><button className={kind === 'sub' ? 'btn-gold btn-sm' : 'btn-ghost btn-sm'} onClick={() => setKind('sub')}>Substitute</button><button className={kind === 'impact' ? 'btn-gold btn-sm' : 'btn-ghost btn-sm'} onClick={() => setKind('impact')}>Impact Player</button></div>
@@ -228,14 +237,14 @@ function CaptainTools({ s, id, act, busy, cap, adm }: any) {
     {!x.test && cap && !['done', 'abandoned'].includes(x.status) && <HandOver s={s} id={id} act={act} busy={busy} team={cap} />}
     {['toss', 'xi', 'live', 'break'].includes(x.status) && <div className="space-y-2 border-t border-line pt-3"><b className="text-[13.5px]">⏸️ Hold the match</b><p className="text-[11.5px] text-mute">Stops the clock and alerts the admins. They sort out the problem and resume.</p>
       <div className="flex gap-2"><input className="input flex-1" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} placeholder="What's the problem?" /><button className="btn-ghost btn-sm" disabled={busy || why.trim().length < 3} onClick={() => act(() => mp.hold(id, why))}><Pause size={14} /> Hold</button></div></div>}
-  </div></Section>;
+  </div></div>;
 }
 
 function AdminTools({ s, id, act, busy }: any) {
   const x = s.match; const [runs, setRuns] = useState(''), [note, setNote] = useState(''), [bk, setBk] = useState('');
   const inn = s.innings.find((i: any) => i.inns === x.inns);
   const A = (a: string, p: any = {}) => act(() => mp.admin(id, a, { ...p, note }));
-  return <Section title="🧑‍⚖️ Umpire (admins)"><div className="card card-pad space-y-2 text-[13px]">
+  return <div><div className="card card-pad space-y-2 text-[13px]"><b className="block text-[13.5px]">🛠️ Umpire tools (admins)</b>
     <input className="input" value={note} onChange={e => setNote(e.target.value)} placeholder="Note for the commentary (why)" />
     <div className="grid grid-cols-2 gap-2">
       {x.status === 'hold' && <button className="btn-gold col-span-2" disabled={busy} onClick={() => A('resume')}><Play size={14} /> Resume the match</button>}
@@ -246,7 +255,7 @@ function AdminTools({ s, id, act, busy }: any) {
     {inn && <div className="flex gap-2"><select className="select flex-1" value={bk} onChange={e => setBk(e.target.value)}><option value="">Set the batter…</option>{s.xi.filter((p: any) => p.team === inn.bat_team && p.active && !s.out.includes(p.key)).map((p: any) => <option key={p.key} value={p.key}>{p.name}</option>)}</select><button className="btn-ghost" disabled={busy || !bk} onClick={() => A('set_batter', { key: bk })}>Set</button></div>}
     <div className="grid grid-cols-2 gap-2"><button className="btn-ghost text-red" disabled={busy || ['done', 'abandoned'].includes(x.status)} onClick={() => confirm('Abandon the match (no result)?') && A('abandon')}>Abandon</button>
       <button className="btn-ghost" disabled={busy} onClick={() => { const w = prompt(`Winner? Type ${x.team_a} or ${x.team_b}`); if (w) A('result', { winner: w.toUpperCase(), text: prompt('Result text', `${w} won`) || `${w} won` }); }}>Set result</button></div>
-  </div></Section>;
+  </div></div>;
 }
 
 function WhoPlays({ s, id, act, busy }: any) {
@@ -323,4 +332,95 @@ function HandOver({ s, id, act, busy, team }: any) {
     {list && !list.length ? <p className="text-[12px] text-mute">No teammate with a linked account yet.</p> :
       <div className="flex gap-2"><select className="select min-w-0 flex-1" value={k} onChange={e => setK(e.target.value)}><option value="">Pick a teammate…</option>{(list || []).map(p => <option key={p.key} value={p.key}>{p.name}{p.captain ? ' (captain)' : ''}</option>)}</select>
         <button className="btn-gold btn-sm" disabled={busy || !k} onClick={() => confirm('Hand over the captaincy for this match?') && act(async () => { await mp.giveCap(id, team, k); setK(''); })}>Hand over</button></div>}</div>;
+}
+
+// ───────── tabs, quick bar, "your turn" bar ─────────
+type RTab = 'live' | 'card' | 'chat' | 'cap' | 'ump' | 'teams';
+function RoomTabs({ tab, setTab, s, cap, adm }: any) {
+  const x = s.match; const T: [RTab, string][] = [['live', '🎙️ Live'], ['card', '📋 Score'], ['chat', '💬 Chat']];
+  if (cap || adm) T.push(['cap', '🧢 Captain']);
+  T.push(['ump', '🧑‍⚖️ Umpire']);
+  if (x.test && !['scheduled', 'toss', 'xi'].includes(x.status)) T.push(['teams', '👥 Teams']);
+  return <div className="no-scrollbar sticky top-[60px] z-20 -mx-3 flex gap-1 overflow-x-auto bg-bg/95 px-3 py-1.5 backdrop-blur">{T.map(([k, l]) =>
+    <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{l}</button>)}</div>;
+}
+function QuickBar({ s, id, act, busy, cap, setTab }: any) {
+  const x = s.match, [pushOn, setPushOn] = useState<boolean | null>(null), [msg, setMsg] = useState('');
+  useEffect(() => { push.here().then(setPushOn).catch(() => setPushOn(false)); }, []);
+  const over = ['done', 'abandoned'].includes(x.status);
+  const B = (p: any) => <button {...p} className={`shrink-0 rounded-xl border border-line bg-card px-3 py-2 text-left text-[12px] font-semibold leading-tight ${p.className || ''}`} />;
+  return <div className="space-y-1.5"><div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">
+    {!over && pushOn === false && <B className="border-gold/60" onClick={async () => { try { setMsg(await push.enable()); setPushOn(true); } catch (e: any) { setMsg(e.message); } }}>🔔 Phone alerts<br /><span className="font-normal text-mute">"your turn" pop-ups</span></B>}
+    {!over && <B className={s.role.following ? 'border-gold bg-gold/10' : ''} disabled={busy} onClick={() => act(async () => { await mp.follow(id, !s.role.following); if (!s.role.following && pushOn === false) setMsg('Also tap 🔔 Phone alerts so the live score can pop up on this device.'); })}>
+      📲 Live score pop-up<br /><span className="font-normal text-mute">{s.role.following ? '✓ on — tap to stop' : 'on my phone'}</span></B>}
+    <PopOut s={s} B={B} />
+    <B onClick={() => setTab('ump')}>🧑‍⚖️ Report<br /><span className="font-normal text-mute">to the umpire</span></B>
+    {cap && !over && <B onClick={() => setTab('cap')}>🧢 Captain<br /><span className="font-normal text-mute">subs · hold · hand over</span></B>}
+  </div>{msg && <p className="text-[12px] text-sub">{msg}</p>}</div>;
+}
+// desktop: a small always-on-top live score window (Document Picture-in-Picture)
+function PopOut({ s, B }: any) {
+  const w = useRef<any>(null); const [open, setOpen] = useState(false);
+  const html = () => { const x = s.match, i = (t: string) => s.innings.find((z: any) => z.bat_team === t); const last = [...s.balls].reverse().find((b: any) => b.k !== 'note');
+    const row = (t: string) => { const z = i(t); return `<div class="r"><b>${nice(t)}</b><span>${z ? z.runs + '/' + z.wkts + ' <small>(' + overs(z.balls) + ')</small>' : '—'}</span></div>`; };
+    return `<div class="w"><div class="h">🔴 LIVE · LCL match room</div>${row(x.team_a)}${row(x.team_b)}<div class="c">${x.result?.text ? '🏆 ' + nice(x.result.text) : (last?.c || 'Waiting for play…')}</div></div>`; };
+  useEffect(() => { if (w.current && !w.current.closed) w.current.document.body.innerHTML = html(); });
+  if (!(window as any).documentPictureInPicture) return null;
+  const go = async () => { if (open && w.current) { w.current.close(); return; }
+    const pw = await (window as any).documentPictureInPicture.requestWindow({ width: 340, height: 170 }); w.current = pw; setOpen(true);
+    const st = pw.document.createElement('style'); st.textContent = 'body{margin:0;font-family:system-ui,sans-serif;background:#0b1226;color:#fff}.w{padding:10px 12px}.h{font-size:11px;color:#f5c542;font-weight:700;margin-bottom:6px}.r{display:flex;justify-content:space-between;font-size:16px;padding:3px 0}.r span{color:#f5c542;font-weight:800}small{color:#aab;font-weight:400}.c{margin-top:6px;font-size:12px;color:#cdd}';
+    pw.document.head.append(st); pw.document.body.innerHTML = html(); pw.document.body.onclick = () => window.focus();
+    pw.addEventListener('pagehide', () => { setOpen(false); w.current = null; }); };
+  return <B onClick={go}>📺 {open ? 'Close pop-out' : 'Pop-out score'}<br /><span className="font-normal text-mute">small window on top</span></B>;
+}
+// a bar that follows you down the page when it's your turn
+function TurnBar({ s, cap, nm, left }: any) {
+  const x = s.match, now = s.now, inn = s.innings.find((i: any) => i.inns === x.inns), mine = (k: string | null) => !!k && (s.role.controls || []).includes(k);
+  let what = '';
+  if (x.status === 'toss' && !x.toss_winner && cap === x.toss_caller) what = 'Call the toss';
+  else if (x.status === 'toss' && x.toss_winner && cap === x.toss_winner) what = 'Choose bat or bowl';
+  else if (x.status === 'xi' && cap && !s.xi.some((p: any) => p.team === cap)) what = 'Submit your Playing VI';
+  else if (x.status === 'live' && now && inn) {
+    if (now.status === 'name_bowler' && cap === inn.bowl_team) what = `Name the bowler for over ${now.over}`;
+    else if (!inn.batter && cap === inn.bat_team && ['name_bowler', 'bowl', 'name_batter'].includes(now.status)) what = 'Name the next batter';
+    else if (now.status === 'bowl' && mine(now.bowler)) what = now.fh_extra ? 'Bowl the Free Hit ball' : now.rebowl ? 'Bowl the rest of the over' : `Bowl over ${now.over} (${nm(now.bowler)})`;
+    else if (now.status === 'bat' && mine(inn.batter)) what = now.fh_extra ? 'Bat the Free Hit ball' : `Bat now (${nm(inn.batter)})`;
+  }
+  const [seen, setSeen] = useState(true);
+  useEffect(() => { const el = document.getElementById('mr-act'); if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { rootMargin: '-80px 0px -20% 0px' }); io.observe(el); return () => io.disconnect(); }, []);
+  if (!what || seen) return null;
+  return <button onClick={() => document.getElementById('mr-act')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+    className="fixed inset-x-3 top-[68px] z-40 mx-auto flex max-w-[560px] items-center justify-between gap-2 rounded-2xl bg-gold px-4 py-2.5 text-left text-deep shadow-xl">
+    <b className="text-[14px]">🎯 Your turn: {what} ↑</b>{x.status === 'live' && <span className="score text-[18px]">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}</button>;
+}
+// report a problem: everyone can write, the admins (umpires) read and decide
+function Umpire({ s, id, act, busy }: any) {
+  const [L, setL] = useState<any[]>([]), [txt, setTxt] = useState(''), [dec, setDec] = useState<Record<number, string>>({}), adm = s.role.admin;
+  const load = () => mp.reports(id).then(r => setL(r || [])).catch(() => { });
+  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [id]);
+  return <div className="space-y-3"><div className="card card-pad space-y-2">
+    <b className="block text-[14px]">🧑‍⚖️ Report a problem to the umpire</b>
+    <p className="text-[12px] text-mute">Network trouble, a wrong result, a rule question — the admins get an alert, check it and post their decision here and in the commentary. The captain can also ⏸️ Hold the match in the Captain tab.</p>
+    <textarea className="input min-h-[72px]" maxLength={500} value={txt} onChange={e => setTxt(e.target.value)} placeholder="What happened? (e.g. my bowler lost network in over 3)" />
+    <button className="btn-gold w-full" disabled={busy || txt.trim().length < 3} onClick={() => act(async () => { await mp.report(id, txt); setTxt(''); await load(); })}>Send to the umpire</button></div>
+    {L.length > 0 && <div className="card divide-y divide-line">{L.map(r => <div key={r.id} className="space-y-1 p-3 text-[13px]">
+      <div className="flex justify-between gap-2"><b>{r.mine ? 'You' : r.name}</b><span className={`text-[11.5px] ${r.status === 'open' ? 'text-gold' : 'text-pitch'}`}>{r.status === 'open' ? '⏳ waiting for the umpire' : '✅ decided'}</span></div>
+      <p className="text-sub">{r.body}</p>
+      {r.decision && <p className="rounded-lg bg-card2 p-2"><b>🧑‍⚖️ Decision:</b> {r.decision}</p>}
+      {adm && r.status === 'open' && <div className="flex gap-2"><input className="input min-w-0 flex-1" value={dec[r.id] || ''} onChange={e => setDec({ ...dec, [r.id]: e.target.value })} placeholder="Your decision…" />
+        <button className="btn-gold btn-sm" disabled={busy || (dec[r.id] || '').trim().length < 3} onClick={() => act(async () => { await mp.decide(r.id, dec[r.id]); await load(); })}>Decide</button></div>}
+    </div>)}</div>}</div>;
+}
+// admin teams: who is on each side, join buttons, and which players each admin plays
+function Sides({ s, id, act, busy }: any) {
+  const x = s.match; const [S, setS] = useState<any>({});
+  useEffect(() => { const f = () => mp.sides(id).then(setS).catch(() => { }); f(); const t = setInterval(f, 5000); return () => clearInterval(t); }, [id, x.status]);
+  if (x.mode !== 'squad') return <WhoPlays s={s} id={id} act={act} busy={busy} />;
+  const inMatch = Object.values(S).some((v: any) => v.people.some((p: any) => p.me)), open = ['scheduled', 'toss', 'xi'].includes(x.status);
+  return <div className="card p-3 space-y-3 text-[13px]">{[x.team_a, x.team_b].map((t: string) => { const v = S[t] || { size: 0, people: [] }; const free = v.size - v.people.length;
+    return <div key={t}><div className="flex items-center justify-between"><b className="text-[14px]">{nice(t)}</b><span className="text-[11.5px] text-mute">{v.people.length}/{v.size} admins</span></div>
+      {v.people.map((p: any, n: number) => <div key={n} className="flex justify-between gap-2 text-[12.5px]"><span>{p.captain ? '🧢 ' : '🏏 '}{p.me ? 'You' : p.name}</span><span className="truncate text-right text-mute">{p.players.length ? p.players.join(', ') : '—'}</span></div>)}
+      {open && !inMatch && free > 0 && <button className="btn-gold btn-sm mt-1 w-full" disabled={busy} onClick={() => act(() => mp.joinSide(id, t))}>🤝 Join {nice(t)} ({free} place{free > 1 ? 's' : ''} left)</button>}</div>; })}
+    <p className="text-[11.5px] text-mute">The first admin of a side is its captain. The Playing VI is shared out: player 1 → admin 1, player 2 → admin 2, and so on.</p></div>;
 }

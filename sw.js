@@ -2,7 +2,7 @@
 // Shows push notifications (also when the website is closed), opens the right page on tap,
 // and shows a friendly page when there is no internet. It does not cache the website itself,
 // so updates appear immediately.
-const V = 'lcl-sw-4';
+const V = 'lcl-sw-5';
 const SCOPE = self.registration.scope;               // https://lcl-league.github.io/lcl-league/
 const A = p => new URL(p, SCOPE).href;
 const OFFLINE = A('offline.html');
@@ -38,13 +38,19 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil((async () => {
+    // match room: the live score is one alert per match that updates itself quietly; "your turn" stays until it is tapped
+    const live = d.category === 'mplive', mid = ((d.url || '').match(/match-room\/(\d+)/) || [])[1];
+    const turn = /^🏏 Your turn|^🪙|^🧢|^🧑‍⚖️/.test(d.title || '');
     await self.registration.showNotification(d.title || 'Legendary Cricket League', {
       body: d.body || '',
       icon: A('data/app/icon-192.png'),
       badge: A('data/app/badge-96.png'),
-      tag: 'lcl-' + (d.id || Date.now()),
+      tag: live && mid ? 'lcl-live-' + mid : 'lcl-' + (d.id || Date.now()),
+      renotify: false,
+      silent: live,
+      requireInteraction: turn,
       data: { url: d.url || A('account.html?tab=alerts'), id: d.id },
-      vibrate: [120, 60, 120],
+      vibrate: live ? undefined : turn ? [200, 80, 200, 80, 200] : [120, 60, 120],
       timestamp: Date.now()
     });
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
