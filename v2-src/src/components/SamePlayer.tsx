@@ -17,6 +17,7 @@ const api = {
   answer: async (k: string, n: string, a: 'same' | 'different') => { if (TEST) { const L = JSON.parse(localStorage.getItem(testKey) || '[]').filter((x: any) => x.other_key !== k); localStorage.setItem(testKey, JSON.stringify([...L, { other_key: k, answer: a, status: 'pending' }])); return 'saved'; } return rpc<string>('same_player_answer', { p_other_key: k, p_other_name: n, p_answer: a }); },
   queue: (): Promise<any[] | undefined> => TEST ? Promise.resolve([]) : rpc('admin_same_queue'),
   decide: (id: number, ok: boolean) => rpc('admin_same_decide', { p_id: id, p_approve: ok }),
+  direct: (keep: any, other: any, a: 'same' | 'different') => TEST ? Promise.resolve(undefined) : rpc('admin_same_direct', { p_keep_key: keep.key, p_keep_name: keep.name, p_other_key: other.key, p_other_name: other.name, p_answer: a }),
 };
 
 // every possible duplicate pair from the data check
@@ -81,6 +82,30 @@ export function SamePlayerCard() {
   </Section>;
 }
 
+// admin: go through the possible duplicates one by one and decide directly
+function DupReview({ pairs, decided }: { pairs: [any, any][]; decided: any[] }) {
+  const [open, setOpen] = useState(false), [skip, setSkip] = useState<string[]>([]), [done, setDone] = useState<string[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const key = (a: any, b: any) => [a.key, b.key].sort().join('|');
+  const gone = new Set([...done, ...decided.filter(x => x.status === 'approved').map(x => [x.my_key, x.other_key].sort().join('|'))]);
+  const left = pairs.filter(([a, b]) => !gone.has(key(a, b)) && !skip.includes(key(a, b)));
+  const [a, b] = left[0] || [];
+  const go = async (keep: any, other: any, ans: 'same' | 'different') => { setBusy(true); setErr(''); try { const r = await api.direct(keep, other, ans); if (r === undefined && !TEST) throw new Error('Run 21 dec25d.sql in Supabase first.'); setDone(d => [...d, key(keep, other)]); } catch (e: any) { setErr(e.message); } setBusy(false); };
+  if (!open) return <button className="btn-ghost w-full" onClick={() => setOpen(true)}>🔎 Review the {left.length} possible duplicates yourself</button>;
+  return <div className="rounded-2xl border border-gold/50 p-3">
+    <div className="flex items-center justify-between"><b className="text-[13.5px]">🔎 Possible duplicates — {left.length} left</b><button className="text-[12px] text-mute" onClick={() => setOpen(false)}>Close</button></div>
+    {!a ? <p className="mt-2 text-[12.5px] text-pitch">All done 🎉 Merges show on the website after the next automatic update (a few minutes).</p> : <>
+      <p className="mt-1 text-[12px] text-mute">Same player? The name you keep stays; the other one's matches join it. Only say "same" when you know — a merge joins their stats.</p>
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row"><PlayerMini p={a} label="Name A" /><PlayerMini p={b} label="Name B" /></div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button className="btn-gold btn-sm" disabled={busy} onClick={() => go(a, b, 'same')}>Same — keep “{a.name}”</button>
+        <button className="btn-gold btn-sm" disabled={busy} onClick={() => go(b, a, 'same')}>Same — keep “{b.name}”</button>
+        <button className="btn-ghost btn-sm" disabled={busy} onClick={() => go(a, b, 'different')}>✖ Different players</button>
+        <button className="btn-ghost btn-sm" disabled={busy} onClick={() => setSkip(s => [...s, key(a, b)])}>Not sure — skip</button>
+      </div></>}
+    {err && <p className="mt-1 text-[12.5px] text-red">{err}</p>}
+  </div>;
+}
+
 // admin: approve or reject the answers
 export function AdminSamePlayers() {
   const { M } = useData(); const pairs = useDupPairs();
@@ -103,6 +128,7 @@ export function AdminSamePlayers() {
       </div>; })}
       {!pend.length && <p className="text-[12.5px] text-mute">No answers waiting.</p>}
       {done.length > 0 && <details><summary className="cursor-pointer text-[12.5px] text-sub">Recent decisions</summary><ul className="mt-1 space-y-0.5 text-[12px] text-mute">{done.map(x => <li key={x.id}>{x.status === 'approved' ? '✅' : '✖️'} {x.my_name} / {x.other_name}: {x.answer} · {dfmt(String(x.decided_at || x.created_at).slice(0, 10))}</li>)}</ul></details>}
+      {pairs.length > 0 && <DupReview pairs={pairs} decided={Q || []} />}
       {msg && <p className="text-[12.5px] text-red">{msg}</p>}
     </div>
   </Section>;

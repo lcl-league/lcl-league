@@ -33,13 +33,14 @@ export function NotLinked() {
   }, [s09, L]);
   if (!s09 || L === null) return null;
   const total = (s09.teams || []).reduce((a: number, t: any) => a + (t.players || []).length, 0), miss = rows.reduce((a: number, x: any) => a + x.miss.length, 0);
-  const text = `🏏 LCL website: please link your player profile!\nOpen https://lcl-league.github.io/lcl-league → Profile → "Link your player". You get match-day alerts, the Quiz, My Team and your own stats page.\n\nStill to link:\n` + rows.map((x: any) => `${x.t.code || x.t.name}: ${x.miss.map((p: any) => p.name).join(', ')}`).join('\n');
+  const text = `🏏 LCL website: please link your player profile!\nOpen https://lcl-league.github.io/lcl-league → Profile → "Link your player". You get the new 🔥 Challenge Arena (chat and challenge other members), match-day alerts, the Quiz, My Team and your own stats page.\n\nStill to link:\n` + rows.map((x: any) => `${x.t.code || x.t.name}: ${x.miss.map((p: any) => p.name).join(', ')}`).join('\n');
   return <Section title="🔗 Players not linked yet" eyebrow={`${s09.season || 'This season'} squads · ${total - miss} of ${total} linked (or waiting)`}
     action={<button className="btn-ghost btn-sm" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>}>
     <div className="card card-pad space-y-2">
       <div className="h-2 rounded-full bg-card2"><div className="h-2 rounded-full bg-gold" style={{ width: `${total ? (total - miss) / total * 100 : 0}%` }} /></div>
       {open && <>{rows.map((x: any) => <div key={x.t.name} className="flex items-start gap-2 text-[13px]">{(() => { const tm = M && [...M.teams.values()].find((y: any) => y.name.toUpperCase() === String(x.t.name).toUpperCase()); return tm ? <TeamBadge t={tm} size={20} /> : null; })()}<span><b>{x.t.code || x.t.name}</b> <span className="text-sub">{x.miss.map((p: any) => p.name).join(', ')}</span></span></div>)}
-        <button className="btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}><Copy size={14} /> {copied ? 'Copied ✓' : 'Copy WhatsApp reminder'}</button></>}
+        <button className="btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}><Copy size={14} /> {copied ? 'Copied ✓' : 'Copy WhatsApp reminder'}</button>
+        <a className="btn-gold btn-sm ml-2" href={'https://wa.me/?text=' + encodeURIComponent(text)} target="_blank" rel="noreferrer">💬 Send on WhatsApp</a></>}
       {!miss && <p className="text-[12.5px] text-pitch">Every squad player has linked. 🎉</p>}
     </div>
   </Section>;
