@@ -59,8 +59,9 @@ create or replace function public.mp_capkey(p_team text) returns text language s
 create or replace function public.mp_pname(m bigint, k text) returns text language sql stable security definer set search_path = public as $$
   select coalesce((select player_name from public.mp_xi where match_id = m and player_key = k limit 1), initcap(k)) $$;
 create or replace function public.mp_uid(m bigint, k text) returns uuid language sql stable security definer set search_path = public as $$
-  select coalesce((select user_id from public.mp_xi where match_id = m and player_key = k limit 1),
-                  (select user_id from public.lcl_player_links where player_key = k and status = 'approved' limit 1)) $$;
+  select case when (select test from public.mp_matches where id = m) then (select user_id from public.mp_xi where match_id = m and player_key = k limit 1)
+    else coalesce((select user_id from public.mp_xi where match_id = m and player_key = k limit 1),
+                  (select user_id from public.lcl_player_links where player_key = k and status = 'approved' limit 1)) end $$;
 revoke all on function public.mp_cap(text) from public, anon, authenticated; revoke all on function public.mp_capkey(text) from public, anon, authenticated;
 revoke all on function public.mp_pname(bigint, text) from public, anon, authenticated; revoke all on function public.mp_uid(bigint, text) from public, anon, authenticated;
 

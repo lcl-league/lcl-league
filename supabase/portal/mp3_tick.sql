@@ -4,11 +4,15 @@
 create or replace function public.mp_tick() returns text language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats; lim interval; pen int; cap text; nb text; n int := 0;
 begin
-  for x in select * from public.mp_matches where status in ('scheduled', 'toss', 'xi', 'live', 'break') for update skip locked loop
+  for x in select * from public.mp_matches where status in ('scheduled', 'toss', 'xi', 'live', 'break') or (test and status = 'hold') for update skip locked loop
     f := public.mp_fmt(x.id); lim := public.mp_limit(x.id);
+    if x.test then                                                   -- test match: computer + automatic umpire first
+      perform public.mp_auto_run(x.id); select * into x from public.mp_matches where id = x.id;
+      continue when x.status not in ('toss', 'xi', 'live', 'break');
+    end if;
     if x.status = 'scheduled' and now() >= x.start_at then          -- coin toss by the website
       update public.mp_matches set status = 'toss', toss_winner = case when random() < 0.5 then team_a else team_b end, updated_at = now() where id = x.id returning * into x;
-      perform public.lcl_notify(public.mp_cap(x.toss_winner), 'website', '🪙 You won the toss!', 'Choose to bat or bowl within ' || extract(epoch from lim)::int / 60 || ' minutes.', '#/match-room/' || x.id, 'mp-toss:' || x.id, 'high', true, 'match');
+      if public.mp_capuid(x.id, x.toss_winner) is not null then perform public.lcl_notify(public.mp_capuid(x.id, x.toss_winner), 'website', '🪙 You won the toss!', 'Choose to bat or bowl within ' || extract(epoch from lim)::int / 60 || ' minutes.', '#/match-room/' || x.id, 'mp-toss:' || x.id, 'high', true, 'match'); end if;
       n := n + 1; continue;
     end if;
     if x.status = 'toss' and now() > x.updated_at + lim then perform public.mp_toss_default(x.id); n := n + 1; continue; end if;
@@ -62,9 +66,10 @@ begin
   if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status not in ('toss', 'xi', 'live', 'break') then raise exception 'This match can''t be put on hold now.'; end if;
-  if not (public.is_admin() or public.mp_cap(x.team_a) = auth.uid() or public.mp_cap(x.team_b) = auth.uid()) then raise exception 'Only a captain or an admin can hold the match.'; end if;
+  if not (public.is_admin() or public.mp_can_cap(m, x.team_a) or public.mp_can_cap(m, x.team_b)) then raise exception 'Only a captain or an admin can hold the match.'; end if;
   update public.mp_matches set status = 'hold', hold = jsonb_build_object('by', auth.uid(), 'name', public.arena_name(auth.uid()), 'reason', left(coalesce(p_reason, ''), 300), 'at', now(), 'prev', x.status), updated_at = now() where id = m;
-  for a in select id from public.profiles where role::text = 'admin' and not coalesce(blocked, false) loop
+  for a in select id from public.profiles where role::text = 'admin' and not coalesce(blocked, false)
+      and (not x.test or id in (select (v ->> 'uid')::uuid from jsonb_each(x.test_ctl) e(k, v) where v ->> 'uid' is not null)) loop
     perform public.lcl_notify(a, 'website', '⏸️ Match on hold: ' || initcap(x.team_a) || ' v ' || initcap(x.team_b), coalesce(public.arena_name(auth.uid()), 'A captain') || ': ' || left(coalesce(p_reason, 'no reason given'), 200),
       '#/match-room/' || m, 'mp-hold:' || m || ':' || extract(epoch from now())::bigint, 'high', true, 'admin');
   end loop;
@@ -110,8 +115,23 @@ create or replace function public.mp_create(p jsonb) returns bigint language plp
 declare v bigint;
 begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
-  insert into public.mp_matches (fixture_id, title, format, team_a, team_b, start_at, created_by, test)
-  values (p ->> 'fixture_id', coalesce(p ->> 'title', 'LCL match'), coalesce(p ->> 'format', 'lcl8'), upper(p ->> 'team_a'), upper(p ->> 'team_b'), (p ->> 'start_at')::timestamptz, auth.uid(), coalesce((p ->> 'test')::boolean, true)) returning id into v;
+  if coalesce((p ->> 'test')::boolean, true) then
+    if coalesce(p ->> 'mode', '') not in ('solo', 'team', 'split') then raise exception 'Pick how you want to test.'; end if;
+    if p ->> 'mode' = 'solo' and coalesce(p ->> 'me', '') = '' then raise exception 'Pick the player you will be.'; end if;
+  end if;
+  insert into public.mp_matches (fixture_id, title, format, team_a, team_b, start_at, created_by, test, mode, test_ctl, squads)
+  values (p ->> 'fixture_id', coalesce(p ->> 'title', 'LCL match'), coalesce(p ->> 'format', 'lcl8'), upper(p ->> 'team_a'), upper(p ->> 'team_b'), (p ->> 'start_at')::timestamptz, auth.uid(),
+    coalesce((p ->> 'test')::boolean, true), p ->> 'mode',
+    case p ->> 'mode' when 'solo' then jsonb_build_object(upper(p ->> 'team_a'), jsonb_build_object('uid', auth.uid(), 'who', lower(p ->> 'me')))
+                      when 'team' then jsonb_build_object(upper(p ->> 'team_a'), jsonb_build_object('uid', auth.uid(), 'who', 'all'))
+                      when 'split' then jsonb_build_object(upper(p ->> 'team_a'), jsonb_build_object('uid', auth.uid(), 'who', 'all'), upper(p ->> 'team_b'), jsonb_build_object('uid', null, 'who', 'all'))
+                      else '{}' end,
+    coalesce(p -> 'squads', '{}')) returning id into v;
+  if p ->> 'mode' = 'split' then      -- invite the other admins to take Team B
+    perform public.lcl_notify(a.id, 'website', '🏏 Test match: play ' || initcap(p ->> 'team_b') || '?', coalesce(public.arena_name(auth.uid()), 'An admin') || ' wants a test match — open it and tap "Play as ' || initcap(p ->> 'team_b') || '".',
+      '#/match-room/' || v, 'mp-join:' || v, 'normal', true, 'admin')
+    from public.profiles a where a.role::text = 'admin' and a.id <> auth.uid() and not coalesce(a.blocked, false);
+  end if;
   return v;
 end $$;
 grant execute on function public.mp_create(jsonb) to authenticated;
@@ -140,7 +160,7 @@ end $$;
 grant execute on function public.mp_get(bigint) to authenticated;
 create or replace function public.mp_list() returns jsonb language sql stable security definer set search_path = public as $$
   select case when not public.mp_open() then null else (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title, 'team_a', team_a, 'team_b', team_b, 'start_at', start_at,
-    'status', status, 'result', result, 'test', test) order by start_at desc), '[]') from public.mp_matches where start_at > now() - interval '30 days') end $$;
+    'status', status, 'result', result, 'test', test, 'mode', mode) order by start_at desc), '[]') from public.mp_matches where start_at > now() - interval '30 days' or status in ('scheduled', 'toss', 'xi', 'live', 'hold', 'break')) end $$;
 revoke all on function public.mp_list() from public, anon;
 grant execute on function public.mp_list() to authenticated;
 
