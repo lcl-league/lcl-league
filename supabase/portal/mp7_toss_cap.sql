@@ -111,3 +111,36 @@ begin
   perform public.mp_toss_do(m, lower(p_call));
 end $$;
 revoke all on function public.mp_toss_call(bigint, text) from public, anon; grant execute on function public.mp_toss_call(bigint, text) to authenticated;
+
+-- the captain (or whoever leads the team now) hands the captaincy to a teammate; handing it to the captain ends the stand-in
+create or replace function public.mp_give_cap(m bigint, p_team text, p_key text) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; t text := upper(p_team); u uuid; nm text;
+begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
+  select * into x from public.mp_matches where id = m for update;
+  if x.test then raise exception 'In test matches the admins playing are the captains.'; end if;
+  if x.status in ('done', 'abandoned') then raise exception 'The match is over.'; end if;
+  if not coalesce(public.mp_cap(t) = auth.uid() or (x.acting ->> t)::uuid = auth.uid(), false) then raise exception 'Only the captain (or the player leading the team now) can hand over.'; end if;
+  select user_id, player_name into u, nm from public.lcl_player_links where player_key = lower(p_key) and status = 'approved' and upper(team) = t limit 1;
+  if u is null then raise exception 'Pick a teammate who has a linked account.'; end if;
+  if u = auth.uid() then raise exception 'You already lead the team.'; end if;
+  update public.mp_matches set acting = case when u = public.mp_cap(t) then acting - t else acting || jsonb_build_object(t, u) end where id = m;
+  insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, 1, 0, 'note',
+    '🧢 ' || coalesce(public.arena_name(auth.uid()), 'The captain') || ' handed the captaincy of ' || initcap(t) || ' to ' || coalesce(nm, initcap(p_key)));
+  perform public.lcl_notify(u, 'website', '🧢 You lead ' || initcap(t) || ' now', coalesce(public.arena_name(auth.uid()), 'Your captain') || ' handed you the captaincy for this match. Open the match room.',
+    '#/match-room/' || m, 'mp-give:' || m || ':' || t || ':' || extract(epoch from now())::bigint, 'high', true, 'match');
+end $$;
+revoke all on function public.mp_give_cap(bigint, text, text) from public, anon; grant execute on function public.mp_give_cap(bigint, text, text) to authenticated;
+-- teammates with an account, for the hand-over list (only for the player leading the team)
+create or replace function public.mp_teammates(m bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare x public.mp_matches; t text;
+begin
+  select * into x from public.mp_matches where id = m;
+  if x.test then return '[]'; end if;
+  t := case when public.mp_cap(x.team_a) = auth.uid() or (x.acting ->> x.team_a)::uuid = auth.uid() then x.team_a
+            when public.mp_cap(x.team_b) = auth.uid() or (x.acting ->> x.team_b)::uuid = auth.uid() then x.team_b end;
+  if t is null then return '[]'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('key', player_key, 'name', player_name, 'captain', user_id = public.mp_cap(t)) order by player_name)
+    from public.lcl_player_links where status = 'approved' and upper(team) = t and user_id <> auth.uid()), '[]');
+end $$;
+revoke all on function public.mp_teammates(bigint) from public, anon; grant execute on function public.mp_teammates(bigint) to authenticated;

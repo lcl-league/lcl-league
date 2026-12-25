@@ -224,6 +224,7 @@ function CaptainTools({ s, id, act, busy, cap, adm }: any) {
       <div className="grid grid-cols-2 gap-2"><select className="select" value={o} onChange={e => setO(e.target.value)}><option value="">Out…</option>{s.xi.filter((p: any) => p.team === team && p.active).map((p: any) => <option key={p.key} value={p.key}>{p.name}</option>)}</select>
         <select className="select" value={inK} onChange={e => setIn(e.target.value)}><option value="">In…</option>{bench.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
       <button className="btn-gold w-full" disabled={busy || !o || !inK} onClick={() => act(() => mp.change(id, team, kind, o, inK, bench.find((p: any) => String(p.id) === inK)?.name || inK))}>Make the change</button></div>}
+    {!x.test && cap && !['done', 'abandoned'].includes(x.status) && <HandOver s={s} id={id} act={act} busy={busy} team={cap} />}
     {['toss', 'xi', 'live', 'break'].includes(x.status) && <div className="space-y-2 border-t border-line pt-3"><b className="text-[13.5px]">⏸️ Hold the match</b><p className="text-[11.5px] text-mute">Stops the clock and alerts the admins. They sort out the problem and resume.</p>
       <div className="flex gap-2"><input className="input flex-1" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} placeholder="What's the problem?" /><button className="btn-ghost btn-sm" disabled={busy || why.trim().length < 3} onClick={() => act(() => mp.hold(id, why))}><Pause size={14} /> Hold</button></div></div>}
   </div></Section>;
@@ -310,4 +311,15 @@ function TakeCap({ s, id, act, busy }: any) {
     <b className="block text-[14px]">🧢 {back ? `Someone is leading ${nice(t)} for you` : `Your captain hasn't answered`}</b>
     <p className="text-sub">{back ? 'Take back the captaincy to make the decisions yourself.' : `Any ${nice(t)} player can lead the team for this match: toss, Playing VI, bowlers and batters. The captain can take it back at any time.`}</p>
     <button className="btn-gold mt-2 w-full" disabled={busy} onClick={() => act(() => mp.takeCap(id, t))}>{back ? '🧢 Take back captaincy' : `🧢 Lead ${nice(t)} now`}</button></div>;
+}
+
+// the captain (or the stand-in) hands the captaincy to a teammate, even while online
+function HandOver({ s, id, act, busy, team }: any) {
+  const [list, setList] = useState<{ key: string; name: string; captain: boolean }[] | null>(null), [k, setK] = useState('');
+  useEffect(() => { mp.teammates(id).then(setList).catch(() => setList([])); }, [id, s.role.acting]);
+  return <div className="space-y-2 border-t border-line pt-3"><b className="text-[13.5px]">🧢 Hand over the captaincy</b>
+    <p className="text-[11.5px] text-mute">Give a teammate control of {nice(team)} for this match — toss, Playing VI, bowlers, batters and changes. {s.role.acting ? 'You are the stand-in captain now.' : 'You can take it back any time.'}</p>
+    {list && !list.length ? <p className="text-[12px] text-mute">No teammate with a linked account yet.</p> :
+      <div className="flex gap-2"><select className="select min-w-0 flex-1" value={k} onChange={e => setK(e.target.value)}><option value="">Pick a teammate…</option>{(list || []).map(p => <option key={p.key} value={p.key}>{p.name}{p.captain ? ' (captain)' : ''}</option>)}</select>
+        <button className="btn-gold btn-sm" disabled={busy || !k} onClick={() => confirm('Hand over the captaincy for this match?') && act(async () => { await mp.giveCap(id, team, k); setK(''); })}>Hand over</button></div>}</div>;
 }
