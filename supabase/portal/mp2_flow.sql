@@ -106,6 +106,7 @@ revoke all on function public.mp_role(bigint) from public, anon, authenticated;
 create or replace function public.mp_toss_choose(m bigint, p_choice text) returns void language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches;
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status <> 'toss' or x.toss_winner is null then raise exception 'The toss is not waiting for a choice.'; end if;
   if not (public.mp_cap(x.toss_winner) = auth.uid() or public.is_admin()) then raise exception 'Only the toss winner''s captain chooses.'; end if;
@@ -119,6 +120,7 @@ grant execute on function public.mp_toss_choose(bigint, text) to authenticated;
 create or replace function public.mp_set_xi(m bigint, p_team text, p jsonb) returns void language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; f public.mp_formats := public.mp_fmt(m); e jsonb; n int := 0;
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status not in ('xi', 'toss', 'scheduled') then raise exception 'The Playing XI is locked.'; end if;
   if upper(p_team) not in (upper(x.team_a), upper(x.team_b)) then raise exception 'Not a team in this match.'; end if;
@@ -140,6 +142,7 @@ grant execute on function public.mp_set_xi(bigint, text, jsonb) to authenticated
 create or replace function public.mp_name(m bigint, p_role text, p_key text) returns void language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats := public.mp_fmt(m); k text := lower(p_key);
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
@@ -167,11 +170,12 @@ grant execute on function public.mp_name(bigint, text, text) to authenticated;
 create or replace function public.mp_bowl(m bigint, p_digits text) returns void language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; r public.mp_innings; o public.mp_overs; e text; d text := regexp_replace(coalesce(p_digits, ''), '\s', '', 'g');
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
   if o.status <> 'bowl' then raise exception 'It is not time to bowl.'; end if;
-  if public.mp_uid(m, o.bowler) is distinct from auth.uid() then raise exception 'Only % can bowl this over.', public.mp_pname(m, o.bowler); end if;
+  if not public.mp_uid_ok(m, o.bowler) then raise exception 'Only % can bowl this over.', public.mp_pname(m, o.bowler); end if;
   e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no); if e is not null then raise exception '%', e; end if;
   update public.mp_overs set bowl_digits = d, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
   if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
@@ -183,11 +187,12 @@ create or replace function public.mp_bat(m bigint, p_digits text) returns jsonb 
 declare x public.mp_matches; r public.mp_innings; o public.mp_overs; e text; d text := regexp_replace(coalesce(p_digits, ''), '\s', '', 'g');
   n int; i int; bw int; bt int; fh boolean; out boolean := false; got int := 0;
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
   if o.status <> 'bat' then raise exception 'It is not time to bat.'; end if;
-  if public.mp_uid(m, r.batter) is distinct from auth.uid() then raise exception 'Only % can bat now.', public.mp_pname(m, r.batter); end if;
+  if not public.mp_uid_ok(m, r.batter) then raise exception 'Only % can bat now.', public.mp_pname(m, r.batter); end if;
   n := 7 - o.ball_next;
   e := public.mp_check_bat(public.mp_fmt(m), d, n); if e is not null then raise exception '%', e; end if;
   for i in 0 .. n - 1 loop
@@ -210,6 +215,7 @@ grant execute on function public.mp_bat(bigint, text) to authenticated;
 create or replace function public.mp_rename(m bigint, p_role text, p_key text) returns void language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats := public.mp_fmt(m); k text := lower(p_key); faced int;
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
@@ -247,6 +253,7 @@ create or replace function public.mp_change(m bigint, p_team text, p_kind text, 
 declare x public.mp_matches; f public.mp_formats := public.mp_fmt(m); r public.mp_innings; o public.mp_overs; tm text := upper(p_team); ko text := lower(p_out); ki text := lower(p_in);
   started boolean; used int; sl int;
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status not in ('xi', 'live', 'break', 'hold') then raise exception 'Changes are not possible now.'; end if;
   if not (public.mp_cap(tm) = auth.uid() or public.is_admin()) then raise exception 'Only the captain can make a change.'; end if;

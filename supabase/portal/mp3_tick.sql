@@ -59,6 +59,7 @@ select cron.schedule('lcl-match-portal', '* * * * *', 'select public.mp_tick()')
 create or replace function public.mp_hold(m bigint, p_reason text) returns void language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; a uuid;
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status not in ('toss', 'xi', 'live', 'break') then raise exception 'This match can''t be put on hold now.'; end if;
   if not (public.is_admin() or public.mp_cap(x.team_a) = auth.uid() or public.mp_cap(x.team_b) = auth.uid()) then raise exception 'Only a captain or an admin can hold the match.'; end if;
@@ -109,8 +110,8 @@ create or replace function public.mp_create(p jsonb) returns bigint language plp
 declare v bigint;
 begin
   if not public.is_admin() then raise exception 'Admins only.'; end if;
-  insert into public.mp_matches (fixture_id, title, format, team_a, team_b, start_at, created_by)
-  values (p ->> 'fixture_id', coalesce(p ->> 'title', 'LCL match'), coalesce(p ->> 'format', 'lcl8'), upper(p ->> 'team_a'), upper(p ->> 'team_b'), (p ->> 'start_at')::timestamptz, auth.uid()) returning id into v;
+  insert into public.mp_matches (fixture_id, title, format, team_a, team_b, start_at, created_by, test)
+  values (p ->> 'fixture_id', coalesce(p ->> 'title', 'LCL match'), coalesce(p ->> 'format', 'lcl8'), upper(p ->> 'team_a'), upper(p ->> 'team_b'), (p ->> 'start_at')::timestamptz, auth.uid(), coalesce((p ->> 'test')::boolean, true)) returning id into v;
   return v;
 end $$;
 grant execute on function public.mp_create(jsonb) to authenticated;
@@ -119,6 +120,7 @@ grant execute on function public.mp_create(jsonb) to authenticated;
 create or replace function public.mp_get(m bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats;
 begin
+  if not public.mp_open() then return null; end if;
   select * into x from public.mp_matches where id = m; if x.id is null then return null; end if;
   f := public.mp_fmt(m);
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
@@ -135,11 +137,12 @@ begin
     'balls', coalesce((select jsonb_agg(jsonb_build_object('i', inns, 'o', over_no, 'b', ball, 'bat', batter, 'bowl', bowler, 'bw', bowl_d, 'bt', bat_d, 'r', runs, 'x', extras, 'w', wicket, 'k', kind, 'fh', free_hit, 'c', comm, 'at', at) order by id) from public.mp_balls where match_id = m), '[]'),
     'server_time', now());
 end $$;
-grant execute on function public.mp_get(bigint) to authenticated, anon;
+grant execute on function public.mp_get(bigint) to authenticated;
 create or replace function public.mp_list() returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title, 'team_a', team_a, 'team_b', team_b, 'start_at', start_at, 'status', status, 'result', result) order by start_at desc), '[]')
-  from public.mp_matches where start_at > now() - interval '30 days' $$;
-grant execute on function public.mp_list() to authenticated, anon;
+  select case when not public.mp_open() then null else (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title, 'team_a', team_a, 'team_b', team_b, 'start_at', start_at,
+    'status', status, 'result', result, 'test', test) order by start_at desc), '[]') from public.mp_matches where start_at > now() - interval '30 days') end $$;
+revoke all on function public.mp_list() from public, anon;
+grant execute on function public.mp_list() to authenticated;
 
 -- ───────── chat: a team room (that team only) and the public match room ─────────
 create table if not exists public.mp_chat (
@@ -150,6 +153,7 @@ alter table public.mp_chat enable row level security;
 create or replace function public.mp_chat_state(m bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare x public.mp_matches; o public.mp_overs; open boolean; why text;
 begin
+  if not public.mp_open() then return null; end if;
   select * into x from public.mp_matches where id = m;
   select v.* into o from public.mp_overs v join public.mp_innings i on i.match_id = v.match_id and i.inns = v.inns and i.over_no = v.over_no where v.match_id = m and v.inns = x.inns;
   open := now() >= x.start_at - interval '15 minutes' and (x.done_at is null or now() <= x.done_at + interval '15 minutes');
@@ -162,6 +166,7 @@ grant execute on function public.mp_chat_state(bigint) to authenticated;
 create or replace function public.mp_chat_send(m bigint, p_room text, p_body text) returns void language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; b text := public.arena_clean(p_body); my text := (select upper(team) from public.lcl_player_links where user_id = auth.uid() and status = 'approved'); st jsonb := public.mp_chat_state(m);
 begin
+  if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m;
   if length(coalesce(b, '')) = 0 or length(b) > 300 then raise exception 'Write 1 to 300 characters.'; end if;
   if (select count(*) from public.mp_chat where user_id = auth.uid() and at > now() - interval '1 minute') >= 6 then raise exception 'Slow down a little.'; end if;
@@ -176,6 +181,7 @@ grant execute on function public.mp_chat_send(bigint, text, text) to authenticat
 create or replace function public.mp_chat_get(m bigint, p_room text, p_after bigint default 0) returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare x public.mp_matches; my text := (select upper(team) from public.lcl_player_links where user_id = auth.uid() and status = 'approved');
 begin
+  if not public.mp_open() then return null; end if;
   select * into x from public.mp_matches where id = m;
   if p_room <> 'public' and my is distinct from p_room and not public.is_admin() then raise exception 'This room is only for % players.', initcap(p_room); end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', public.arena_name(user_id), 'mine', user_id = auth.uid(), 'body', body, 'at', at) order by id)

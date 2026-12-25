@@ -21,6 +21,7 @@ import { Admin, Notifications, Profile, Rules, SearchPage, Settings } from './pa
 const News = lazyR(() => import('./pages/News'));
 const Awards = lazyR(() => import('./pages/Awards'));
 const Wrapped = lazyR(() => import('./pages/Wrapped'));
+const MatchRoom = lazyR(() => import('./pages/MatchRoom'));
 const Week = lazyR(() => import('./pages/Week'));
 const Play = lazyR(() => import('./pages/Play'));
 const Fantasy = lazyR(() => import('./pages/Fantasy'));
@@ -101,6 +102,8 @@ function Gate() {
           <Route path="admin" element={<Admin />} />
           <Route path="awards" element={<Awards />} />
           <Route path="wrapped" element={<Wrapped />} />
+          <Route path="match-room" element={<MatchRoom />} />
+          <Route path="match-room/:id" element={<MatchRoom />} />
           <Route path="week" element={<Week />} />
           <Route path="play" element={<Play />} />
           <Route path="fantasy" element={<Fantasy />} />

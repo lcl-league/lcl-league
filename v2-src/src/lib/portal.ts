@@ -1,0 +1,41 @@
+import { sb } from './supabase';
+const TEST = import.meta.env.VITE_TEST_AUTH === '1';
+const sample = async (m: number) => { const s: any = JSON.parse(JSON.stringify((m === 71 ? await import('./testdata/mp71.json') : await import('./testdata/mp69.json')).default)); s.server_time = new Date().toISOString(); if (s.now) s.now.deadline = new Date(Date.now() + 100e3).toISOString(); return s; };
+
+// LCL Match Portal (supabase/portal/*.sql). Admins only while it is being tested.
+const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Error(r.error.message); return r.data as T; };
+const rpc = async <T,>(fn: string, a: any = {}) => ok<T>(await sb.rpc(fn, a));
+export type MPBall = { i: number; o: number; b: number; bat: string | null; bowl: string | null; bw: number | null; bt: number | null; r: number; x: number; w: boolean; k: string; fh: boolean; c: string; at: string };
+export type MPState = {
+  match: any; format: any; role: { admin: boolean; captain_of: string | null; team: string | null; player: string | null };
+  xi: { team: string; slot: number; key: string; name: string; linked: boolean; active: boolean; came_by: string | null }[];
+  changes: any[]; left: Record<string, { sub: number; impact: number }>;
+  innings: { inns: number; bat_team: string; bowl_team: string; runs: number; wkts: number; balls: number; extras: number; batter: string | null; free_hit: boolean; over_no: number; done: boolean }[];
+  now: null | { over: number; status: string; bowler: string | null; ball_next: number; called_at: string; deadline: string; bowled: boolean; powerplay: boolean; batter: string | null; free_hit: boolean; changes: number; bat_changes: number; bat_blocked: string[] };
+  bowler_overs: Record<string, number>; out: string[]; balls: MPBall[]; server_time: string;
+};
+export const mp = {
+  list: async () => TEST ? [{ id: 71, title: 'Test match', team_a: 'TEAM X', team_b: 'TEAM Y', start_at: new Date().toISOString(), status: 'live', test: true }, { id: 69, title: 'Test match', team_a: 'TEAM X', team_b: 'TEAM Y', start_at: new Date().toISOString(), status: 'done', test: true, result: { text: 'TEAM Y won by 6 wickets' } }] : rpc<any[] | null>('mp_list'),
+  get: async (m: number) => TEST ? sample(m) as Promise<MPState> : rpc<MPState | null>('mp_get', { m }),
+  create: (p: any) => rpc<number>('mp_create', { p }),
+  toss: (m: number, c: 'bat' | 'bowl') => rpc('mp_toss_choose', { m, p_choice: c }),
+  xi: (m: number, team: string, p: { key: string; name: string }[]) => rpc('mp_set_xi', { m, p_team: team, p }),
+  name: (m: number, role: 'batter' | 'bowler', key: string) => rpc('mp_name', { m, p_role: role, p_key: key }),
+  rename: (m: number, role: 'batter' | 'bowler', key: string) => rpc('mp_rename', { m, p_role: role, p_key: key }),
+  bowl: (m: number, d: string) => rpc('mp_bowl', { m, p_digits: d }),
+  bat: (m: number, d: string) => rpc<{ runs: number; out: boolean }>('mp_bat', { m, p_digits: d }),
+  change: (m: number, team: string, kind: 'sub' | 'impact', out: string, inn: string, name: string) => rpc('mp_change', { m, p_team: team, p_kind: kind, p_out: out, p_in: inn, p_in_name: name }),
+  hold: (m: number, reason: string) => rpc('mp_hold', { m, p_reason: reason }),
+  admin: (m: number, action: string, p: any = {}) => rpc('mp_admin', { m, p_action: action, p }),
+  chatState: async (m: number) => TEST ? { public: false, why: 'Closed while an over is being played.' } :  rpc<{ public: boolean; why: string | null } | null>('mp_chat_state', { m }),
+  chat: async (m: number, room: string, after = 0) => TEST ? [{ id: 1, name: 'VIPIN', mine: false, body: 'Good luck both teams!', at: new Date().toISOString() }] :  rpc<{ id: number; name: string; mine: boolean; body: string; at: string }[] | null>('mp_chat_get', { m, p_room: room, p_after: after }),
+  say: (m: number, room: string, body: string) => rpc('mp_chat_send', { m, p_room: room, p_body: body }),
+};
+// the bowling pattern for an over, as the engine checks it
+export function bowlHint(d: string, pp: boolean): string | null {
+  if (!/^[12346]{6}$/.test(d)) return d.length === 6 ? 'Use only 1, 2, 3, 4 and 6.' : null;
+  const c: Record<string, number> = {}; [...d].forEach(x => c[x] = (c[x] || 0) + 1); const v = Object.values(c).sort((a, b) => b - a);
+  if (pp) return v.join(',') === '2,1,1,1,1' ? null : 'Powerplay: one digit twice, every other digit once (e.g. 662341).';
+  return v[0] > 2 ? 'No digit more than twice in an over.' : null;
+}
+export const overs = (balls: number) => `${Math.floor(balls / 6)}.${balls % 6}`;
