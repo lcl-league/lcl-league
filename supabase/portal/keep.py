@@ -8,5 +8,10 @@ class K(E.cursor):
             r=self.fetchone()
             if r:
                 super().execute("select set_config('lcl.mp_bot','1',false)"); super().execute("select mp_bowl(%s,%s)",(m,r[0][r[1]-1:])); super().execute("select set_config('lcl.mp_bot','',false)")
-        return super().execute(s,a)
+        r=super().execute(s,a)
+        if s.strip().startswith("select mp_tick()"):      # the calling captain calls at once (tests only)
+            res=self.fetchall()
+            super().execute("select set_config('lcl.mp_bot','1',false)"); super().execute("select mp_toss_do(id, 'heads') from mp_matches where status='toss' and toss_winner is null and not test"); super().execute("select set_config('lcl.mp_bot','',false)")
+            super().execute("select %s::text", (res[0][0] if res else '',))
+        return r
 def install(c): return c.cursor(cursor_factory=K)

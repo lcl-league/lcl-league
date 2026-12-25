@@ -4,6 +4,7 @@ as_(B); sql("select mp_join(%s)",(m,))
 def g(u): as_(u); return one("select mp_get(%s)",(m,))
 sql("update mp_matches set status='done' where test and id<>%s and status not in ('done','abandoned')",(m,))
 shift(m); as_(A); one("select mp_auto(%s)",(m,))   # toss
+s=g(A); as_({'TEAM X':A,'TEAM Y':B}[s['match']['toss_caller']]); sql("select mp_toss_call(%s,'tails')",(m,))
 s=g(A); tw=s['match']['toss_winner']; cap={'TEAM X':A,'TEAM Y':B}
 as_(cap[tw]); sql("select mp_toss_choose(%s,'bowl')",(m,))
 for t,u in cap.items(): as_(u); sql("select mp_set_xi(%s,%s,%s)",(m,t,json.dumps(P[t][:6])))

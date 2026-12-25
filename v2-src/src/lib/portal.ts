@@ -7,7 +7,7 @@ const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Err
 const rpc = async <T,>(fn: string, a: any = {}) => ok<T>(await sb.rpc(fn, a));
 export type MPBall = { i: number; o: number; b: number; bat: string | null; bowl: string | null; bw: number | null; bt: number | null; r: number; x: number; w: boolean; k: string; fh: boolean; c: string; at: string };
 export type MPState = {
-  match: any; format: any; role: { admin: boolean; captain_of: string | null; team: string | null; player: string | null; controls?: string[]; test_team?: string | null };
+  match: any; format: any; role: { admin: boolean; captain_of: string | null; team: string | null; player: string | null; controls?: string[]; test_team?: string | null; can_take?: string | null; acting?: string | null };
   xi: { team: string; slot: number; key: string; name: string; linked: boolean; active: boolean; came_by: string | null }[];
   changes: any[]; left: Record<string, { sub: number; impact: number }>;
   innings: { inns: number; bat_team: string; bowl_team: string; runs: number; wkts: number; balls: number; extras: number; batter: string | null; free_hit: boolean; over_no: number; done: boolean }[];
@@ -20,6 +20,8 @@ export const mp = {
   create: (p: any) => rpc<number>('mp_create', { p }),
   auto: (m: number) => TEST ? Promise.resolve('idle') : rpc<string>('mp_auto', { m }),
   join: (m: number) => rpc('mp_join', { m }),
+  call: (m: number, c: 'heads' | 'tails') => rpc('mp_toss_call', { m, p_call: c }),
+  takeCap: (m: number, team: string) => rpc('mp_take_cap', { m, p_team: team }),
   toss: (m: number, c: 'bat' | 'bowl') => rpc('mp_toss_choose', { m, p_choice: c }),
   xi: (m: number, team: string, p: { key: string; name: string }[]) => rpc('mp_set_xi', { m, p_team: team, p }),
   name: (m: number, role: 'batter' | 'bowler', key: string) => rpc('mp_name', { m, p_role: role, p_key: key }),

@@ -19,10 +19,10 @@ create or replace function public.mp_capuid(m bigint, p_team text) returns uuid 
 create or replace function public.mp_botcap(m bigint, p_team text) returns boolean language sql stable security definer set search_path = public as $$
   select x.test and coalesce(x.test_ctl -> upper(p_team) ->> 'who', '') <> 'all' from public.mp_matches x where x.id = m $$;
 create or replace function public.mp_can_cap(m bigint, p_team text) returns boolean language sql stable security definer set search_path = public as $$
-  select public.mp_bot() or case when x.test then public.mp_capuid(m, p_team) = auth.uid() else public.mp_cap(p_team) = auth.uid() or public.is_admin() end
+  select coalesce(public.mp_bot() or case when x.test then public.mp_capuid(m, p_team) = auth.uid() else public.mp_cap(p_team) = auth.uid() or public.is_admin() end, false)
   from public.mp_matches x where x.id = m $$;
 create or replace function public.mp_uid_ok(m bigint, k text) returns boolean language sql stable security definer set search_path = public as $$
-  select public.mp_bot() or public.mp_uid(m, k) = auth.uid() $$;
+  select coalesce(public.mp_bot() or public.mp_uid(m, k) = auth.uid(), false) $$;      -- a player with no account: nobody can play for him (the clock decides)
 -- in a test match a player's account is the admin who controls him (never the real player — no alerts reach real players)
 create or replace function public.mp_xi_trg() returns trigger language plpgsql security definer set search_path = public as $$
 declare x public.mp_matches; c jsonb;

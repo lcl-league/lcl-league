@@ -11,9 +11,11 @@ begin
       continue when x.status not in ('toss', 'xi', 'live', 'break');
     end if;
     if x.status = 'scheduled' and now() >= x.start_at then          -- coin toss by the website
-      update public.mp_matches set status = 'toss', toss_winner = case when random() < 0.5 then team_a else team_b end, updated_at = now() where id = x.id returning * into x;
-      if public.mp_capuid(x.id, x.toss_winner) is not null then perform public.lcl_notify(public.mp_capuid(x.id, x.toss_winner), 'website', '🪙 You won the toss!', 'Choose to bat or bowl within ' || extract(epoch from lim)::int / 60 || ' minutes.', '#/match-room/' || x.id, 'mp-toss:' || x.id, 'high', true, 'match'); end if;
-      n := n + 1; continue;
+      perform public.mp_toss_start(x.id); n := n + 1; continue;
+    end if;
+    if x.status = 'toss' and x.toss_winner is null then             -- caller silent for a minute: the website calls for them
+      if now() > x.updated_at + interval '1 minute' then perform public.mp_toss_do(x.id, case when random() < 0.5 then 'heads' else 'tails' end); n := n + 1; end if;
+      continue;
     end if;
     if x.status = 'toss' and now() > x.updated_at + lim then perform public.mp_toss_default(x.id); n := n + 1; continue; end if;
     if x.status = 'xi' and now() > x.start_at + interval '14 minutes' + lim then          -- rule 2.2.2: Playing XI within 14 minutes of the toss

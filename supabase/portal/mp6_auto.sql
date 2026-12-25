@@ -18,10 +18,10 @@ begin
   perform set_config('lcl.mp_bot', '1', true);
   f := public.mp_fmt(m);
   if x.status = 'scheduled' and now() >= x.start_at then
-    update public.mp_matches set status = 'toss', toss_winner = case when random() < 0.5 then team_a else team_b end, updated_at = now() where id = m;
-    insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) select m, 1, 1, 0, 'note', '🪙 Toss: ' || initcap(toss_winner) || ' won the toss.' from public.mp_matches where id = m;
-    did := 'toss';
-  elsif x.status = 'toss' and public.mp_botcap(m, x.toss_winner) and now() > x.updated_at + wait then
+    perform public.mp_toss_start(m); did := 'toss';
+  elsif x.status = 'toss' and x.toss_winner is null and (public.mp_botcap(m, x.toss_caller) and now() > x.updated_at + wait or now() > x.updated_at + interval '1 minute') then
+    perform public.mp_toss_do(m, case when random() < 0.5 then 'heads' else 'tails' end); did := 'toss call';
+  elsif x.status = 'toss' and x.toss_winner is not null and public.mp_botcap(m, x.toss_winner) and now() > x.updated_at + wait then
     perform public.mp_toss_choose(m, case when random() < 0.5 then 'bat' else 'bowl' end); did := 'toss choice';
   elsif x.status = 'xi' and now() > x.updated_at + wait then
     foreach t in array array[x.team_a, x.team_b] loop

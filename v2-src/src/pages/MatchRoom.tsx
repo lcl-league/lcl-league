@@ -86,6 +86,7 @@ function Room({ id }: { id: number }) {
     {s.now && x.status === 'live' && <div className="card p-3 text-center"><div className="text-[12px] text-mute">Over {s.now.over}{s.now.powerplay ? ' · ⚡ Powerplay' : ''} · {s.now.fh_extra ? 'extra ball after a no-ball over' : 'ball ' + Math.min(6, s.now.ball_next)}{s.now.free_hit ? ' · 🟢 FREE HIT' : ''}</div>
       <div className={`score text-[34px] ${left < 60 ? 'text-red' : 'text-gold'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div><div className="text-[11.5px] text-mute">{call} · {({ name_bowler: 'bowling captain names the bowler', bowl: `${nm(s.now.bowler)} to bowl`, name_batter: 'batting captain names the batter', bat: `${nm(s.now.batter)} to bat` } as any)[s.now.status]}</div>
       <OverBalls fh={s.now.fh_extra} balls={s.balls.filter(b => b.i === x.inns && b.o === s.now!.over && b.b > 0)} /></div>}
+    {s.role.can_take && <TakeCap s={s} id={id} act={act} busy={busy} />}
     <Actions {...P} />
     {net && <p className="text-center text-[12px] text-mute">📶 Reconnecting… (your phone lost the connection for a moment)</p>}
     {err && <p className="card p-3 text-[13px] text-red">{/fetch/i.test(err) ? 'No connection — please try again.' : err}</p>}
@@ -143,8 +144,7 @@ function Actions({ s, id, act, busy, nm, inn, cap, adm }: any) {
   const x = s.match, mine = (k: string | null) => !!k && (s.role.controls || []).includes(k), now = s.now;
   const { s09 } = useData();
   if (x.status === 'scheduled') return <div className="card p-3 text-center text-[13.5px]">🪙 The website tosses the coin at {new Date(x.start_at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}.</div>;
-  if (x.status === 'toss') return <div className="card p-3 text-center text-[13.5px]">🪙 <b>{nice(x.toss_winner)}</b> won the toss.
-    {(cap === x.toss_winner || adm) ? <div className="mt-2 grid grid-cols-2 gap-2"><button className="btn-gold" disabled={busy} onClick={() => act(() => mp.toss(id, 'bat'))}>🏏 Bat first</button><button className="btn-ghost" disabled={busy} onClick={() => act(() => mp.toss(id, 'bowl'))}>🎯 Bowl first</button></div> : <span className="block text-mute">Waiting for their captain to choose…</span>}</div>;
+  if (x.status === 'toss') return <TossBox s={s} id={id} act={act} busy={busy} cap={cap} adm={adm} />;
   if (x.status === 'xi') return <div className="space-y-3"><div className="card p-3 text-center text-[13.5px]">🪙 {nice(x.toss_winner)} won the toss and chose to {x.toss_choice}. Captains submit the <b>Playing VI</b>.</div>
     {[x.team_a, x.team_b].map((t: string) => (cap === t || adm) && <XiPicker key={t} team={t} s={s} s09={s09} busy={busy} onSave={(p: any) => act(() => mp.xi(id, t, p))} />)}</div>;
   if (x.status === 'break') return <div className="card p-3 text-center text-[13.5px]">☕ Innings break — target <b>{x.target}</b>. The second innings starts in about 5 minutes.</div>;
@@ -256,4 +256,58 @@ function WhoPlays({ s, id, act, busy }: any) {
   return <div className="card p-3 text-[12.5px] space-y-1">{[x.team_a, x.team_b].map((t: string) => <div key={t} className="flex justify-between gap-2"><b>{nice(t)}</b><span className="text-right text-sub">{label(t)}</span></div>)}
     {canJoin && <button className="btn-gold mt-2 w-full" disabled={busy} onClick={() => act(() => mp.join(id))}>🤝 Play as {nice(x.team_b)}</button>}
     {!myTeam && !canJoin && <p className="text-mute">You are watching this test match.</p>}</div>;
+}
+
+// ───────── the toss: the calling captain picks Heads or Tails, then the coin flips on screen ─────────
+const COIN_CSS = `
+.lcl-coin{position:relative;width:132px;height:132px;transform-style:preserve-3d;margin:0 auto}
+.lcl-coin .f{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;display:grid;place-items:center;text-align:center;
+  box-shadow:inset 0 0 0 6px rgba(255,255,255,.35),inset 0 0 0 10px rgba(0,0,0,.12),0 10px 24px rgba(0,0,0,.35)}
+.lcl-coin .h{background:radial-gradient(circle at 35% 30%,#fff3b0,#f5c542 45%,#b8860b)}
+.lcl-coin .t{background:radial-gradient(circle at 35% 30%,#fdf6d8,#e6b93a 45%,#8f6a0c);transform:rotateY(180deg)}
+.lcl-coin .f b{display:block;font-size:40px;line-height:1;color:#5a3d00;font-weight:900}
+.lcl-coin .f i{display:block;font-style:normal;font-size:11px;letter-spacing:.18em;color:#5a3d00;font-weight:800;margin-top:4px}
+@keyframes lcl-flip-h{0%{transform:translateY(0) rotateY(0)}45%{transform:translateY(-120px) rotateY(1080deg)}100%{transform:translateY(0) rotateY(1800deg)}}
+@keyframes lcl-flip-t{0%{transform:translateY(0) rotateY(0)}45%{transform:translateY(-120px) rotateY(1080deg)}100%{transform:translateY(0) rotateY(1980deg)}}
+@keyframes lcl-wobble{0%,100%{transform:rotateY(-18deg)}50%{transform:rotateY(18deg)}}
+.lcl-coin.wait{animation:lcl-wobble 2.4s ease-in-out infinite}
+.lcl-coin.fh{animation:lcl-flip-h 2.6s cubic-bezier(.2,.7,.3,1) forwards}
+.lcl-coin.ft{animation:lcl-flip-t 2.6s cubic-bezier(.2,.7,.3,1) forwards}
+.lcl-coin.sh{transform:rotateY(0)} .lcl-coin.st{transform:rotateY(180deg)}
+@media (prefers-reduced-motion: reduce){.lcl-coin.fh,.lcl-coin.ft,.lcl-coin.wait{animation:none}.lcl-coin.ft{transform:rotateY(180deg)}}`;
+function Coin({ mode }: { mode: 'wait' | 'fh' | 'ft' | 'sh' | 'st' }) {
+  return <><style>{COIN_CSS}</style><div className="py-3" style={{ perspective: 600 }}><div className={`lcl-coin ${mode}`}>
+    <div className="f h"><span><b>H</b><i>HEADS</i></span></div><div className="f t"><span><b>T</b><i>TAILS</i></span></div></div></div></>;
+}
+function TossBox({ s, id, act, busy, cap, adm }: any) {
+  const x = s.match; const seen = useRef<string | null>(null); const [flipping, setFlipping] = useState(false);
+  useEffect(() => {      // flip once when the result arrives (or on opening the page within a minute of the toss)
+    if (!x.toss_coin || seen.current === x.toss_coin + x.id) return; seen.current = x.toss_coin + x.id;
+    if (Date.now() - Date.parse(x.updated_at) < 60e3) { setFlipping(true); const t = setTimeout(() => setFlipping(false), 2700); return () => clearTimeout(t); }
+  }, [x.toss_coin, x.id]);
+  const left = Math.max(0, Math.round((Date.parse(x.updated_at) + 60e3 - Date.now()) / 1000));
+  if (!x.toss_winner) { const caller = cap === x.toss_caller;
+    return <div className="card p-4 text-center"><Coin mode="wait" />
+      <b className="block text-[15px]">🪙 {nice(x.toss_caller)} to call the toss</b>
+      {caller ? <><p className="text-[12.5px] text-mute">Heads or Tails? {left > 0 ? `${left}s left` : ''}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2"><button className="btn-gold h-14 text-[17px]" disabled={busy} onClick={() => act(() => mp.call(id, 'heads'))}>Heads</button><button className="btn-gold h-14 text-[17px]" disabled={busy} onClick={() => act(() => mp.call(id, 'tails'))}>Tails</button></div></>
+        : <p className="text-[12.5px] text-mute">Waiting for the {nice(x.toss_caller)} captain to call Heads or Tails… If no one calls within a minute, the website calls for them.</p>}
+    </div>; }
+  const winCap = cap === x.toss_winner || adm;
+  return <div className="card p-4 text-center"><Coin mode={flipping ? (x.toss_coin === 'heads' ? 'fh' : 'ft') : (x.toss_coin === 'tails' ? 'st' : 'sh')} />
+    {flipping ? <b className="block text-[15px]">{nice(x.toss_caller)} called {String(x.toss_call || '').toUpperCase()}…</b> : <>
+      <p className="text-[13px] text-sub">{nice(x.toss_caller)} called <b>{String(x.toss_call || '').toUpperCase()}</b> — it's <b className="text-gold">{String(x.toss_coin || '').toUpperCase()}</b>!</p>
+      <b className="mt-1 block text-[18px] text-gold">🎉 {nice(x.toss_winner)} won the toss</b>
+      {winCap ? <div className="mt-3 grid grid-cols-2 gap-2"><button className="btn-gold" disabled={busy} onClick={() => act(() => mp.toss(id, 'bat'))}>🏏 Bat first</button><button className="btn-ghost" disabled={busy} onClick={() => act(() => mp.toss(id, 'bowl'))}>🎯 Bowl first</button></div>
+        : <p className="mt-1 text-[12.5px] text-mute">Waiting for their captain to choose to bat or bowl…</p>}</>}
+  </div>;
+}
+
+// a team player stands in when the captain hasn't answered (the captain can always take it back)
+function TakeCap({ s, id, act, busy }: any) {
+  const t = s.role.can_take, back = s.role.team === t && !s.role.acting && (s.match.acting || {})[t];
+  return <div className="card border-gold/60 bg-gold/10 p-3 text-[13px]">
+    <b className="block text-[14px]">🧢 {back ? `Someone is leading ${nice(t)} for you` : `Your captain hasn't answered`}</b>
+    <p className="text-sub">{back ? 'Take back the captaincy to make the decisions yourself.' : `Any ${nice(t)} player can lead the team for this match: toss, Playing VI, bowlers and batters. The captain can take it back at any time.`}</p>
+    <button className="btn-gold mt-2 w-full" disabled={busy} onClick={() => act(() => mp.takeCap(id, t))}>{back ? '🧢 Take back captaincy' : `🧢 Lead ${nice(t)} now`}</button></div>;
 }

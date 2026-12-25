@@ -18,7 +18,8 @@ def bowl(pp):
 def human(m,u):
     as_(u); s=one("select mp_get(%s)",(m,)); x=s['match']; role=s['role']; cap=role['captain_of']; ctl=role['controls']; now=s['now']
     inn=[i for i in s['innings'] if i['inns']==x['inns']]; inn=inn[0] if inn else None
-    if x['status']=='toss' and cap==x['toss_winner']: sql("select mp_toss_choose(%s,%s)",(m,random.choice(['bat','bowl']))); return 'toss'
+    if x['status']=='toss' and not x['toss_winner'] and cap and cap==x['toss_caller']: sql("select mp_toss_call(%s,%s)",(m,random.choice(['heads','tails']))); return 'call'
+    if x['status']=='toss' and cap and cap==x['toss_winner']: sql("select mp_toss_choose(%s,%s)",(m,random.choice(['bat','bowl']))); return 'toss'
     if x['status']=='xi' and cap and not any(p['team']==cap for p in s['xi']): sql("select mp_set_xi(%s,%s,%s)",(m,cap,json.dumps(P[cap][:6]))); return 'xi'
     if x['status']!='live' or not now: return None
     if inn['batter'] is None and cap==inn['bat_team'] and now['status'] in ('name_bowler','bowl','name_batter'):
