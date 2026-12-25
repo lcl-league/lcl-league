@@ -11,8 +11,8 @@ import { arenaResultPoster, arenaWeekPoster } from '../lib/rankposter';
 import { sharePng } from '../lib/quizposter';
 import { useAuth } from '../lib/auth';
 
-type Tab = 'chat' | 'feed' | 'create' | 'board' | 'rivals' | 'mine' | 'rules';
-const TABS: [Tab, string][] = [['chat', '💬 Chat'], ['feed', '⚔️ Challenges'], ['create', '➕ Create'], ['board', '🏆 Leaderboard'], ['rivals', '👥 Rivalries'], ['mine', '📜 My history'], ['rules', '📘 Rules']];
+type Tab = 'chat' | 'feed' | 'create' | 'board' | 'me' | 'rules';
+const TABS: [Tab, string, string][] = [['feed', '⚔️', 'Challenges'], ['chat', '💬', 'Chat'], ['create', '➕', 'Create'], ['board', '🏆', 'Table'], ['me', '👤', 'Me']];
 
 function Gate({ children }: { children: React.ReactNode }) {
   const can = useArenaCan();
@@ -24,18 +24,20 @@ function Gate({ children }: { children: React.ReactNode }) {
 
 export default function Arena() {
   const [q, setQ] = useSearchParams();
-  const tab = (q.get('tab') as Tab) || (q.get('room') ? 'chat' : 'feed');
+  const raw = q.get('tab'), tab = (raw === 'mine' || raw === 'rivals' ? 'me' : raw as Tab) || (q.get('room') ? 'chat' : 'feed');
   const go = (t: Tab) => { const n = new URLSearchParams(); n.set('tab', t); setQ(n, { replace: true }); }; const t = useTr();
   return <Gate><div className="space-y-4">
-    <PageHead eyebrow="Friendly cricket rivalry" title={'🔥 ' + t('Challenge Arena')} sub="Chat with LCL members, challenge each other on real S09 matches, back your side and climb the leaderboard. Results come from the official scorecards. Just for fun — no money involved." />
-    <div className="no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3">{TABS.map(([k, l]) => <button key={k} onClick={() => go(k)} className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{t(l)}</button>)}</div>
-    <Tour go={go} />
+    <div className="flex items-end justify-between gap-3"><div className="min-w-0"><h1 className="text-[24px] font-black leading-tight">🔥 {t('Challenge Arena')}</h1>
+      <p className="text-[12.5px] text-mute">Predict real S09 matches against other members. Just for fun — no money.</p></div>
+      <button onClick={() => go('rules')} className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold ${tab === 'rules' ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>❓ How it works</button></div>
+    <div className="sticky top-[64px] z-20 -mx-3 bg-bg/95 px-3 py-1 backdrop-blur"><div className="grid grid-cols-5 gap-1 rounded-2xl bg-card2 p-1">{TABS.map(([k, ic, l]) => <button key={k} onClick={() => go(k)}
+      className={`flex flex-col items-center rounded-xl py-1.5 text-[11px] font-semibold leading-tight ${tab === k ? 'bg-gold text-deep' : k === 'create' ? 'text-gold' : 'text-sub'}`}><span className="text-[18px]">{ic}</span>{t(l)}</button>)}</div></div>
+    {tab === 'feed' && <Tour go={go} />}
     {tab === 'chat' && <ChatTab />}
     {tab === 'feed' && <Feed />}
     {tab === 'create' && <Create />}
     {tab === 'board' && <Board />}
-    {tab === 'rivals' && <Rivals />}
-    {tab === 'mine' && <Feed mine />}
+    {tab === 'me' && <MeTab />}
     {tab === 'rules' && <Rules />}
   </div></Gate>;
 }
@@ -73,25 +75,34 @@ function Feed({ mine = false }: { mine?: boolean }) {
   useEffect(() => { if (!mine) arena.highlights().then(setHl).catch(() => { }); }, [mine]);
   useEffect(() => { if (q.trim().length < 2) { setHits(null); return; } const t = setTimeout(() => arena.search(q.trim()).then(setHits).catch(e => setErr(e.message)), 350); return () => clearTimeout(t); }, [q]);
   const next = async () => { if (!list?.length) return; const x = await arena.feed(f, list[list.length - 1].id); setMore(x.length >= 20); setList([...list, ...x]); };
-  const opts: [string, string][] = mine ? [['mine', 'All mine'], ['done', 'Finished']] : [['all', 'All'], ['open', '🎯 Open'], ['active', 'Active'], ['trending', '🔥 Trending'], ['team', 'Team'], ['mine', 'Mine'], ['done', 'Completed']];
+  const opts: [string, string][] = mine ? [['mine', 'All mine'], ['done', 'Finished']] : [['all', 'All'], ['open', '🎯 Open'], ['active', '🟢 Live'], ['trending', '🔥 Hot'], ['done', '✅ Done']];
+  const [find, setFind] = useState(false);
   return <div className="space-y-3">
     {!mine && waiting.length > 0 && <div className="card border-gold/50 bg-gold/10 p-3"><b className="text-[14px]">⚔️ {waiting.length} challenge{waiting.length > 1 ? 's' : ''} waiting for your answer</b>
       <div className="mt-2 space-y-2">{waiting.map(c => <Link key={c.id} to={`/arena/c/${c.id}`} className="block rounded-xl bg-card px-3 py-2 text-[13px]"><b>{nice(c.creator_name)}</b>: “{c.statement}” · <span className="text-gold">Answer ›</span></Link>)}</div></div>}
-    {!mine && <input className="input" placeholder="🔎 Search by member, player, team or words" value={q} onChange={e => setQ(e.target.value)} />}
+
     {hits && <div className="space-y-2"><div className="text-[12.5px] text-mute">{hits.length} found for “{q.trim()}”</div>{hits.length ? <div className="grid gap-3 md:grid-cols-2">{hits.map(c => <ArenaCard key={c.id} c={c} />)}</div> : null}</div>}
-    {!hits && !mine && hl && (hl.week || hl.matches.length > 0) && <div className="space-y-2">
-      {hl.week && <div><div className="mb-1 text-[11.5px] font-bold uppercase tracking-wider text-gold">⭐ Challenge of the week</div><ArenaCard c={hl.week} compact /></div>}
-      {hl.matches.length > 0 && <div><div className="mb-1 text-[11.5px] font-bold uppercase tracking-wider text-gold">{hl.matches.some(c => c.pinned) ? '📌' : '🏏'} Challenge of the match</div><div className="grid gap-2 md:grid-cols-2">{hl.matches.slice(0, 4).map(c => <ArenaCard key={c.id} c={c} compact />)}</div></div>}
-    </div>}
-    {mine && <MyCorner />}
     {!mine && !hits && f === 'all' && <DailyPick />}
     {!mine && !hits && f === 'all' && <OpenStrip />}
-    {!hits && <Seg label="Show" value={f} onChange={setF} options={opts} />}
+    {!hits && !mine && f === 'all' && hl && (hl.week || hl.matches.length > 0) && <div>
+      <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-gold">⭐ Top challenges</div>
+      <div className="no-scrollbar -mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1">{[...(hl.week ? [{ c: hl.week, tag: '⭐ Of the week' }] : []), ...hl.matches.slice(0, 4).map(c => ({ c, tag: (c.pinned ? '📌' : '🏏') + ' Of the match' }))].map(({ c, tag }) =>
+        <div key={tag + c.id} className="w-[290px] shrink-0 snap-start"><div className="mb-0.5 text-[10.5px] font-semibold text-mute">{tag}</div><ArenaCard c={c} compact /></div>)}</div></div>}
+    {!hits && <div className="flex items-center gap-2"><div className="min-w-0 flex-1 overflow-x-auto no-scrollbar"><Seg label="Show" value={f} onChange={setF} options={opts} /></div>
+      {!mine && <button aria-label="Search" onClick={() => { setFind(!find); if (find) setQ(''); }} className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${find ? 'bg-gold text-deep' : 'bg-card2'}`}>🔎</button>}</div>}
+    {!mine && (find || hits) && <input autoFocus className="input" placeholder="Search a member, player, team or words" value={q} onChange={e => setQ(e.target.value)} />}
     {err && <p className="text-red">{missing(err) ? 'Run the Challenge Arena SQL files (12 arena.sql, 13 arena2.sql) first.' : err}</p>}
-    {hits ? null : list === null ? <Loading /> : !list.length ? <Empty title={f === 'trending' ? 'Nothing trending yet' : f === 'open' ? 'No open challenges right now' : 'No challenges here yet'} icon="⚔️"><Link to="/arena?tab=create" className="btn-gold mt-3 inline-flex">➕ Create a challenge</Link></Empty>
+    {hits ? null : list === null ? <Loading /> : !list.length ? <Empty title={f === 'trending' ? 'Nothing hot yet' : f === 'open' ? 'No open challenges right now' : mine ? 'You haven\'t made a challenge yet' : 'No challenges here yet'} icon="⚔️">Be the first — it takes 30 seconds.<br /><Link to="/arena?tab=create" className="btn-gold mt-3 inline-flex">➕ Make a challenge</Link></Empty>
       : <div className="grid gap-3 md:grid-cols-2">{list.map(c => <ArenaCard key={c.id} c={c} />)}</div>}
     {list && more && f !== 'trending' && list.length >= 20 && <button className="btn-ghost w-full" onClick={next}>Load more</button>}
   </div>;
+}
+
+function MeTab() {
+  return <div className="space-y-4"><MyCorner />
+    <Section title="📜 My challenges"><Feed mine /></Section>
+    <Section title="👥 Rivalries"><Rivals /></Section>
+    <AlertPrefs /></div>;
 }
 
 function MyCorner() {
@@ -105,18 +116,18 @@ function MyCorner() {
 
 // ---------------- create ----------------
 const TYPES: [string, string, string][] = [
-  ['team', '🛡️ Team rivalry / match winner', 'Say which team will win. Open to everyone: members back a side.'],
-  ['runs', '🏏 Runs', 'A player will score more than / at least / fewer than / no more than N runs.'],
-  ['wickets', '🎯 Wickets', 'A player will take … N wickets.'],
-  ['sixes', '💥 Sixes', 'A player will hit … N sixes.'],
-  ['fours', '4️⃣ Fours', 'A player will hit … N fours.'],
-  ['team_total', '📊 Team total', 'A team will score … N runs.'],
-  ['h2h', '⚔️ Head to head', 'One player will score more runs / take more wickets / hit more sixes than another.'],
-  ['custom', '✍️ Custom', 'Your own words. An admin checks the result after the match.']
+  ['team', '🛡️ Who wins', 'Pick the team that will win. Everyone can back a side.'],
+  ['runs', '🏏 Runs', 'How many runs a player will score.'],
+  ['wickets', '🎯 Wickets', 'How many wickets a player will take.'],
+  ['sixes', '💥 Sixes', 'How many sixes a player will hit.'],
+  ['fours', '4️⃣ Fours', 'How many fours a player will hit.'],
+  ['team_total', '📊 Team score', 'How many runs a team will make.'],
+  ['h2h', '⚔️ Player v player', 'Which of two players does better.'],
+  ['custom', '✍️ My own words', 'Anything else — an admin checks the result.']
 ];
 function Create() {
   const { s09, M } = useData(); const nav = useNavigate(); const [q] = useSearchParams();
-  const [o, setO] = useState<Opts | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [o, setO] = useState<Opts | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [allIdeas, setAllIdeas] = useState(false);
   const [f, setF] = useState({ type: q.get('type') || (q.get('player') ? 'runs' : 'team'), match: '', vs: q.get('vs') || '', player: q.get('player') || '', player2: q.get('player2') || '', team: q.get('team') || '', op: q.get('op') || 'gt', val: q.get('val') || '30', h2h: q.get('h2h') || 'runs', text: '', open: q.get('open') === '1', double: q.get('double') || '' });
   useEffect(() => { arena.options().then(x => { setO(x);
     const A = (q.get('a') || '').toUpperCase(), B = (q.get('b') || '').toUpperCase();
@@ -142,30 +153,35 @@ function Create() {
       nav(`/arena/c/${id}`); } catch (e: any) { setErr(e.message); } setBusy(false); };
   if (!o) return err ? <p className="text-red">{err}</p> : <Loading />;
   if (!o.matches.length) return <Empty title="No upcoming match to challenge on" icon="🏏">Challenges open when the next S09 fixtures are set.</Empty>;
-  const S = (l: string, el: React.ReactNode) => <label className="block"><span className="mb-1 block text-[12px] font-bold uppercase tracking-wider text-mute">{l}</span>{el}</label>;
+  const S = (l: string, el: React.ReactNode) => <label className="block min-w-0"><span className="mb-1 block text-[12px] font-bold uppercase tracking-wider text-mute">{l}</span>{el}</label>;
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
-  return <div className="card card-pad space-y-3.5">
-    {S('1 · What kind of challenge?', <div className="grid gap-2 sm:grid-cols-2">{TYPES.map(([k, l, d]) => <button key={k} onClick={() => setF({ ...f, type: k })} className={`rounded-xl border p-2.5 text-left ${f.type === k ? 'border-gold bg-gold/10' : 'border-line'}`}><b className="block text-[13.5px]">{l}</b><span className="text-[11.5px] text-mute">{d}</span></button>)}</div>)}
-    {S('2 · Match', <select className="select" value={f.match} onChange={e => setF({ ...f, match: e.target.value, player: '', player2: '', team: '' })}>{o.matches.map(x => <option key={x.match_id} value={x.match_id}>{nice(x.team_a)} v {nice(x.team_b)} · {new Date(x.starts_at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</option>)}</select>)}
-    {ideas.length > 0 && <div><span className="mb-1 block text-[12px] font-bold uppercase tracking-wider text-mute">💡 Quick ideas (from this season's form)</span>
-      <div className="flex flex-wrap gap-1.5">{ideas.map((i, n) => <button key={n} onClick={() => setF(v => ({ ...v, player: '', player2: '', team: '', ...i.fill }))} className="rounded-full border border-line bg-card2 px-3 py-1.5 text-[12.5px] hover:border-gold">{i.label}</button>)}</div></div>}
+  return <div className="card card-pad min-w-0 space-y-3.5 overflow-hidden">
+    {S('1 · Which match?', <div className="grid gap-2 sm:grid-cols-2">{o.matches.slice(0, 6).map(x => <button key={x.match_id} onClick={() => setF({ ...f, match: x.match_id, player: '', player2: '', team: '' })}
+      className={`min-w-0 rounded-xl border px-3 py-2 text-left ${f.match === x.match_id ? 'border-gold bg-gold/10' : 'border-line'}`}><b className="block truncate text-[13.5px]">{nice(x.team_a)} v {nice(x.team_b)}</b>
+      <span className="text-[11.5px] text-mute">{new Date(x.starts_at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · closes in {left(x.starts_at)}</span></button>)}</div>)}
+    {ideas.length > 0 && <div><span className="mb-1 block text-[12px] font-bold uppercase tracking-wider text-mute">💡 In a hurry? Tap a ready-made idea</span>
+      <div className="flex flex-wrap gap-1.5">{ideas.slice(0, allIdeas ? 99 : 4).map((i, n) => <button key={n} onClick={() => setF(v => ({ ...v, player: '', player2: '', team: '', ...i.fill }))} className="max-w-full rounded-full border border-line bg-card2 px-3 py-1.5 text-left text-[12.5px] hover:border-gold">{i.label}</button>)}{ideas.length > 4 && !allIdeas && <button className="rounded-full px-3 py-1.5 text-[12.5px] text-gold" onClick={() => setAllIdeas(true)}>+ {ideas.length - 4} more ideas</button>}</div></div>}
+    {S('2 · What do you predict?', <><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">{TYPES.map(([k, l]) => <button key={k} onClick={() => setF({ ...f, type: k })} className={`min-w-0 rounded-xl border px-2 py-2 text-left text-[13px] font-semibold ${f.type === k ? 'border-gold bg-gold/10' : 'border-line'}`}>{l}</button>)}</div>
+      <p className="mt-1 text-[12px] text-mute">{TYPES.find(x => x[0] === f.type)?.[2]}</p></>)}
     {kind !== 'team' && f.double && <div className="rounded-xl border border-red/40 bg-red/10 p-3 text-[13px]"><b>🎲 Double or nothing</b> v {nice(o.members.find(x => x.id === f.vs)?.name) || 'your last opponent'} — a rematch worth <b>double points</b>. They must accept it. <button className="ml-1 text-gold underline" onClick={() => setF({ ...f, double: '' })}>Make it a normal challenge</button></div>}
-    {kind !== 'team' && !f.double && S('3 · Who are you challenging?', <div className="space-y-2">
-      <label className="flex items-start gap-2 rounded-xl border border-line p-2.5 text-[13px]"><input type="checkbox" className="mt-0.5" checked={f.open} onChange={e => setF({ ...f, open: e.target.checked })} /><span><b>🎯 Open challenge — anyone can accept</b><span className="block text-[11.5px] text-mute">It is posted in the match chat. The first member to accept becomes your opponent.</span></span></label>
-      {!f.open && <select className="select" value={f.vs} onChange={set('vs')}><option value="">Pick a member…</option>{o.members.map(x => <option key={x.id} value={x.id}>{nice(x.name)}{x.team ? ` · ${nice(x.team)}` : ''}</option>)}</select>}</div>)}
+    {kind !== 'team' && !f.double && S('3 · Who do you challenge?', <div className="space-y-2">
+      <label className="flex items-start gap-2 rounded-xl border border-line p-2.5 text-[13px]"><input type="checkbox" className="mt-0.5" checked={f.open} onChange={e => setF({ ...f, open: e.target.checked })} /><span><b>🎯 Anyone can accept</b><span className="block text-[11.5px] text-mute">It is posted in the match chat. The first member to accept becomes your opponent.</span></span></label>
+      {!f.open && <select className="select w-full min-w-0" value={f.vs} onChange={set('vs')}><option value="">Pick a member…</option>{o.members.map(x => <option key={x.id} value={x.id}>{nice(x.name)}{x.team ? ` · ${nice(x.team)}` : ''}</option>)}</select>}</div>)}
     {kind === 'team' && m && S('3 · Which team will win?', <div className="grid grid-cols-2 gap-2">{[m.team_a, m.team_b].map(t => <button key={t} onClick={() => setF({ ...f, team: t })} className={`rounded-xl border p-2.5 text-[13.5px] font-semibold ${f.team === t ? 'border-gold bg-gold/10' : 'border-line'}`}>{M ? LCL.teamInfo(t, M.cfg).name : nice(t)}</button>)}</div>)}
-    {kind === 'team_total' && m && S('4 · Team', <select className="select" value={f.team} onChange={set('team')}><option value="">Pick a team…</option>{[m.team_a, m.team_b].map(t => <option key={t} value={t}>{nice(t)}</option>)}</select>)}
-    {(kind === 'player' || kind === 'h2h') && S(kind === 'h2h' ? '4 · First player' : '4 · Player', <select className="select" value={f.player} onChange={set('player')}><option value="">Pick a player…</option>{squad.map((p: any) => <option key={p.id} value={p.id}>{nice(p.name)} · {nice(p.team)}</option>)}</select>)}
-    {kind === 'h2h' && <>{S('Second player', <select className="select" value={f.player2} onChange={set('player2')}><option value="">Pick a player…</option>{squad.filter((p: any) => p.id !== f.player).map((p: any) => <option key={p.id} value={p.id}>{nice(p.name)} · {nice(p.team)}</option>)}</select>)}
-      {S('Compare', <select className="select" value={f.h2h} onChange={set('h2h')}><option value="runs">More runs</option><option value="wickets">More wickets</option><option value="sixes">More sixes</option></select>)}</>}
+    {kind === 'team_total' && m && S('4 · Team', <select className="select w-full min-w-0" value={f.team} onChange={set('team')}><option value="">Pick a team…</option>{[m.team_a, m.team_b].map(t => <option key={t} value={t}>{nice(t)}</option>)}</select>)}
+    {(kind === 'player' || kind === 'h2h') && S(kind === 'h2h' ? '4 · First player' : '4 · Player', <select className="select w-full min-w-0" value={f.player} onChange={set('player')}><option value="">Pick a player…</option>{squad.map((p: any) => <option key={p.id} value={p.id}>{nice(p.name)} · {nice(p.team)}</option>)}</select>)}
+    {kind === 'h2h' && <>{S('Second player', <select className="select w-full min-w-0" value={f.player2} onChange={set('player2')}><option value="">Pick a player…</option>{squad.filter((p: any) => p.id !== f.player).map((p: any) => <option key={p.id} value={p.id}>{nice(p.name)} · {nice(p.team)}</option>)}</select>)}
+      {S('Compare', <select className="select w-full min-w-0" value={f.h2h} onChange={set('h2h')}><option value="runs">More runs</option><option value="wickets">More wickets</option><option value="sixes">More sixes</option></select>)}</>}
     {(kind === 'player' || kind === 'team_total') && <div className="grid grid-cols-2 gap-2">
-      {S('Condition', <select className="select" value={f.op} onChange={set('op')}><option value="gt">More than</option><option value="gte">At least</option><option value="lt">Fewer than</option><option value="lte">No more than</option></select>)}
-      {S('Number', <input className="input" type="number" min={0} max={kind === 'team_total' ? 999 : 500} value={f.val} onChange={set('val')} />)}
+      {S('Condition', <select className="select w-full min-w-0" value={f.op} onChange={set('op')}><option value="gt">More than</option><option value="gte">At least</option><option value="lt">Fewer than</option><option value="lte">No more than</option></select>)}
+      {S('Number', <div className="flex gap-1"><button type="button" className="btn-ghost w-10 shrink-0 px-0" onClick={() => setF({ ...f, val: String(Math.max(0, +f.val - (kind === 'team_total' ? 5 : 1))) })}>−</button><input className="input min-w-0 flex-1 text-center" type="number" inputMode="numeric" min={0} max={kind === 'team_total' ? 999 : 500} value={f.val} onChange={set('val')} /><button type="button" className="btn-ghost w-10 shrink-0 px-0" onClick={() => setF({ ...f, val: String(+f.val + (kind === 'team_total' ? 5 : 1)) })}>+</button></div>)}
       <p className="col-span-2 -mt-1 text-[12px] text-mute">= {opNote} {unit}. If the player doesn't {f.type === 'wickets' ? 'bowl' : 'bat'}, the challenge is cancelled with no points.</p></div>}
     {kind === 'custom' && S('4 · Your challenge', <textarea className="input h-20 py-2" maxLength={160} placeholder="e.g. Sreeraj will be Player of the Match" value={f.text} onChange={set('text')} />)}
     {preview && <div className="rounded-xl border border-gold/40 bg-gold/10 p-3"><div className="text-[11px] font-bold uppercase tracking-wider text-gold">Preview</div><b className="text-[15px]">“{preview}”</b>
       <div className="mt-1 text-[12px] text-sub">{kind === 'team' ? 'Everyone can back a side. Right picks get points after the scorecard is in.' : f.open && !f.double ? 'Any member can accept it before the match starts. You win if this comes true; they win if it doesn\'t.' : `${nice(o.members.find(x => x.id === f.vs)?.name) || 'Your opponent'} must accept before the match starts. You win if this comes true; they win if it doesn't.${f.double ? ' Worth double points.' : ''}`} Closes at the start of the match{m ? ` (${left(m.starts_at)})` : ''}.</div></div>}
     {err && <p className="text-[13px] text-red">{err}</p>}
+    {!preview && <p className="text-center text-[12px] text-mute">Fill in the steps above to see your challenge here.</p>}
+    {preview && kind !== 'team' && !f.vs && !f.open && !f.double && <p className="text-center text-[12px] text-mute">Pick who you challenge in step 3 (or tick "Anyone can accept").</p>}
     <button className="btn-gold w-full" disabled={busy || !preview || (kind !== 'team' && !f.vs && !f.open && !f.double)} onClick={publish}>{busy && <Loader2 size={16} className="animate-spin" />}🔥 Publish challenge</button>
   </div>;
 }
@@ -270,7 +286,7 @@ function Rivals() {
 }
 
 function Rules() {
-  return <div className="space-y-3"><AlertPrefs /><div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
+  return <div className="space-y-3"><div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
     <h3 className="text-[16px] font-bold">📘 Challenge Arena guidelines</h3>
     <p>🤝 It's friendly cricket banter. Tease the game, never the person. No abuse, insults about family, religion or region, and no spam. Bad words are blocked, and admins can remove messages and pause members.</p>
     <p>⚔️ A challenge to a member starts only when they <b>accept</b> it. You can cancel your own challenge until it is accepted. Everything closes when the match starts.</p>
@@ -280,6 +296,7 @@ function Rules() {
     <p>🎯 <b>Open challenges</b>: post a challenge without picking anyone — the first member to accept becomes your opponent. 🎲 <b>Double or nothing</b>: lost a challenge? Ask the same member for a rematch worth double points (once per challenge; they must accept).</p>
     <p>👑 <b>Monthly season</b>: the table starts again every month; the top member is crowned Arena champion. 🛡️ <b>Fan wars</b> adds up members' points by team. 📊 Polls, 🏏 stickers and 🔕 mute are in the chat.</p>
     <p>🚩 See something wrong? Tap the flag on a message to report it to the admins.</p>
+    <p>🔔 Choose which Arena alerts you get under <b>👤 Me</b>.</p>
   </div></div>;
 }
 
@@ -380,7 +397,7 @@ function Tour({ go }: { go: (t: Tab) => void }) {
   const done = () => { try { localStorage.setItem(K, '1'); } catch { /* */ } setShow(false); };
   const steps: [string, string, string, Tab][] = [['💬', 'Chat', 'Talk cricket in the general room, match rooms and your team room.', 'chat'],
     ['⚔️', 'Challenge', 'Pick a real S09 match and make a call — another member accepts or anyone can take an open one.', 'create'],
-    ['❤️', 'Back a side', 'Support the side you agree with, vote on the daily pick and climb the monthly table.', 'feed']];
+    ['❤️', 'Back a side', 'Support the side you agree with, vote on the daily pick and climb the monthly table.', 'board']];
   return <div className="card border-gold/50 bg-gold/5 p-3.5">
     <div className="flex items-start justify-between gap-2"><b>👋 New here? The Arena in 3 steps</b><button className="text-[12px] text-mute" onClick={done}>Skip</button></div>
     <div className="mt-2 grid gap-2 sm:grid-cols-3">{steps.map(([ic, h, d, t], i) => <button key={h} onClick={() => go(t)} className="rounded-xl bg-card2 p-2.5 text-left"><div className="text-[13.5px] font-bold">{i + 1}. {ic} {h}</div><div className="mt-0.5 text-[12px] text-mute">{d}</div></button>)}</div>

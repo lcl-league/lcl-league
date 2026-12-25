@@ -22,7 +22,7 @@ const NEWS: [string, Item[]][] = [
     ['🎉', 'Your year in LCL', 'On every player page: matches, runs, wickets, best score and more for the year — with a share poster.', '/players'],
     ['🎉', 'LCL 2026 Wrapped', 'The whole league\'s year: most runs, wickets, sixes, best innings, best new players and more — every list with a share poster.', '/wrapped'],
     ['🗳️', 'S09 Fan Awards', 'Vote for the best batter, bowler, all-rounder, captain, emerging player and your favourite — one vote each for linked members.', '/awards'],
-    ['🔔', 'Arena alert settings', 'Choose which Challenge Arena alerts you get (Arena → Rules).', '/arena?tab=rules'],
+    ['🔔', 'Arena alert settings', 'Choose which Challenge Arena alerts you get (Arena → Me).', '/arena?tab=me'],
     ['🎁', 'First-challenge gift', 'Throw or accept your first challenge and get 2 Gold for the shop.', '/arena?tab=create'],
     ['⚔️', 'Head-to-head in the Arena', 'See your record against another member on their player page, and challenge any player from his page.', '/players'],
   ]],
