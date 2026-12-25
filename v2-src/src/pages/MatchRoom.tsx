@@ -208,7 +208,7 @@ function Scorecards({ s, nm }: { s: MPState; nm: (k: string | null) => string })
 
 function Chat({ id, s }: { id: number; s: MPState }) {
   const x = s.match, mine = s.role.team, adm = s.role.admin;
-  const rooms = ['public', ...[x.team_a, x.team_b].filter((t: string) => adm || mine === t.toUpperCase())];
+  const rooms = ['public', ...(s.role.chat_team ? [s.role.chat_team] : [])];      // a team room is only for that team's own players
   const [room, setRoom] = useState('public'), [L, setL] = useState<any[]>([]), [txt, setTxt] = useState(''), [st, setSt] = useState<any>(null), [err, setErr] = useState('');
   const load = () => { mp.chat(id, room).then(r => setL(r || [])).catch(() => { }); mp.chatState(id).then(setSt).catch(() => { }); };
   useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [room, id]);

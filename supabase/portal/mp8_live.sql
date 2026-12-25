@@ -140,3 +140,9 @@ create or replace function public.mp_sides(m bigint) returns jsonb language sql 
      from jsonb_array_elements_text(coalesce(v -> 'members', case when v ->> 'uid' is not null then jsonb_build_array(v ->> 'uid') else '[]' end)) u))), '{}')
   from public.mp_matches x, jsonb_each(x.test_ctl) e(k, v) where x.id = m and public.is_admin() $$;
 revoke all on function public.mp_sides(bigint) from public, anon; grant execute on function public.mp_sides(bigint) to authenticated;
+
+create or replace function public.mp_chat_team(m bigint) returns text language sql stable security definer set search_path = public as $$
+  select case when x.test then (select k from jsonb_each(x.test_ctl) e(k, v) where v ->> 'uid' = auth.uid()::text or coalesce(v -> 'members', '[]') ? auth.uid()::text limit 1)
+              else (select upper(l.team) from public.lcl_player_links l where l.user_id = auth.uid() and l.status = 'approved' and upper(l.team) in (x.team_a, x.team_b) limit 1) end
+  from public.mp_matches x where x.id = m $$;
+revoke all on function public.mp_chat_team(bigint) from public, anon, authenticated;

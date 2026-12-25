@@ -7,7 +7,7 @@ const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Err
 const rpc = async <T,>(fn: string, a: any = {}) => ok<T>(await sb.rpc(fn, a));
 export type MPBall = { i: number; o: number; b: number; bat: string | null; bowl: string | null; bw: number | null; bt: number | null; r: number; x: number; w: boolean; k: string; fh: boolean; c: string; at: string };
 export type MPState = {
-  match: any; format: any; role: { admin: boolean; captain_of: string | null; team: string | null; player: string | null; controls?: string[]; test_team?: string | null; can_take?: string | null; acting?: string | null; following?: boolean };
+  match: any; format: any; role: { admin: boolean; captain_of: string | null; team: string | null; player: string | null; controls?: string[]; test_team?: string | null; can_take?: string | null; acting?: string | null; following?: boolean; chat_team?: string | null };
   xi: { team: string; slot: number; key: string; name: string; linked: boolean; active: boolean; came_by: string | null }[];
   changes: any[]; left: Record<string, { sub: number; impact: number }>;
   innings: { inns: number; bat_team: string; bowl_team: string; runs: number; wkts: number; balls: number; extras: number; batter: string | null; free_hit: boolean; over_no: number; done: boolean }[];

@@ -214,7 +214,7 @@ begin
   if p_room = 'public' then
     if not (st ->> 'public')::boolean then raise exception '%', coalesce(st ->> 'why', 'The match room is closed.'); end if;
   elsif p_room in (upper(x.team_a), upper(x.team_b)) then
-    if my is distinct from p_room and not public.is_admin() then raise exception 'This room is only for % players.', initcap(p_room); end if;
+    if public.mp_chat_team(m) is distinct from upper(p_room) then raise exception 'This room is only for % players.', initcap(p_room); end if;
   else raise exception 'Unknown room.'; end if;
   insert into public.mp_chat (match_id, room, user_id, body) values (m, p_room, auth.uid(), b);
 end $$;
@@ -224,7 +224,7 @@ declare x public.mp_matches; my text := (select upper(team) from public.lcl_play
 begin
   if not public.mp_open() then return null; end if;
   select * into x from public.mp_matches where id = m;
-  if p_room <> 'public' and my is distinct from p_room and not public.is_admin() then raise exception 'This room is only for % players.', initcap(p_room); end if;
+  if p_room <> 'public' and public.mp_chat_team(m) is distinct from upper(p_room) then raise exception 'This room is only for % players.', initcap(p_room); end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', public.arena_name(user_id), 'mine', user_id = auth.uid(), 'body', body, 'at', at) order by id)
     from (select * from public.mp_chat where match_id = m and room = p_room and id > coalesce(p_after, 0) order by id desc limit 100) z), '[]');
 end $$;

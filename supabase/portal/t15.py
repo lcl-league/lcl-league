@@ -1,0 +1,21 @@
+exec(open('t4.py').read().split("run('solo'")[0])
+U=lambda k: one("select user_id::text from lcl_player_links where player_key=%s",(k,))
+def tryit(l,s,a,ok):
+    try: sql(s,a); print(('✓ ' if ok else '✗ BAD ')+l)
+    except Exception as e: print(('✓ ' if not ok else '✗ BAD ')+l+' — '+str(e).split('\n')[0])
+# real match: an admin who is not in either team
+sql("update mp_settings set audience='linked'")
+as_(A); m=one("select mp_create(%s)",(json.dumps({'title':'Chat','team_a':'TEAM X','team_b':'TEAM Y','start_at':'2020-01-01T00:00:00Z','test':False}),))
+as_(A); tryit('admin (not a player) cannot read TEAM X chat', "select mp_chat_get(%s,'TEAM X',0)", (m,), False)
+tryit('admin (not a player) cannot write TEAM X chat', "select mp_chat_send(%s,'TEAM X','hi')", (m,), False)
+tryit('admin can write the public room', "select mp_chat_send(%s,'public','hello all')", (m,), True)
+as_(U('tx2')); tryit('TEAM X player writes TEAM X chat', "select mp_chat_send(%s,'TEAM X','plan: bowl tx3 first')", (m,), True)
+as_(U('ty2')); tryit('TEAM Y player cannot read TEAM X chat', "select mp_chat_get(%s,'TEAM X',0)", (m,), False)
+# test match (admin v admin): each admin only sees his side
+sql("update mp_settings set audience='admins'")
+as_(A); m2=one("select mp_create(%s)",(json.dumps({'title':'Chat2','team_a':'TEAM X','team_b':'TEAM Y','start_at':'2099-01-01T00:00:00Z','test':True,'mode':'split','squads':P}),))
+as_(B); sql("select mp_join(%s)",(m2,))
+as_(A); tryit('admin A (Team X) writes Team X chat', "select mp_chat_send(%s,'TEAM X','ours')", (m2,), True)
+tryit('admin A cannot read Team Y chat', "select mp_chat_get(%s,'TEAM Y',0)", (m2,), False)
+as_(B); tryit('admin B (Team Y) cannot read Team X chat', "select mp_chat_get(%s,'TEAM X',0)", (m2,), False)
+print('roles → A:', (as_(A), one("select mp_get(%s)",(m2,))['role']['chat_team'])[1], '| B:', (as_(B), one("select mp_get(%s)",(m2,))['role']['chat_team'])[1])

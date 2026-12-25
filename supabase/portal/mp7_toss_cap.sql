@@ -70,6 +70,7 @@ begin
                        when public.mp_cap(x.team_a) = auth.uid() or (x.acting ->> x.team_a)::uuid = auth.uid() then x.team_a
                        when public.mp_cap(x.team_b) = auth.uid() or (x.acting ->> x.team_b)::uuid = auth.uid() then x.team_b end,
     'acting', (select k from jsonb_each_text(x.acting) e(k, v) where v::uuid = auth.uid() limit 1),
+    'chat_team', public.mp_chat_team(m),
     'following', exists (select 1 from public.mp_follow where match_id = m and user_id = auth.uid()),
     'can_take', case when mine in (x.team_a, x.team_b) and public.mp_can_take(m, mine) then mine end,
     'controls', coalesce((select jsonb_agg(player_key) from public.mp_xi where match_id = m and user_id = auth.uid() and active), '[]'),
