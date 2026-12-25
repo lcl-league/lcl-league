@@ -25,7 +25,14 @@ begin
     select * into r from public.mp_innings where match_id = x.id and inns = x.inns; select * into o from public.mp_overs where match_id = x.id and inns = x.inns and over_no = r.over_no;
     continue when o.called_at is null or now() < o.called_at + lim;
     -- the time is up for this step
-    if o.status in ('name_bowler', 'bowl') then           -- rule 6.1: bowler missing → runs awarded under the captain's name, then a Free Hit
+    if o.fh_extra and o.status in ('bowl', 'bat') then       -- the Free Hit ball: bowler missing → 6 runs; batter missing → dot ball (can't be out)
+      update public.mp_overs set ball_next = 8 where match_id = x.id and inns = x.inns and over_no = r.over_no;
+      if o.status = 'bowl' then perform public.mp_ball(x.id, x.inns, r.over_no, 7, r.batter, o.bowler, null, null, 0, 6, false, 'penalty', true);
+        update public.mp_balls set comm = '🟢 FREE HIT ball — ' || public.mp_pname(x.id, o.bowler) || ' missed the bowling time: 6 runs awarded' where id = (select max(id) from public.mp_balls where match_id = x.id);
+      else perform public.mp_ball(x.id, x.inns, r.over_no, 7, r.batter, o.bowler, o.bowl_digits::int, null, 0, 0, false, 'fhrun', true);
+        update public.mp_balls set comm = '🟢 FREE HIT ball — ' || public.mp_pname(x.id, r.batter) || ' missed the batting time: dot ball (can''t be out on a Free Hit)' where id = (select max(id) from public.mp_balls where match_id = x.id); end if;
+      perform public.mp_advance(x.id);
+    elsif o.status in ('name_bowler', 'bowl') then           -- rule 6.1: bowler missing → runs awarded under the captain's name, then a Free Hit
       cap := coalesce(public.mp_capkey(r.bowl_team), o.bowler, 'captain');
       pen := case when r.over_no = 1 or r.over_no = f.overs then 6 * 6
                   else coalesce((select max(runs) from public.mp_overs where match_id = x.id and status = 'done' and not penalty), 6 * 6) end;
@@ -151,7 +158,7 @@ begin
                                x.team_b, jsonb_build_object('sub', f.subs - (select count(*) from public.mp_changes where match_id = m and team = x.team_b and kind = 'sub' and counted), 'impact', f.impacts - (select count(*) from public.mp_changes where match_id = m and team = x.team_b and kind = 'impact' and counted))),
     'innings', coalesce((select jsonb_agg(to_jsonb(i) order by inns) from public.mp_innings i where match_id = m), '[]'),
     'now', case when o.match_id is not null then jsonb_build_object('over', o.over_no, 'status', o.status, 'bowler', o.bowler, 'ball_next', o.ball_next, 'called_at', o.called_at,
-       'deadline', o.called_at + public.mp_limit(m), 'bowled', o.bowl_digits is not null, 'changes', o.changes, 'bat_changes', r.bat_changes, 'bat_blocked', r.bat_blocked, 'powerplay', o.over_no = any (f.pp_overs), 'batter', r.batter, 'free_hit', r.free_hit,
+       'deadline', o.called_at + public.mp_limit(m), 'bowled', o.bowl_digits is not null, 'changes', o.changes, 'bat_changes', r.bat_changes, 'bat_blocked', r.bat_blocked, 'powerplay', o.over_no = any (f.pp_overs), 'batter', r.batter, 'free_hit', r.free_hit or o.fh_extra, 'fh_extra', o.fh_extra,
        'my_over', case when o.bowl_digits is not null and public.mp_uid(m, o.bowler) = auth.uid() then o.bowl_digits end) end,
     'bowler_overs', coalesce((select jsonb_object_agg(bowler, n) from (select bowler, count(*) n from public.mp_overs where match_id = m and inns = x.inns and bowler is not null and not penalty and status = 'done' group by bowler) z), '{}'),
     'out', coalesce((select jsonb_agg(distinct batter) from public.mp_balls where match_id = m and inns = x.inns and wicket), '[]'),

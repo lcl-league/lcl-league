@@ -83,9 +83,9 @@ function Room({ id }: { id: number }) {
     </div></div>
     {x.test && <WhoPlays s={s} id={id} act={act} busy={busy} />}
     {x.status === 'hold' && <div className="card border-gold/60 p-3 text-[13.5px]">⏸️ <b>Match on hold</b>{x.hold?.name ? ` by ${nice(x.hold.name)}` : ''}: {x.hold?.reason || 'no reason given'}. {x.test ? 'The automatic umpire checks it and resumes play in 30 seconds.' : 'An admin will sort it out and resume.'}</div>}
-    {s.now && x.status === 'live' && <div className="card p-3 text-center"><div className="text-[12px] text-mute">Over {s.now.over}{s.now.powerplay ? ' · ⚡ Powerplay' : ''} · ball {Math.min(6, s.now.ball_next)}{s.now.free_hit ? ' · 🟢 FREE HIT' : ''}</div>
+    {s.now && x.status === 'live' && <div className="card p-3 text-center"><div className="text-[12px] text-mute">Over {s.now.over}{s.now.powerplay ? ' · ⚡ Powerplay' : ''} · {s.now.fh_extra ? 'extra ball after a no-ball over' : 'ball ' + Math.min(6, s.now.ball_next)}{s.now.free_hit ? ' · 🟢 FREE HIT' : ''}</div>
       <div className={`score text-[34px] ${left < 60 ? 'text-red' : 'text-gold'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div><div className="text-[11.5px] text-mute">{call} · {({ name_bowler: 'bowling captain names the bowler', bowl: `${nm(s.now.bowler)} to bowl`, name_batter: 'batting captain names the batter', bat: `${nm(s.now.batter)} to bat` } as any)[s.now.status]}</div>
-      <OverBalls balls={s.balls.filter(b => b.i === x.inns && b.o === s.now!.over && b.b > 0)} /></div>}
+      <OverBalls fh={s.now.fh_extra} balls={s.balls.filter(b => b.i === x.inns && b.o === s.now!.over && b.b > 0)} /></div>}
     <Actions {...P} />
     {net && <p className="text-center text-[12px] text-mute">📶 Reconnecting… (your phone lost the connection for a moment)</p>}
     {err && <p className="card p-3 text-[13px] text-red">{/fetch/i.test(err) ? 'No connection — please try again.' : err}</p>}
@@ -97,9 +97,10 @@ function Room({ id }: { id: number }) {
   </div>;
 }
 
-function OverBalls({ balls }: { balls: MPBall[] }) {
-  return <div className="mt-2 flex justify-center gap-1.5">{Array.from({ length: 6 }, (_, i) => { const b = balls.find(z => z.b === i + 1);
-    return <span key={i} className={`grid h-8 w-8 place-items-center rounded-full text-[13px] font-bold ${!b ? 'border border-dashed border-line text-mute' : b.w ? 'bg-red text-white' : b.k === 'penalty' ? 'bg-gold text-deep' : b.r >= 4 ? 'bg-gold/80 text-deep' : 'bg-card2'}`}>{!b ? '' : b.w ? 'W' : b.k === 'penalty' ? '+' + b.x : b.k === 'noball' ? b.r + 'nb' : b.r}</span>; })}</div>;
+function OverBalls({ balls, fh = false }: { balls: MPBall[]; fh?: boolean }) {
+  const n = balls.some(z => z.b === 7) || fh ? 7 : 6;
+  return <div className="mt-2 flex justify-center gap-1.5">{Array.from({ length: n }, (_, i) => { const b = balls.find(z => z.b === i + 1);
+    return <span key={i} className={`grid h-8 w-8 place-items-center rounded-full text-[13px] font-bold ${!b ? 'border border-dashed border-line text-mute' : b.w ? 'bg-red text-white' : b.k === 'penalty' ? 'bg-gold text-deep' : b.r >= 4 ? 'bg-gold/80 text-deep' : 'bg-card2'}`}>{!b ? (i === 6 ? 'FH' : '') : b.w ? 'W' : b.k === 'penalty' ? '+' + b.x : b.k === 'noball' ? b.r + 'nb' : b.r}</span>; })}</div>;
 }
 
 function Keypad({ n, label, tip, start = '', sendText = 'Send', keys = ['1', '2', '3', '4', '6'], onSend, onCancel, busy }: { n: number; keys?: string[]; label: string; tip?: string; start?: string; sendText?: string; onSend: (d: string) => void; onCancel?: () => void; busy: boolean }) {
@@ -122,10 +123,10 @@ function Keypad({ n, label, tip, start = '', sendText = 'Send', keys = ['1', '2'
 
 function MyOver({ now, id, act, busy }: any) {
   const [edit, setEdit] = useState(false);
-  if (edit) return <Keypad n={6} busy={busy} start={now.my_over} label="✏️ Change your over" sendText="Save" tip={now.powerplay ? POWER_TIP : NORMAL_TIP} onCancel={() => setEdit(false)} onSend={d => act(async () => { await mp.bowl(id, d); setEdit(false); })} />;
+  if (edit) return <Keypad n={now.my_over.length} busy={busy} start={now.my_over} label="✏️ Change your over" sendText="Save" tip={now.powerplay ? POWER_TIP : NORMAL_TIP} onCancel={() => setEdit(false)} onSend={d => act(async () => { await mp.bowl(id, d); setEdit(false); })} />;
   return <div className="space-y-2"><b className="block text-[14px]">🎯 Your over is in</b>
-    <div className="flex justify-center gap-1.5">{[...now.my_over].map((v: string, i: number) => <span key={i} className={`grid h-11 w-10 place-items-center rounded-xl text-[22px] font-black ${i < now.ball_next - 1 ? 'bg-card2 text-mute line-through' : 'bg-gold/80 text-deep'}`}>{v}</span>)}</div>
-    {now.ball_next === 1 ? <button className="btn-ghost w-full" onClick={() => setEdit(true)}>✏️ Change my over (until the first ball is played)</button> : <p className="text-center text-[12px] text-mute">Balls are being played — the over can't be changed now.</p>}</div>;
+    <div className="flex justify-center gap-1.5">{[...now.my_over].map((v: string, i: number) => <span key={i} className={`grid h-11 w-10 place-items-center rounded-xl text-[22px] font-black ${!now.fh_extra && i < now.ball_next - 1 ? 'bg-card2 text-mute line-through' : 'bg-gold/80 text-deep'}`}>{v}</span>)}</div>
+    {now.ball_next === 1 || (now.fh_extra && now.ball_next === 7) ? <button className="btn-ghost w-full" onClick={() => setEdit(true)}>✏️ Change my over (until the first ball is played)</button> : <p className="text-center text-[12px] text-mute">Balls are being played — the over can't be changed now.</p>}</div>;
 }
 const POWER_TIP = 'Powerplay over: use one digit twice and every other digit once (e.g. 6 6 2 3 4 1). If you break this, it is a no-ball over: the batter scores all his runs safely and gets a Free Hit.';
 const NORMAL_TIP = 'Use no digit more than twice. If you break this, it is a no-ball over: the batter scores all his runs safely and gets a Free Hit.';
@@ -148,9 +149,9 @@ function Actions({ s, id, act, busy, nm, inn, cap, adm }: any) {
     return <button key={p.key} className="btn-ghost justify-between" disabled={busy || used >= s.format.max_overs_bowler} onClick={() => act(() => mp.name(id, 'bowler', p.key))}><span className="truncate">{p.name}</span><span className="text-[11px] text-mute">{used}/{s.format.max_overs_bowler}{p.linked ? '' : ' · no account'}</span></button>; })}</div></>));
   if (!inn.batter && batCap && ['name_bowler', 'bowl', 'name_batter'].includes(now.status)) out.push(box(<><b className="text-[14px]">🏏 Name the batter</b><div className="grid grid-cols-2 gap-2">{active(inn.bat_team).filter((p: any) => !s.out.includes(p.key) && !(now.bat_blocked || []).includes(p.key)).map((p: any) =>
     <button key={p.key} className="btn-ghost" disabled={busy} onClick={() => act(() => mp.name(id, 'batter', p.key))}>{p.name}{p.linked ? '' : ' ·⚠'}</button>)}</div></>));
-  if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={6} busy={busy} label={`🎯 ${nm(now.bowler)} — bowl over ${now.over}${now.powerplay ? ' ⚡ Powerplay' : ''}`} tip={now.powerplay ? POWER_TIP : NORMAL_TIP} sendText="Bowl" onSend={d => act(() => mp.bowl(id, d))} />));
+  if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={now.fh_extra ? 1 : 6} busy={busy} label={now.fh_extra ? `🟢 ${nm(now.bowler)} — bowl the FREE HIT ball (1 digit)` : `🎯 ${nm(now.bowler)} — bowl over ${now.over}${now.powerplay ? ' ⚡ Powerplay' : ''}`} tip={now.fh_extra ? 'Your last over was a no-ball over, so you bowl one extra ball. It is a Free Hit: the batter can\'t be out on it.' : now.powerplay ? POWER_TIP : NORMAL_TIP} sendText="Bowl" onSend={d => act(() => mp.bowl(id, d))} />));
   if (['name_batter', 'bat'].includes(now.status) && mine(now.bowler) && now.my_over) out.push(box(<MyOver now={now} id={id} act={act} busy={busy} />));
-  if (now.status === 'bat' && mine(inn.batter)) out.push(box(<Keypad n={7 - now.ball_next} busy={busy} label={`🏏 ${nm(inn.batter)} — bat ${7 - now.ball_next} ball${now.ball_next === 6 ? '' : 's'}${now.free_hit ? ' · first ball is a FREE HIT 🟢' : ''}`} keys={['0', '1', '2', '3', '4', '6']} tip="Same digit as the bowler on a ball = out. Any other digit = that many runs. 0 = a safe dot ball (no run)." sendText="Bat" onSend={d => act(() => mp.bat(id, d))} />));
+  if (now.status === 'bat' && mine(inn.batter)) out.push(box(<Keypad n={now.fh_extra ? 1 : 7 - now.ball_next} busy={busy} label={now.fh_extra ? `🟢 ${nm(inn.batter)} — bat the FREE HIT ball (1 digit, you can't be out)` : `🏏 ${nm(inn.batter)} — bat ${7 - now.ball_next} ball${now.ball_next === 6 ? '' : 's'}${now.free_hit ? ' · first ball is a FREE HIT 🟢' : ''}`} keys={['0', '1', '2', '3', '4', '6']} tip="Same digit as the bowler on a ball = out. Any other digit = that many runs. 0 = a safe dot ball (no run)." sendText="Bat" onSend={d => act(() => mp.bat(id, d))} />));
   if (now.status === 'bowl' && bowlCap && now.changes < s.format.mention_changes) out.push(box(<ChangeName label={`🔁 Bowler not online? Change the bowler (${s.format.mention_changes - now.changes} left this over)`} options={active(inn.bowl_team).filter((p: any) => p.key !== now.bowler && (s.bowler_overs[p.key] || 0) < s.format.max_overs_bowler)} onPick={(k: string) => act(() => mp.rename(id, 'bowler', k))} busy={busy} />));
   if (now.status === 'bat' && batCap && now.bat_changes < s.format.mention_changes) out.push(box(<ChangeName label={`🔁 Batter not online? Change the batter (${s.format.mention_changes - now.bat_changes} left before the next wicket)`} options={active(inn.bat_team).filter((p: any) => p.key !== inn.batter && !s.out.includes(p.key) && !(now.bat_blocked || []).includes(p.key))} onPick={(k: string) => act(() => mp.rename(id, 'batter', k))} busy={busy} />));
   if (!out.length) out.push(<div className="card p-3 text-center text-[13px] text-mute">{x.test ? '🤖 ' : ''}Waiting for {now.status === 'bowl' ? nm(now.bowler) + ' to bowl' : now.status === 'bat' ? nm(inn.batter) + ' to bat' : now.status === 'name_bowler' ? 'the bowling captain' : 'the batting captain'}…</div>);
@@ -179,7 +180,7 @@ function Scorecards({ s, nm }: { s: MPState; nm: (k: string | null) => string })
     const B = s.balls.filter(b => b.i === i.inns && b.b > 0);
     const bat = new Map<string, { r: number; b: number; f: number; s: number; out: boolean }>(), bowl = new Map<string, { b: number; r: number; w: number }>();
     B.forEach(b => { if (b.bat && b.k !== 'penalty') { const z = bat.get(b.bat) || { r: 0, b: 0, f: 0, s: 0, out: false }; z.r += b.r; z.b++; if (b.r === 4) z.f++; if (b.r === 6) z.s++; if (b.w) z.out = true; bat.set(b.bat, z); }
-      if (b.bowl) { const z = bowl.get(b.bowl) || { b: 0, r: 0, w: 0 }; z.b += b.k === 'penalty' ? 6 : 1; z.r += b.r + b.x; if (b.w && b.k !== 'hitwicket') z.w++; bowl.set(b.bowl, z); } });
+      if (b.bowl) { const z = bowl.get(b.bowl) || { b: 0, r: 0, w: 0 }; z.b += b.b > 6 ? 0 : b.k === 'penalty' ? 6 : 1; z.r += b.r + b.x; if (b.w && b.k !== 'hitwicket') z.w++; bowl.set(b.bowl, z); } });
     return <div key={i.inns} className="card p-3 text-[12.5px]"><b className="block text-[14px]">{nice(i.bat_team)} {i.runs}/{i.wkts} ({overs(i.balls)})</b>
       <table className="mt-2 w-full"><thead className="text-mute"><tr><th className="text-left font-normal">Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody>{[...bat].map(([k, z]) => <tr key={k}><td>{nm(k)}{z.out ? '' : '*'}</td><td className="text-center font-bold">{z.r}</td><td className="text-center">{z.b}</td><td className="text-center">{z.f}</td><td className="text-center">{z.s}</td></tr>)}</tbody></table>
       <table className="mt-2 w-full"><thead className="text-mute"><tr><th className="text-left font-normal">Bowler</th><th>O</th><th>R</th><th>W</th></tr></thead><tbody>{[...bowl].map(([k, z]) => <tr key={k}><td>{nm(k)}</td><td className="text-center">{overs(z.b)}</td><td className="text-center">{z.r}</td><td className="text-center font-bold">{z.w}</td></tr>)}</tbody></table>

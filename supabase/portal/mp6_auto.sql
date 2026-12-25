@@ -55,9 +55,9 @@ begin
           order by (p.user_id is not null and r.over_no in (1, 5)) desc, (select count(*) from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.bowler = p.player_key) , random() limit 1;
         if k is not null then perform public.mp_name(m, 'bowler', k); did := 'bowler ' || k; end if;
       elsif o.status = 'bowl' and public.mp_botplayer(m, o.bowler) then
-        perform public.mp_bowl(m, public.mp_rand_bowl(r.over_no = any (f.pp_overs))); did := 'bowled';
+        perform public.mp_bowl(m, case when o.fh_extra then ((array[1, 2, 3, 4, 6])[1 + floor(random() * 5)::int])::text else public.mp_rand_bowl(r.over_no = any (f.pp_overs)) end); did := 'bowled';
       elsif o.status = 'bat' and public.mp_botplayer(m, r.batter) then
-        perform public.mp_bat(m, public.mp_rand_bat(7 - o.ball_next)); did := 'batted';
+        perform public.mp_bat(m, public.mp_rand_bat(case when o.fh_extra then 1 else 7 - o.ball_next end)); did := 'batted';
       end if;
     end if;
   end if;

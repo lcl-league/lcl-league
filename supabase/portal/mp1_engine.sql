@@ -44,7 +44,8 @@ create table if not exists public.mp_overs (
   called_at timestamptz, ball_next int not null default 1, runs int not null default 0, wkts int not null default 0, penalty boolean not null default false,
   changes int not null default 0, blocked text[] not null default '{}',
   primary key (match_id, inns, over_no));
-alter table public.mp_overs add column if not exists noball boolean not null default false;   -- the bowler broke the over's digit rule: no-ball over
+alter table public.mp_overs add column if not exists noball boolean not null default false;
+alter table public.mp_overs add column if not exists fh_extra boolean not null default false;   -- after a no-ball over: one extra ball, the Free Hit   -- the bowler broke the over's digit rule: no-ball over
 create table if not exists public.mp_balls (
   id bigint generated always as identity primary key, match_id bigint not null references public.mp_matches (id) on delete cascade,
   inns int not null, over_no int not null, ball int not null, batter text, bowler text, bowl_d int, bat_d int,
