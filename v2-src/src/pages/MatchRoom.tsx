@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { Pause, Play, Send } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { push } from '../lib/manage';
@@ -8,6 +9,7 @@ import { Empty, Loading, PageHead, Section, TeamBadge } from '../components/ui';
 import { mp, overs, type MPBall, type MPState } from '../lib/portal';
 
 // LCL Match Portal — admins only while testing (the database refuses everyone else too).
+const resultText = (t: string | null | undefined) => String(t || '').replace(/[A-Z][A-Z ]*[A-Z]/g, w => nice(w));
 const nice = (s: string | null | undefined) => String(s || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/ Lcl\b/g, '').replace(/Gaints/g, 'Giants');
 const STATUS: Record<string, string> = { scheduled: 'Scheduled', toss: 'Toss', xi: 'Playing VI', live: 'Live', hold: 'On hold', break: 'Innings break', done: 'Finished', abandoned: 'Abandoned' };
 
@@ -56,7 +58,7 @@ function RoomList() {
     <Section title="Test matches (scheduled, live and finished)">{L === null ? <Loading /> : !L.length ? <p className="text-[13px] text-mute">No test matches yet.</p> :
       <div className="card divide-y divide-line">{L.map(x => <Link key={x.id} to={`/match-room/${x.id}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-card2">
         <span className="min-w-0 flex-1"><b className="block truncate">{nice(x.team_a)} v {nice(x.team_b)}</b><span className="text-[12px] text-mute">{MODES.find(o => o.id === x.mode)?.title || x.title} · {new Date(x.start_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span>
-        <span className="text-[12px] font-semibold text-gold">{x.result?.text ? nice(x.result.text) : STATUS[x.status]}</span></Link>)}</div>}</Section>
+        <span className="text-[12px] font-semibold text-gold">{x.result?.text ? resultText(x.result.text) : STATUS[x.status]}</span></Link>)}</div>}</Section>
   </div>;
 }
 
@@ -66,6 +68,7 @@ function Room({ id }: { id: number }) {
   if (s?.match?.test && s.role.admin) auto.current = true;
   const load = () => (auto.current ? mp.auto(id).catch(() => null) : Promise.resolve(null)).then(() => mp.get(id)).then(x => { if (x) off.current = Date.parse(x.server_time) - Date.now(); setS(x); }).then(() => setNet(false)).catch(e => { if (/fetch|network|load failed/i.test(e.message)) setNet(true); else { setErr(e.message); setS(x => x === undefined ? null : x); } });
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [id]);
+  useEffect(() => { if (import.meta.env.VITE_TEST_AUTH !== '1') return; const f = () => load(); window.addEventListener('mp-demo', f); return () => window.removeEventListener('mp-demo', f); }, [id]);
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
   const [tab, setTab] = useState<RTab>('live');
   if (s === undefined) return <Loading />;
@@ -83,7 +86,7 @@ function Room({ id }: { id: number }) {
       <div className="mt-3 grid grid-cols-2 gap-3">{[x.team_a, x.team_b].map((t: string) => { const i = s.innings.find(z => z.bat_team === t);
         return <div key={t} className="text-center"><b className="block truncate text-[14px] text-white">{nice(t)}</b><div className="score text-[30px] text-gold">{i ? `${i.runs}/${i.wkts}` : '—'}</div><div className="text-[11px] text-white/60">{i ? `${overs(i.balls)} ov` : ''}{x.toss_winner === t ? ' · won toss' : ''}</div></div>; })}</div>
       {x.target && x.inns === 2 && x.status !== 'done' && inn && <p className="mt-2 text-center text-[13px] text-white">Target {x.target} · need <b>{Math.max(0, x.target - inn.runs)}</b> from {Math.max(0, s.format.overs * 6 - inn.balls)} balls</p>}
-      {x.result && <p className="mt-2 text-center text-[14px] font-bold text-gold">🏆 {nice(x.result.text)}</p>}
+      {x.result && <p className="mt-2 text-center text-[14px] font-bold text-gold">🏆 {resultText(x.result.text)}</p>}
     </div></div>
     {x.test && ['scheduled', 'toss', 'xi'].includes(x.status) && (x.mode === 'squad' ? <Sides s={s} id={id} act={act} busy={busy} /> : <WhoPlays s={s} id={id} act={act} busy={busy} />)}
     {x.status === 'hold' && <div className="card border-gold/60 p-3 text-[13.5px]">⏸️ <b>Match on hold</b>{x.hold?.name ? ` by ${nice(x.hold.name)}` : ''}: {x.hold?.reason || 'no reason given'}. {x.test ? 'The automatic umpire checks it and resumes play in 30 seconds.' : 'An admin will sort it out and resume.'}</div>}
@@ -363,7 +366,7 @@ function PopOut({ s, B }: any) {
   const w = useRef<any>(null); const [open, setOpen] = useState(false);
   const html = () => { const x = s.match, i = (t: string) => s.innings.find((z: any) => z.bat_team === t); const last = [...s.balls].reverse().find((b: any) => b.k !== 'note');
     const row = (t: string) => { const z = i(t); return `<div class="r"><b>${nice(t)}</b><span>${z ? z.runs + '/' + z.wkts + ' <small>(' + overs(z.balls) + ')</small>' : '—'}</span></div>`; };
-    return `<div class="w"><div class="h">🔴 LIVE · LCL match room</div>${row(x.team_a)}${row(x.team_b)}<div class="c">${x.result?.text ? '🏆 ' + nice(x.result.text) : (last?.c || 'Waiting for play…')}</div></div>`; };
+    return `<div class="w"><div class="h">🔴 LIVE · LCL match room</div>${row(x.team_a)}${row(x.team_b)}<div class="c">${x.result?.text ? '🏆 ' + resultText(x.result.text) : (last?.c || 'Waiting for play…')}</div></div>`; };
   useEffect(() => { if (w.current && !w.current.closed) w.current.document.body.innerHTML = html(); });
   if (!(window as any).documentPictureInPicture) return null;
   const go = async () => { if (open && w.current) { w.current.close(); return; }
@@ -388,11 +391,11 @@ function TurnBar({ s, cap, nm, left }: any) {
   }
   const [seen, setSeen] = useState(true);
   useEffect(() => { const el = document.getElementById('mr-act'); if (!el || !('IntersectionObserver' in window)) return;
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { rootMargin: '-80px 0px -20% 0px' }); io.observe(el); return () => io.disconnect(); }, []);
+    const io = new IntersectionObserver(([e]) => setSeen(e.intersectionRatio >= 0.4), { rootMargin: '-80px 0px 0px 0px', threshold: [0, 0.2, 0.4, 0.6, 1] }); io.observe(el); return () => io.disconnect(); }, []);
   if (!what || seen) return null;
-  return <button onClick={() => document.getElementById('mr-act')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+  return createPortal(<button onClick={() => document.getElementById('mr-act')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
     className="fixed inset-x-3 top-[68px] z-40 mx-auto flex max-w-[560px] items-center justify-between gap-2 rounded-2xl bg-gold px-4 py-2.5 text-left text-deep shadow-xl">
-    <b className="text-[14px]">🎯 Your turn: {what} ↑</b>{x.status === 'live' && <span className="score text-[18px]">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}</button>;
+    <b className="text-[14px]">🎯 Your turn: {what} ↑</b>{x.status === 'live' && <span className="score text-[18px]">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}</button>, document.body);   // on <body>: the page's animated wrapper would break position:fixed
 }
 // report a problem: everyone can write, the admins (umpires) read and decide
 function Umpire({ s, id, act, busy }: any) {

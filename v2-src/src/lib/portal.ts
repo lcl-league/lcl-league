@@ -1,6 +1,9 @@
 import { sb } from './supabase';
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
-const sample = async (m: number) => { const s: any = JSON.parse(JSON.stringify((m === 71 ? await import('./testdata/mp71.json') : await import('./testdata/mp69.json')).default)); s.server_time = new Date().toISOString(); s.role.controls = s.now ? [s.now.batter, s.now.bowler] : []; if (s.now) s.now.deadline = new Date(Date.now() + 100e3).toISOString(); return s; };
+// test build only: a recording can show any saved match state (window.__mpDemo)
+const demo = () => (TEST ? (window as any).__mpDemo : null);
+const sample = async (m: number) => {
+  if (demo()) { const d = JSON.parse(JSON.stringify(demo())); d.server_time = new Date().toISOString(); if (d.now) d.now.deadline = new Date(Date.now() + ((window as any).__mpLeft ?? 100) * 1000).toISOString(); return d; } const s: any = JSON.parse(JSON.stringify((m === 71 ? await import('./testdata/mp71.json') : await import('./testdata/mp69.json')).default)); s.server_time = new Date().toISOString(); s.role.controls = s.now ? [s.now.batter, s.now.bowler] : []; if (s.now) s.now.deadline = new Date(Date.now() + 100e3).toISOString(); return s; };
 
 // LCL Match Portal (supabase/portal/*.sql). Admins only while it is being tested.
 const ok = <T,>(r: { data: any; error: any }): T => { if (r.error) throw new Error(r.error.message); return r.data as T; };
@@ -25,7 +28,7 @@ export const mp = {
   teammates: (m: number) => rpc<{ key: string; name: string; captain: boolean }[]>('mp_teammates', { m }),
   follow: (m: number, on: boolean) => rpc<boolean>('mp_follow_set', { m, p_on: on }),
   report: (m: number, body: string) => rpc<number>('mp_report', { m, p_body: body }),
-  reports: (m: number) => TEST ? Promise.resolve([]) : rpc<{ id: number; name: string; mine: boolean; body: string; at: string; status: string; decision: string | null }[]>('mp_reports_get', { m }),
+  reports: (m: number) => TEST ? Promise.resolve((window as any).__mpReports || []) : rpc<{ id: number; name: string; mine: boolean; body: string; at: string; status: string; decision: string | null }[]>('mp_reports_get', { m }),
   decide: (id: number, text: string) => rpc('mp_decide', { p_id: id, p_decision: text }),
   sides: (m: number) => TEST ? Promise.resolve({}) : rpc<Record<string, { size: number; people: { name: string; captain: boolean; me: boolean; players: string[] }[] }>>('mp_sides', { m }),
   joinSide: (m: number, team: string) => rpc('mp_join_side', { m, p_team: team }),
@@ -39,8 +42,8 @@ export const mp = {
   change: (m: number, team: string, kind: 'sub' | 'impact', out: string, inn: string, name: string) => rpc('mp_change', { m, p_team: team, p_kind: kind, p_out: out, p_in: inn, p_in_name: name }),
   hold: (m: number, reason: string) => rpc('mp_hold', { m, p_reason: reason }),
   admin: (m: number, action: string, p: any = {}) => rpc('mp_admin', { m, p_action: action, p }),
-  chatState: async (m: number) => TEST ? { public: true, why: null } :  rpc<{ public: boolean; why: string | null } | null>('mp_chat_state', { m }),
-  chat: async (m: number, room: string, after = 0) => TEST ? [{ id: 1, name: 'VIPIN', mine: false, body: 'Good luck both teams!', at: new Date().toISOString() }] :  rpc<{ id: number; name: string; mine: boolean; body: string; at: string }[] | null>('mp_chat_get', { m, p_room: room, p_after: after }),
+  chatState: async (m: number) => TEST ? { public: true, why: null as string | null } :  rpc<{ public: boolean; why: string | null } | null>('mp_chat_state', { m }),
+  chat: async (m: number, room: string, after = 0) => TEST && (window as any).__mpChat ? (window as any).__mpChat[room] || [] : TEST ? [{ id: 1, name: 'VIPIN', mine: false, body: 'Good luck both teams!', at: new Date().toISOString() }] :  rpc<{ id: number; name: string; mine: boolean; body: string; at: string }[] | null>('mp_chat_get', { m, p_room: room, p_after: after }),
   say: (m: number, room: string, body: string) => rpc('mp_chat_send', { m, p_room: room, p_body: body }),
 };
 // the bowling pattern for an over, as the engine checks it
