@@ -1,0 +1,204 @@
+-- LCL Match Portal (part 2): match flow, timeouts, hold and admin controls.
+
+create or replace function public.mp_fmt(m bigint) returns public.mp_formats language sql stable security definer set search_path = public as $$
+  select f.* from public.mp_formats f join public.mp_matches x on x.format = f.code where x.id = m $$;
+create or replace function public.mp_limit(m bigint) returns interval language sql stable security definer set search_path = public as $$
+  select make_interval(mins => (select sum(x) from unnest((public.mp_fmt(m)).call_mins) x)::int) $$;
+revoke all on function public.mp_fmt(bigint) from public, anon, authenticated; revoke all on function public.mp_limit(bigint) from public, anon, authenticated;
+
+-- tell a player it's his turn (push), once per stage
+create or replace function public.mp_ping(m bigint, k text, what text) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := public.mp_uid(m, k); x public.mp_matches;
+begin
+  if u is null then return; end if; select * into x from public.mp_matches where id = m;
+  perform public.lcl_notify(u, 'website', '🏏 Your turn: ' || what, initcap(x.team_a) || ' v ' || initcap(x.team_b) || ' — enter it within ' || extract(epoch from public.mp_limit(m))::int / 60 || ' minutes.',
+    '#/match-room/' || m, 'mp:' || m || ':' || what || ':' || extract(epoch from now())::bigint / 30, 'high', true, 'match');
+end $$;
+revoke all on function public.mp_ping(bigint, text, text) from public, anon, authenticated;
+
+-- start an innings / an over
+create or replace function public.mp_new_over(m bigint, i int, ov int) returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.mp_overs (match_id, inns, over_no, status, called_at) values (m, i, ov, 'name_bowler', now()) on conflict do nothing;
+  update public.mp_innings set over_no = ov where match_id = m and inns = i;
+end $$;
+create or replace function public.mp_start_inns(m bigint, i int) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; bat text;
+begin
+  select * into x from public.mp_matches where id = m;
+  bat := case when i = 1 then x.bat_first else case when x.bat_first = x.team_a then x.team_b else x.team_a end end;
+  insert into public.mp_innings (match_id, inns, bat_team, bowl_team) values (m, i, bat, case when bat = x.team_a then x.team_b else x.team_a end) on conflict do nothing;
+  update public.mp_matches set status = 'live', inns = i, updated_at = now() where id = m;
+  perform public.mp_new_over(m, i, 1);
+end $$;
+revoke all on function public.mp_new_over(bigint, int, int) from public, anon, authenticated; revoke all on function public.mp_start_inns(bigint, int) from public, anon, authenticated;
+
+-- end of an innings or the match
+create or replace function public.mp_check_end(m bigint) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; f public.mp_formats := public.mp_fmt(m); r public.mp_innings; a public.mp_innings; res jsonb;
+begin
+  select * into x from public.mp_matches where id = m; select * into r from public.mp_innings where match_id = m and inns = x.inns;
+  if not (r.wkts >= f.wickets or r.over_no > f.overs or (x.inns = 2 and r.runs >= x.target)) then return; end if;
+  update public.mp_innings set done = true where match_id = m and inns = x.inns;
+  if x.inns = 1 then
+    update public.mp_matches set status = 'break', target = r.runs + 1, updated_at = now() where id = m;
+    return;
+  end if;
+  select * into a from public.mp_innings where match_id = m and inns = 1;
+  res := case when r.runs >= x.target then jsonb_build_object('winner', r.bat_team, 'text', r.bat_team || ' won by ' || (f.wickets - r.wkts) || ' wicket' || case when f.wickets - r.wkts = 1 then '' else 's' end, 'type', 'wickets')
+              when r.runs = a.runs then jsonb_build_object('winner', null, 'text', 'Match tied — Super Over to be arranged by the admins', 'type', 'tie')
+              else jsonb_build_object('winner', a.bat_team, 'text', a.bat_team || ' won by ' || (a.runs - r.runs) || ' run' || case when a.runs - r.runs = 1 then '' else 's' end, 'type', 'runs') end;
+  update public.mp_matches set status = 'done', result = res, done_at = now(), updated_at = now() where id = m;
+end $$;
+revoke all on function public.mp_check_end(bigint) from public, anon, authenticated;
+
+-- one ball goes on the board
+drop function if exists public.mp_ball(bigint, int, int, int, text, text, int, int, int, int, boolean, text, boolean);
+create or replace function public.mp_ball(m bigint, i int, ov int, b int, p_batter text, p_bowler text, bw int, bt int, p_runs int, p_extras int, wkt boolean, p_kind text, fh boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.mp_balls (match_id, inns, over_no, ball, batter, bowler, bowl_d, bat_d, runs, extras, wicket, kind, free_hit, comm)
+  values (m, i, ov, b, p_batter, p_bowler, bw, bt, p_runs, p_extras, wkt, p_kind, fh,
+    case p_kind when 'penalty' then 'Over ' || ov || ': ' || public.mp_pname(m, p_bowler) || '''s side missed the bowling time — ' || p_extras || ' runs awarded + Free Hit (rule 6.1)'
+              when 'hitwicket' then (ov - 1) || '.' || b || ' HIT WICKET — ' || public.mp_pname(m, p_batter) || ' did not bat in time'
+              else public.mp_comm(public.mp_pname(m, p_bowler), public.mp_pname(m, p_batter), bw, bt, p_runs, wkt, fh, ov, b) end);
+  update public.mp_innings n set runs = n.runs + p_runs + p_extras, extras = n.extras + p_extras, wkts = n.wkts + case when wkt then 1 else 0 end,
+    balls = n.balls + case when p_kind = 'penalty' then 0 else 1 end, batter = case when wkt then null else n.batter end where n.match_id = m and n.inns = i;
+  update public.mp_overs v set runs = v.runs + p_runs + p_extras, wkts = v.wkts + case when wkt then 1 else 0 end where v.match_id = m and v.inns = i and v.over_no = ov;
+end $$;
+revoke all on function public.mp_ball(bigint, int, int, int, text, text, int, int, int, int, boolean, text, boolean) from public, anon, authenticated;
+
+-- after a ball or an over: move the match on
+create or replace function public.mp_advance(m bigint) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats := public.mp_fmt(m);
+begin
+  select * into x from public.mp_matches where id = m; select * into r from public.mp_innings where match_id = m and inns = x.inns;
+  select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if r.wkts >= f.wickets or (x.inns = 2 and r.runs >= x.target) then
+    update public.mp_overs set status = 'done' where match_id = m and inns = x.inns and over_no = r.over_no;
+    perform public.mp_check_end(m); return;
+  end if;
+  if o.ball_next > 6 then
+    update public.mp_overs set status = 'done' where match_id = m and inns = x.inns and over_no = r.over_no;
+    if r.over_no + 1 > f.overs then update public.mp_innings set over_no = r.over_no + 1 where match_id = m and inns = x.inns; perform public.mp_check_end(m);
+    else perform public.mp_new_over(m, x.inns, r.over_no + 1); end if;
+    return;
+  end if;
+  -- balls left in this over: the batter's turn (or name a new batter after a wicket)
+  update public.mp_overs set status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+  if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat ' || (7 - o.ball_next) || ' ball' || case when o.ball_next = 6 then '' else 's' end); end if;
+end $$;
+revoke all on function public.mp_advance(bigint) from public, anon, authenticated;
+
+-- ───────── what members can do ─────────
+create or replace function public.mp_role(m bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare x public.mp_matches;
+begin
+  select * into x from public.mp_matches where id = m;
+  return jsonb_build_object('admin', public.is_admin(), 'captain_of', case when public.mp_cap(x.team_a) = auth.uid() then x.team_a when public.mp_cap(x.team_b) = auth.uid() then x.team_b end,
+    'team', (select upper(team) from public.lcl_player_links where user_id = auth.uid() and status = 'approved'),
+    'player', (select player_key from public.mp_xi where match_id = m and user_id = auth.uid() limit 1));
+end $$;
+revoke all on function public.mp_role(bigint) from public, anon, authenticated;
+
+-- toss winner's captain chooses
+create or replace function public.mp_toss_choose(m bigint, p_choice text) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches;
+begin
+  select * into x from public.mp_matches where id = m for update;
+  if x.status <> 'toss' or x.toss_winner is null then raise exception 'The toss is not waiting for a choice.'; end if;
+  if not (public.mp_cap(x.toss_winner) = auth.uid() or public.is_admin()) then raise exception 'Only the toss winner''s captain chooses.'; end if;
+  if p_choice not in ('bat', 'bowl') then raise exception 'Choose bat or bowl.'; end if;
+  update public.mp_matches set toss_choice = p_choice, bat_first = case when p_choice = 'bat' then toss_winner else case when toss_winner = team_a then team_b else team_a end end,
+    status = 'xi', updated_at = now() where id = m;
+end $$;
+grant execute on function public.mp_toss_choose(bigint, text) to authenticated;
+
+-- captain's Playing 7 (in batting order)
+create or replace function public.mp_set_xi(m bigint, p_team text, p jsonb) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; f public.mp_formats := public.mp_fmt(m); e jsonb; n int := 0;
+begin
+  select * into x from public.mp_matches where id = m for update;
+  if x.status not in ('xi', 'toss', 'scheduled') then raise exception 'The Playing XI is locked.'; end if;
+  if upper(p_team) not in (upper(x.team_a), upper(x.team_b)) then raise exception 'Not a team in this match.'; end if;
+  if not (public.mp_cap(p_team) = auth.uid() or public.is_admin()) then raise exception 'Only the captain submits the Playing XI.'; end if;
+  if jsonb_array_length(p) <> f.players then raise exception 'Pick exactly % players.', f.players; end if;
+  if (select count(distinct lower(v ->> 'key')) from jsonb_array_elements(p) v) <> f.players then raise exception 'A player is listed twice.'; end if;
+  delete from public.mp_xi where match_id = m and upper(team) = upper(p_team);
+  for e in select * from jsonb_array_elements(p) loop
+    n := n + 1;
+    insert into public.mp_xi (match_id, team, slot, player_key, player_name, user_id) values (m, upper(p_team), n, lower(e ->> 'key'), e ->> 'name',
+      (select user_id from public.lcl_player_links where player_key = lower(e ->> 'key') and status = 'approved' limit 1));
+  end loop;
+  if x.status = 'xi' and (select count(distinct team) from public.mp_xi where match_id = m) = 2 then perform public.mp_start_inns(m, 1); end if;
+end $$;
+grant execute on function public.mp_set_xi(bigint, text, jsonb) to authenticated;
+
+-- captain names the bowler for the over / the batter
+create or replace function public.mp_name(m bigint, p_role text, p_key text) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats := public.mp_fmt(m); k text := lower(p_key);
+begin
+  select * into x from public.mp_matches where id = m for update;
+  if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if p_role = 'bowler' then
+    if not (public.mp_cap(r.bowl_team) = auth.uid() or public.is_admin()) then raise exception 'Only the bowling captain names the bowler.'; end if;
+    if o.status <> 'name_bowler' then raise exception 'Not the time to name a bowler.'; end if;
+    if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bowl_team) and player_key = k) then raise exception 'Pick a bowler from your Playing XI.'; end if;
+    if (select count(*) from public.mp_overs where match_id = m and inns = x.inns and bowler = k and not penalty and over_no <> r.over_no) >= f.max_overs_bowler then raise exception 'That bowler has bowled his % overs.', f.max_overs_bowler; end if;
+    update public.mp_overs set bowler = k, status = 'bowl', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+    perform public.mp_ping(m, k, 'bowl over ' || r.over_no);
+  elsif p_role = 'batter' then
+    if not (public.mp_cap(r.bat_team) = auth.uid() or public.is_admin()) then raise exception 'Only the batting captain names the batter.'; end if;
+    if r.batter is not null then raise exception 'There is already a batter in.'; end if;
+    if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bat_team) and player_key = k) then raise exception 'Pick a batter from your Playing XI.'; end if;
+    if exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and batter = k and wicket) then raise exception 'That batter is already out.'; end if;
+    update public.mp_innings set batter = k where match_id = m and inns = x.inns;
+    if o.status = 'name_batter' then update public.mp_overs set status = 'bat', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+      perform public.mp_ping(m, k, 'bat'); end if;
+  else raise exception 'Name a batter or a bowler.'; end if;
+end $$;
+grant execute on function public.mp_name(bigint, text, text) to authenticated;
+
+-- the bowler enters his over (only he can, from his own account); stays secret
+create or replace function public.mp_bowl(m bigint, p_digits text) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; e text; d text := regexp_replace(coalesce(p_digits, ''), '\s', '', 'g');
+begin
+  select * into x from public.mp_matches where id = m for update;
+  if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if o.status <> 'bowl' then raise exception 'It is not time to bowl.'; end if;
+  if public.mp_uid(m, o.bowler) is distinct from auth.uid() then raise exception 'Only % can bowl this over.', public.mp_pname(m, o.bowler); end if;
+  e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no); if e is not null then raise exception '%', e; end if;
+  update public.mp_overs set bowl_digits = d, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+  if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
+end $$;
+grant execute on function public.mp_bowl(bigint, text) to authenticated;
+
+-- the batter enters his digits for the balls left in the over (only he can)
+create or replace function public.mp_bat(m bigint, p_digits text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; e text; d text := regexp_replace(coalesce(p_digits, ''), '\s', '', 'g');
+  n int; i int; bw int; bt int; fh boolean; out boolean := false; got int := 0;
+begin
+  select * into x from public.mp_matches where id = m for update;
+  if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if o.status <> 'bat' then raise exception 'It is not time to bat.'; end if;
+  if public.mp_uid(m, r.batter) is distinct from auth.uid() then raise exception 'Only % can bat now.', public.mp_pname(m, r.batter); end if;
+  n := 7 - o.ball_next;
+  e := public.mp_check_bat(public.mp_fmt(m), d, n); if e is not null then raise exception '%', e; end if;
+  for i in 0 .. n - 1 loop
+    bw := substr(o.bowl_digits, o.ball_next + i, 1)::int; bt := substr(d, i + 1, 1)::int;
+    select free_hit into fh from public.mp_innings where match_id = m and inns = x.inns;
+    update public.mp_innings set free_hit = false where match_id = m and inns = x.inns;
+    update public.mp_overs set ball_next = ball_next + 1 where match_id = m and inns = x.inns and over_no = r.over_no;
+    if bw = bt and not fh then
+      perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, 0, 0, true, 'wicket', false); out := true; exit;
+    elsif bw = bt then perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, 0, 0, false, 'freehit', true);
+    else perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, bt, 0, false, 'run', fh); got := got + bt; end if;
+    if x.inns = 2 and (select runs from public.mp_innings where match_id = m and inns = 2) >= x.target then exit; end if;
+  end loop;
+  perform public.mp_advance(m);
+  return jsonb_build_object('runs', got, 'out', out);
+end $$;
+grant execute on function public.mp_bat(bigint, text) to authenticated;

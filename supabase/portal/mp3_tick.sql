@@ -1,0 +1,183 @@
+-- LCL Match Portal (part 3): the clock (toss, calls, timeouts), hold & admin tools, reading a match, chat.
+
+-- every minute: toss at the start time, and every 2 + 1 + 1 minute call
+create or replace function public.mp_tick() returns text language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats; lim interval; pen int; cap text; nb text; n int := 0;
+begin
+  for x in select * from public.mp_matches where status in ('scheduled', 'toss', 'xi', 'live', 'break') for update skip locked loop
+    f := public.mp_fmt(x.id); lim := public.mp_limit(x.id);
+    if x.status = 'scheduled' and now() >= x.start_at then          -- coin toss by the website
+      update public.mp_matches set status = 'toss', toss_winner = case when random() < 0.5 then team_a else team_b end, updated_at = now() where id = x.id returning * into x;
+      perform public.lcl_notify(public.mp_cap(x.toss_winner), 'website', '🪙 You won the toss!', 'Choose to bat or bowl within ' || extract(epoch from lim)::int / 60 || ' minutes.', '#/match-room/' || x.id, 'mp-toss:' || x.id, 'high', true, 'match');
+      n := n + 1; continue;
+    end if;
+    if x.status = 'toss' and now() > x.updated_at + lim then perform public.mp_toss_default(x.id); n := n + 1; continue; end if;
+    if x.status = 'xi' and now() > x.start_at + interval '14 minutes' + lim then          -- rule 2.2.2: Playing XI within 14 minutes of the toss
+      update public.mp_matches set status = 'hold', hold = jsonb_build_object('by', null, 'reason', 'Playing XI not submitted in time', 'at', now(), 'prev', 'xi') where id = x.id;
+      n := n + 1; continue;
+    end if;
+    if x.status = 'break' and now() > x.updated_at + interval '5 minutes' then perform public.mp_start_inns(x.id, 2); n := n + 1; continue; end if;
+    if x.status <> 'live' then continue; end if;
+    select * into r from public.mp_innings where match_id = x.id and inns = x.inns; select * into o from public.mp_overs where match_id = x.id and inns = x.inns and over_no = r.over_no;
+    continue when o.called_at is null or now() < o.called_at + lim;
+    -- the time is up for this step
+    if o.status in ('name_bowler', 'bowl') then           -- rule 6.1: bowler missing → runs awarded under the captain's name, then a Free Hit
+      cap := coalesce(public.mp_capkey(r.bowl_team), o.bowler, 'captain');
+      pen := case when r.over_no = 1 or r.over_no = f.overs then 6 * 6
+                  else coalesce((select max(runs) from public.mp_overs where match_id = x.id and status = 'done' and not penalty), 6 * 6) end;
+      update public.mp_overs set bowler = cap, penalty = true, ball_next = 7 where match_id = x.id and inns = x.inns and over_no = r.over_no;
+      perform public.mp_ball(x.id, x.inns, r.over_no, 6, r.batter, cap, null, null, 0, pen, false, 'penalty', false);
+      update public.mp_innings set free_hit = f.free_hit, balls = balls + 6 where match_id = x.id and inns = x.inns;
+      perform public.mp_advance(x.id);
+    elsif o.status = 'name_batter' then                   -- rule 3.1: captain silent → next name in the batting line-up
+      select player_key into nb from public.mp_xi p where p.match_id = x.id and p.team = upper(r.bat_team)
+        and not exists (select 1 from public.mp_balls b where b.match_id = x.id and b.inns = x.inns and b.batter = p.player_key and b.wicket) order by slot limit 1;
+      update public.mp_innings set batter = nb where match_id = x.id and inns = x.inns;
+      update public.mp_overs set status = 'bat', called_at = now() where match_id = x.id and inns = x.inns and over_no = r.over_no;
+      perform public.mp_ping(x.id, nb, 'bat');
+    elsif o.status = 'bat' then                           -- rule 3.2: batter missing → Hit Wicket on the next ball
+      update public.mp_overs set ball_next = ball_next + 1 where match_id = x.id and inns = x.inns and over_no = r.over_no;
+      update public.mp_innings set free_hit = false where match_id = x.id and inns = x.inns;
+      perform public.mp_ball(x.id, x.inns, r.over_no, o.ball_next, r.batter, o.bowler, substr(o.bowl_digits, o.ball_next, 1)::int, null, 0, 0, true, 'hitwicket', false);
+      perform public.mp_advance(x.id);
+    end if;
+    n := n + 1;
+  end loop;
+  return n || ' step(s)';
+end $$;
+revoke all on function public.mp_tick() from public, anon, authenticated;
+
+create or replace function public.mp_toss_default(m bigint) returns void language plpgsql security definer set search_path = public as $$
+begin  -- toss winner silent: they bat first
+  update public.mp_matches set toss_choice = 'bat', bat_first = toss_winner, status = 'xi', updated_at = now() where id = m and status = 'toss';
+end $$;
+revoke all on function public.mp_toss_default(bigint) from public, anon, authenticated;
+select cron.unschedule('lcl-match-portal') where exists (select 1 from cron.job where jobname = 'lcl-match-portal');
+select cron.schedule('lcl-match-portal', '* * * * *', 'select public.mp_tick()');
+
+-- ───────── Hold: either captain (or an admin) stops the clock; an admin sorts it out ─────────
+create or replace function public.mp_hold(m bigint, p_reason text) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; a uuid;
+begin
+  select * into x from public.mp_matches where id = m for update;
+  if x.status not in ('toss', 'xi', 'live', 'break') then raise exception 'This match can''t be put on hold now.'; end if;
+  if not (public.is_admin() or public.mp_cap(x.team_a) = auth.uid() or public.mp_cap(x.team_b) = auth.uid()) then raise exception 'Only a captain or an admin can hold the match.'; end if;
+  update public.mp_matches set status = 'hold', hold = jsonb_build_object('by', auth.uid(), 'name', public.arena_name(auth.uid()), 'reason', left(coalesce(p_reason, ''), 300), 'at', now(), 'prev', x.status), updated_at = now() where id = m;
+  for a in select id from public.profiles where role::text = 'admin' and not coalesce(blocked, false) loop
+    perform public.lcl_notify(a, 'website', '⏸️ Match on hold: ' || initcap(x.team_a) || ' v ' || initcap(x.team_b), coalesce(public.arena_name(auth.uid()), 'A captain') || ': ' || left(coalesce(p_reason, 'no reason given'), 200),
+      '#/match-room/' || m, 'mp-hold:' || m || ':' || extract(epoch from now())::bigint, 'high', true, 'admin');
+  end loop;
+end $$;
+grant execute on function public.mp_hold(bigint, text) to authenticated;
+
+-- admin (umpire) tools
+create or replace function public.mp_admin(m bigint, p_action text, p jsonb default '{}') returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; gap interval;
+begin
+  if not public.is_admin() then raise exception 'Admins only.'; end if;
+  select * into x from public.mp_matches where id = m for update;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns;
+  if p_action = 'resume' then
+    if x.status <> 'hold' then raise exception 'The match is not on hold.'; end if;
+    gap := now() - (x.hold ->> 'at')::timestamptz;
+    update public.mp_overs set called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;   -- a fresh full call after a hold
+    update public.mp_matches set status = x.hold ->> 'prev', hold = null, updated_at = now() where id = m;
+  elsif p_action = 'rebowl' then          -- clear the current over (balls played in it are removed) and call the bowler again
+    delete from public.mp_balls where match_id = m and inns = x.inns and over_no = r.over_no;
+    update public.mp_innings i set runs = coalesce((select sum(runs + extras) from public.mp_balls b where b.match_id = m and b.inns = x.inns), 0),
+      extras = coalesce((select sum(extras) from public.mp_balls b where b.match_id = m and b.inns = x.inns), 0),
+      wkts = (select count(*) from public.mp_balls b where b.match_id = m and b.inns = x.inns and wicket),
+      balls = (select count(*) from public.mp_balls b where b.match_id = m and b.inns = x.inns and kind <> 'penalty') + 6 * (select count(*) from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.penalty and v.over_no <> r.over_no)
+      where match_id = m and inns = x.inns;
+    update public.mp_overs set bowler = case when coalesce((p ->> 'keep_bowler')::boolean, true) then bowler end, bowl_digits = null, ball_next = 1, runs = 0, wkts = 0, penalty = false,
+      status = case when coalesce((p ->> 'keep_bowler')::boolean, true) and bowler is not null then 'bowl' else 'name_bowler' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+  elsif p_action = 'award' then           -- runs to the batting side (or minus, to correct)
+    insert into public.mp_balls (match_id, inns, over_no, ball, extras, kind, comm) values (m, x.inns, r.over_no, 0, (p ->> 'runs')::int, 'award', '🧑‍⚖️ Admin: ' || (p ->> 'runs') || ' run(s) — ' || coalesce(p ->> 'note', ''));
+    update public.mp_innings set runs = runs + (p ->> 'runs')::int, extras = extras + (p ->> 'runs')::int where match_id = m and inns = x.inns;
+  elsif p_action = 'set_batter' then update public.mp_innings set batter = lower(p ->> 'key') where match_id = m and inns = x.inns;
+  elsif p_action = 'end_innings' then update public.mp_innings set over_no = (public.mp_fmt(m)).overs + 1 where match_id = m and inns = x.inns; perform public.mp_check_end(m);
+  elsif p_action = 'abandon' then update public.mp_matches set status = 'abandoned', result = jsonb_build_object('winner', null, 'text', coalesce(p ->> 'note', 'Match abandoned'), 'type', 'nr'), done_at = now() where id = m;
+  elsif p_action = 'result' then update public.mp_matches set status = 'done', result = jsonb_build_object('winner', p ->> 'winner', 'text', p ->> 'text', 'type', coalesce(p ->> 'type', 'admin')), done_at = now() where id = m;
+  else raise exception 'Unknown action.'; end if;
+  insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) select m, x.inns, coalesce(r.over_no, 1), 0, 'note', '🧑‍⚖️ Admin: ' || p_action || coalesce(' — ' || nullif(p ->> 'note', ''), '') where p_action <> 'award';
+  update public.mp_matches set updated_at = now() where id = m and p_action <> 'resume';
+end $$;
+grant execute on function public.mp_admin(bigint, text, jsonb) to authenticated;
+
+-- admin creates a portal match (usually from an S09 fixture)
+create or replace function public.mp_create(p jsonb) returns bigint language plpgsql security definer set search_path = public as $$
+declare v bigint;
+begin
+  if not public.is_admin() then raise exception 'Admins only.'; end if;
+  insert into public.mp_matches (fixture_id, title, format, team_a, team_b, start_at, created_by)
+  values (p ->> 'fixture_id', coalesce(p ->> 'title', 'LCL match'), coalesce(p ->> 'format', 'lcl8'), upper(p ->> 'team_a'), upper(p ->> 'team_b'), (p ->> 'start_at')::timestamptz, auth.uid()) returning id into v;
+  return v;
+end $$;
+grant execute on function public.mp_create(jsonb) to authenticated;
+
+-- ───────── reading a match: never shows a bowler's digits before they are played ─────────
+create or replace function public.mp_get(m bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp_formats;
+begin
+  select * into x from public.mp_matches where id = m; if x.id is null then return null; end if;
+  f := public.mp_fmt(m);
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  return jsonb_build_object('match', to_jsonb(x) - 'created_by', 'format', to_jsonb(f), 'role', public.mp_role(m),
+    'xi', coalesce((select jsonb_agg(jsonb_build_object('team', team, 'slot', slot, 'key', player_key, 'name', player_name, 'linked', user_id is not null) order by team, slot) from public.mp_xi where match_id = m), '[]'),
+    'innings', coalesce((select jsonb_agg(to_jsonb(i) order by inns) from public.mp_innings i where match_id = m), '[]'),
+    'now', case when o.match_id is not null then jsonb_build_object('over', o.over_no, 'status', o.status, 'bowler', o.bowler, 'ball_next', o.ball_next, 'called_at', o.called_at,
+       'deadline', o.called_at + public.mp_limit(m), 'bowled', o.bowl_digits is not null, 'powerplay', o.over_no = any (f.pp_overs), 'batter', r.batter, 'free_hit', r.free_hit) end,
+    'bowler_overs', coalesce((select jsonb_object_agg(bowler, n) from (select bowler, count(*) n from public.mp_overs where match_id = m and inns = x.inns and bowler is not null and not penalty and status = 'done' group by bowler) z), '{}'),
+    'out', coalesce((select jsonb_agg(distinct batter) from public.mp_balls where match_id = m and inns = x.inns and wicket), '[]'),
+    'balls', coalesce((select jsonb_agg(jsonb_build_object('i', inns, 'o', over_no, 'b', ball, 'bat', batter, 'bowl', bowler, 'bw', bowl_d, 'bt', bat_d, 'r', runs, 'x', extras, 'w', wicket, 'k', kind, 'fh', free_hit, 'c', comm, 'at', at) order by id) from public.mp_balls where match_id = m), '[]'),
+    'server_time', now());
+end $$;
+grant execute on function public.mp_get(bigint) to authenticated, anon;
+create or replace function public.mp_list() returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title, 'team_a', team_a, 'team_b', team_b, 'start_at', start_at, 'status', status, 'result', result) order by start_at desc), '[]')
+  from public.mp_matches where start_at > now() - interval '30 days' $$;
+grant execute on function public.mp_list() to authenticated, anon;
+
+-- ───────── chat: a team room (that team only) and the public match room ─────────
+create table if not exists public.mp_chat (
+  id bigint generated always as identity primary key, match_id bigint not null references public.mp_matches (id) on delete cascade,
+  room text not null, user_id uuid not null references auth.users (id) on delete cascade, body text not null, at timestamptz not null default now());
+create index if not exists mp_chat_room on public.mp_chat (match_id, room, id);
+alter table public.mp_chat enable row level security;
+create or replace function public.mp_chat_state(m bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare x public.mp_matches; o public.mp_overs; open boolean; why text;
+begin
+  select * into x from public.mp_matches where id = m;
+  select v.* into o from public.mp_overs v join public.mp_innings i on i.match_id = v.match_id and i.inns = v.inns and i.over_no = v.over_no where v.match_id = m and v.inns = x.inns;
+  open := now() >= x.start_at - interval '15 minutes' and (x.done_at is null or now() <= x.done_at + interval '15 minutes');
+  why := case when now() < x.start_at - interval '15 minutes' then 'Opens 15 minutes before the toss'
+              when x.done_at is not null and now() > x.done_at + interval '15 minutes' then 'Closed 15 minutes after the match'
+              when x.status = 'live' and o.status in ('bowl', 'bat', 'name_batter') then 'Closed while the over is being played' end;
+  return jsonb_build_object('public', why is null and open, 'why', why);
+end $$;
+grant execute on function public.mp_chat_state(bigint) to authenticated;
+create or replace function public.mp_chat_send(m bigint, p_room text, p_body text) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; b text := public.arena_clean(p_body); my text := (select upper(team) from public.lcl_player_links where user_id = auth.uid() and status = 'approved'); st jsonb := public.mp_chat_state(m);
+begin
+  select * into x from public.mp_matches where id = m;
+  if length(coalesce(b, '')) = 0 or length(b) > 300 then raise exception 'Write 1 to 300 characters.'; end if;
+  if (select count(*) from public.mp_chat where user_id = auth.uid() and at > now() - interval '1 minute') >= 6 then raise exception 'Slow down a little.'; end if;
+  if p_room = 'public' then
+    if not (st ->> 'public')::boolean then raise exception '%', coalesce(st ->> 'why', 'The match room is closed.'); end if;
+  elsif p_room in (upper(x.team_a), upper(x.team_b)) then
+    if my is distinct from p_room and not public.is_admin() then raise exception 'This room is only for % players.', initcap(p_room); end if;
+  else raise exception 'Unknown room.'; end if;
+  insert into public.mp_chat (match_id, room, user_id, body) values (m, p_room, auth.uid(), b);
+end $$;
+grant execute on function public.mp_chat_send(bigint, text, text) to authenticated;
+create or replace function public.mp_chat_get(m bigint, p_room text, p_after bigint default 0) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare x public.mp_matches; my text := (select upper(team) from public.lcl_player_links where user_id = auth.uid() and status = 'approved');
+begin
+  select * into x from public.mp_matches where id = m;
+  if p_room <> 'public' and my is distinct from p_room and not public.is_admin() then raise exception 'This room is only for % players.', initcap(p_room); end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', public.arena_name(user_id), 'mine', user_id = auth.uid(), 'body', body, 'at', at) order by id)
+    from (select * from public.mp_chat where match_id = m and room = p_room and id > coalesce(p_after, 0) order by id desc limit 100) z), '[]');
+end $$;
+grant execute on function public.mp_chat_get(bigint, text, bigint) to authenticated;
+
+select 'LCL Match Portal engine ready ✓' as status;

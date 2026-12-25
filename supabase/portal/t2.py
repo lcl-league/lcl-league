@@ -1,0 +1,49 @@
+import psycopg2, json, uuid
+c=psycopg2.connect(host='localhost',port=5499,dbname='tx',user='postgres',password='pw'); c.autocommit=True; q=c.cursor()
+def one(s,a=()): q.execute(s,a); r=q.fetchone(); return r[0] if r else None
+def as_(u): q.execute("update t set uid=%s",(u,))
+U=lambda k: str(uuid.uuid5(uuid.NAMESPACE_DNS,k)); ADMIN='00000000-0000-0000-0000-00000000000a'
+as_(ADMIN); m=one("select mp_create(%s)",('{"title":"T2","team_a":"TEAM X","team_b":"TEAM Y","start_at":"2020-01-01T00:00:00Z"}',)); one("select mp_tick()")
+tw=one("select toss_winner from mp_matches where id=%s",(m,)); as_(U('tx1' if tw=='TEAM X' else 'ty1')); q.execute("select mp_toss_choose(%s,'bat')",(m,))
+for tm,cd in [('TEAM X','tx'),('TEAM Y','ty')]: as_(U(cd+'1')); q.execute("select mp_set_xi(%s,%s,%s)",(m,tm,json.dumps([{'key':f'{cd}{i}','name':f'{cd.upper()}{i}'} for i in range(1,8)])))
+g=one("select mp_get(%s)",(m,)); inn=g['innings'][0]; bt='tx' if inn['bat_team']=='TEAM X' else 'ty'; bo='ty' if bt=='tx' else 'tx'
+# 1) bowler never named -> penalty over 1: 36 runs + free hit
+q.execute("update mp_overs set called_at=now()-interval '5 minutes' where match_id=%s",(m,)); one("select mp_tick()")
+g=one("select mp_get(%s)",(m,)); print('after bowler timeout:', g['innings'][0]['runs'], 'free_hit', g['now']['free_hit'], g['balls'][-1]['c'])
+# 2) over 2: name bowler + batter, bowler bowls, batter times out -> hit wicket
+as_(U(bt+'1')); q.execute("select mp_name(%s,'batter',%s)",(m,bt+'1'))
+as_(U(bo+'1')); q.execute("select mp_name(%s,'bowler',%s)",(m,bo+'2')); as_(U(bo+'2')); q.execute("select mp_bowl(%s,'662341')",(m,))
+q.execute("update mp_overs set called_at=now()-interval '5 minutes' where match_id=%s and status='bat'",(m,)); one("select mp_tick()")
+g=one("select mp_get(%s)",(m,)); print('after batter timeout:', g['balls'][-1]['c'], '| wkts', g['innings'][0]['wkts'], '| status', g['now']['status'])
+# 3) hold by captain, admin resume
+as_(U(bo+'1')); q.execute("select mp_hold(%s,'Network issue for our bowler')",(m,)); print('hold:', one("select status from mp_matches where id=%s",(m,)))
+as_(U('ty3'))
+try: q.execute("select mp_admin(%s,'resume')",(m,)); print('BAD: member resumed')
+except Exception as e: print('member resume refused ✓')
+as_(ADMIN); q.execute("select mp_admin(%s,'resume')",(m,)); print('resumed:', one("select status from mp_matches where id=%s",(m,)))
+# 4) free hit check on the next ball after a penalty: batter matching digit -> not out, 0
+q.execute("update mp_innings set free_hit=true where match_id=%s",(m,))
+as_(U(bt+'1')); q.execute("select mp_name(%s,'batter',%s)",(m,bt+'2'))
+g=one("select mp_get(%s)",(m,)); 
+dig=one("select bowl_digits from mp_overs where match_id=%s and inns=1 and over_no=2",(m,)); nb=g['now']['ball_next']
+as_(U(bt+'2')); first=dig[nb-1]; rest=''.join('1' if d!='1' else '2' for d in dig[nb:])
+q.execute("select mp_bat(%s,%s)",(m,first+rest)); g=one("select mp_get(%s)",(m,)); fb=[b for b in g['balls'] if b['o']==2][1]
+print('free hit ball:', fb['c'], '| wicket', fb['w'], 'runs', fb['r'])
+# 5) secrecy: bowler's digits of the current over not visible to others
+as_(U(bo+'1')); q.execute("select mp_name(%s,'bowler',%s)",(m,bo+'3')); as_(U(bo+'3')); q.execute("select mp_bowl(%s,'121346')",(m,))
+as_(U('ty5')); g=one("select mp_get(%s)",(m,)); s=json.dumps(g); print('secret hidden:', '121346' not in s and g['now']['bowled'])
+as_(U(bt+'2'))
+try: q.execute("select mp_bowl(%s,'121346')",(m,)); print('BAD')
+except Exception as e: print('batter cannot bowl ✓')
+as_(U(bt+'3'))
+try: q.execute("select mp_bat(%s,'111111')",(m,)); print('BAD other player batted')
+except Exception as e: print('only the named batter can bat ✓:', str(e).split('\n')[0])
+# chat rules
+as_(U('ty5')); 
+try: q.execute("select mp_chat_send(%s,'public','hello')",(m,)); print('BAD chat open during over')
+except Exception as e: print('public chat closed during over ✓:', str(e).split('\n')[0])
+q.execute("select mp_chat_send(%s,'TEAM Y','team only')",(m,)); print('team chat ok ✓')
+as_(U('tx5'))
+try: q.execute("select mp_chat_get(%s,'TEAM Y',0)",(m,)); print('BAD other team read')
+except Exception as e: print('other team cannot read ✓')
+g=one("select mp_get(%s)",(m,)); print([ (b['o'],b['b'],b['k'],b['r'],b['w'],b['c']) for b in g['balls'] if b['o']==2 and b['b']>0][:3])
