@@ -1,3 +1,4 @@
+import { bubbleStyle, looks, metaOf, nameStyle, useCatalog } from '../lib/looks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, BellOff, CornerUpLeft, Flag, Loader2, Send, Smile, Trash2, X } from 'lucide-react';
 import { arena, nice, REACTS, sticker, STICKERS, type Msg, type Opts, type Poll } from '../lib/arena';
@@ -41,6 +42,11 @@ export default function ArenaChat({ room, height = '62dvh', members, placeholder
     setBusy(false); input.current?.focus();
   };
   const react = async (m: Msg, e: string) => { setPick(null); try { await arena.react(m.id, e); load(); } catch (x: any) { setErr(x.message); } };
+  // shop looks: chat bubble, name colour and badge of each member in this chat
+  const CAT = useCatalog(); const [LK, setLK] = useState<Record<string, any>>({});
+  const uids = [...new Set((msgs || []).map(m => m.user).filter(Boolean))].sort().join(',');
+  useEffect(() => { const ids = uids ? uids.split(',') : []; if (ids.length) looks.of(ids).then(setLK).catch(() => { }); }, [uids]);
+  const lk = (u: string, kind: string) => metaOf(CAT, LK[u]?.[kind]);
   const del = async (m: Msg) => { if (!confirm(m.mine ? 'Delete your message?' : 'Remove this message (admin)?')) return; try { await arena.del(m.id); load(); } catch (x: any) { setErr(x.message); } };
   const report = async (m: Msg) => { const r = prompt('Why are you reporting this message? (admins will check it)'); if (r === null) return; try { await arena.report(m.id, r); alert('Thanks — the admins will look at it.'); } catch (x: any) { setErr(x.message); } };
   // @mention suggestions while typing
@@ -60,8 +66,8 @@ export default function ArenaChat({ room, height = '62dvh', members, placeholder
             {m.sys ? <div className="my-1.5 flex justify-center"><div className="max-w-[90%] rounded-xl border border-gold/40 bg-gold/10 px-3 py-1.5 text-center text-[12.5px] font-semibold">{m.body}<span className="ml-1.5 text-[10.5px] font-normal text-mute">{tm(m.at)}</span></div></div> : 
             <div className={`group flex items-end gap-2 ${m.mine ? 'flex-row-reverse' : ''}`}>
               {!m.mine && <Avatar p={person(m) || undefined} name={nice(m.name)} size={30} />}
-              <div className={`relative max-w-[80%] rounded-2xl px-3 py-2 text-[14px] leading-snug ${m.mine ? 'rounded-br-md bg-gold/20' : 'rounded-bl-md bg-card2'} ${m.failed ? 'ring-1 ring-red' : ''}`}>
-                {!m.mine && <div className="mb-0.5 text-[11.5px] font-bold text-gold">{nice(m.name)}</div>}
+              <div className={`relative max-w-[80%] rounded-2xl px-3 py-2 text-[14px] leading-snug ${m.mine ? 'rounded-br-md bg-gold/20' : 'rounded-bl-md bg-card2'} ${m.failed ? 'ring-1 ring-red' : ''}`} style={bubbleStyle(lk(m.user, 'bubble'))}>
+                {!m.mine && <div className="mb-0.5 text-[11.5px] font-bold text-gold"><span style={nameStyle(lk(m.user, 'color'))}>{nice(m.name)}</span>{lk(m.user, 'badge')?.emoji ? ' ' + lk(m.user, 'badge').emoji : ''}</div>}
                 {m.reply && <div className="mb-1 rounded-lg border-l-2 border-gold/60 bg-black/10 px-2 py-1 text-[12px] text-sub"><b>{nice(m.reply.name)}</b>: {m.reply.body || 'deleted message'}</div>}
                 {m.deleted ? <i className="text-mute">Message deleted</i> : m.muted && !show.includes(m.id) ? <button className="text-[12.5px] italic text-mute" onClick={() => setShow(x => [...x, m.id])}>🔇 Muted member — tap to show</button>
                   : sticker(m.body) ? <StickerView s={sticker(m.body)!} /> : m.poll ? <PollView p={m.poll} onVote={i => vote(m.poll!, i)} /> : <span className="whitespace-pre-wrap break-words">{(m.body || '').split(/(@[A-Za-z][A-Za-z0-9._]+)/).map((x, i) => x.startsWith('@') ? <b key={i} className="text-blue">{x}</b> : x)}</span>}

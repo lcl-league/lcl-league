@@ -6,7 +6,7 @@ import { SeasonPrep } from '../components/SeasonPrep';
 import { AdminSamePlayers, SamePlayerCard } from '../components/SamePlayer';
 import { setLang, useLangSetting } from '../lib/lang';
 import { QuietCard } from '../components/Extras24';
-import { COLOR, FRAME, TITLE_OF, useMyLooks } from '../lib/more';
+import { bannerStyle, frameStyle, nameStyle, useMine } from '../lib/looks';
 import { AdminSponsors } from '../components/Sponsors';
 import { NextSeason, SeasonLocks } from '../components/AdminExtras';
 import { lazyR } from '../lib/lazy';
@@ -129,7 +129,7 @@ export function Profile() {
   const pgo = new URLSearchParams(useLocation().search).get('go');
   useEffect(() => { if (!pgo) return; const t = setTimeout(() => document.getElementById('p-' + pgo)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 900); return () => clearTimeout(t); }, [pgo]);
   const { profile, session, photo: own, refresh, signOut, isAdmin } = useAuth();
-  const { p: me } = useMyPlayer(); const { M } = useData(); const looks = useMyLooks();
+  const { p: me } = useMyPlayer(); const { M } = useData(); const looks = useMine(); const lm = (k?: string | null) => k ? looks?.catalog.find(c => c.item === k) : undefined;
   const photo = own || (me && M ? photoOf(M, me) : null);
   const [name, setName] = useState(profile?.full_name || '');
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState(''), [wallet, setWallet] = useState<any>(null);
@@ -141,12 +141,12 @@ export function Profile() {
   const upload = async (f?: File) => { if (!f) return; setBusy('photo'); setMsg(''); try { await api.uploadPhoto(await shrink(f)); await refresh(); setMsg('Photo updated.'); } catch (e: any) { setMsg(e.message); } finally { setBusy(''); } };
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-3xl hero-navy p-6 sm:p-8 shadow-glass">
+      <section className="relative overflow-hidden rounded-3xl hero-navy p-6 sm:p-8 shadow-glass" style={bannerStyle(lm(looks?.worn?.banner)?.meta)}>
         <div className="relative flex flex-col items-center gap-5 sm:flex-row">
-          <div className="relative"><Avatar src={photo} name={profile?.full_name || 'You'} size={112} className={looks?.worn?.frame ? FRAME[looks.worn.frame] : 'ring-4 ring-gold/50'} />
+          <div className="relative"><span className="inline-block rounded-full" style={frameStyle(lm(looks?.worn?.frame)?.meta)}><Avatar src={photo} name={profile?.full_name || 'You'} size={112} className={looks?.worn?.frame ? '' : 'ring-4 ring-gold/50'} /></span>
             <button className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-full bg-gold text-[#1a1203] shadow-glow" onClick={() => file.current?.click()} aria-label="Change photo">{busy === 'photo' ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}</button>
             <input id="p-photo" ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></div>
-          <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className={`font-disp text-[40px] font-extrabold uppercase leading-none ${looks?.worn?.color ? COLOR[looks.worn.color] : ''}`}>{profile?.full_name || 'LCL fan'}</h1>{looks?.worn?.title && <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold">{TITLE_OF(looks.worn.title)}</span>}<div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
+          <div className="text-center sm:text-left"><div className="eyebrow">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : profile?.role === 'owner' ? 'Team owner' : 'Member'}</div><h1 className="font-disp text-[40px] font-extrabold uppercase leading-none"><span style={nameStyle(lm(looks?.worn?.color)?.meta)}>{profile?.full_name || 'LCL fan'}</span>{lm(looks?.worn?.badge)?.meta?.emoji ? ' ' + lm(looks?.worn?.badge)?.meta.emoji : ''}</h1>{looks?.worn?.title && <span className="mt-1 inline-block rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold">{lm(looks.worn.title)?.name}</span>}<div className="mt-1 text-white/65 text-[14px]">{profile?.mobile || ''}{email ? ` · ${email}` : ''}</div></div>
           {wallet && <a href={'#/fantasy?tab=gold'} className="sm:ml-auto rounded-2xl bg-white/10 px-5 py-3 text-center hover:bg-white/15"><div className="score text-[30px] text-gold">🪙 {Number(wallet.coins).toFixed(2)}</div><div className="text-[11px] uppercase tracking-wider text-white/60">Gold coins</div></a>}
         </div>
       </section>

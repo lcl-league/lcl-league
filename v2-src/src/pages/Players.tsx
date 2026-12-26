@@ -1,3 +1,4 @@
+import { PlayerShowcase } from '../components/Showcase';
 import { DismissalCard } from '../components/Week';
 import { StumpsCheck } from '../components/StumpsCheck';
 import { ArenaProfile } from '../components/ArenaParts';
@@ -165,7 +166,7 @@ export function PlayerProfile() {
       <div className="seg w-full">{([['overview', 'Overview'], ['batting', 'Batting'], ['bowling', 'Bowling'], ['history', 'Match history'], ['tournaments', 'Tournaments'], ['achievements', 'Records & achievements'], ['story', 'Story']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'story' && <CareerStory p={p} />}
-      {tab === 'overview' && <><PlayerWatch p={p} /><BadgeShelf p={p} /><RankHistory p={p} /></>}
+      {tab === 'overview' && <><PlayerWatch p={p} /><PlayerShowcase p={p} /><BadgeShelf p={p} /><RankHistory p={p} /></>}
       {tab === 'overview' && <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
           <Section title="Last 20 matches" eyebrow="Performance">
