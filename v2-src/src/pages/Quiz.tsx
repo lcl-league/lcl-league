@@ -60,6 +60,7 @@ export default function Quiz() {
       {!ev && <span className="inline-flex items-center gap-2 rounded-full bg-gold px-3.5 py-1.5 text-[13px] font-extrabold uppercase tracking-wider text-[#1a1200]">⏳ Next quiz coming soon</span>}
     </PageHead>
 
+    {session && <RateCard open={sp.get('rate') === '1'} />}
     {ev && <div className="card relative overflow-hidden p-5 text-center sm:p-6">
       <div className="pointer-events-none absolute -right-4 -top-6 text-[120px] opacity-[.07]">🧠</div>
       <div className="eyebrow">{over ? 'Finished' : live ? 'Starting now' : 'Next quiz'}{ev.audience === 'admins' ? ' · admins-only test' : ''}</div>
@@ -91,6 +92,7 @@ export default function Quiz() {
       <button className="btn-ghost shrink-0" disabled={pBusy || !!live} onClick={startPractice}>{pBusy ? 'Loading…' : live ? 'Not during a live quiz' : 'Start practice'}</button>
     </div>}
     {isAdmin && <QuizAdminLive a={a || null} now={now} />}
+    {isAdmin && <QuizFeedbackAdmin />}
     <div className="card overflow-hidden" id="quiz-rules">
       <div className="border-b border-line bg-gold/10 px-5 py-3"><div className="eyebrow">📘 Quiz rules & points</div><p className="mt-0.5 text-[13px] text-sub">Please read before you join — it takes one minute.</p></div>
       <div className="grid gap-5 p-5 lg:grid-cols-3">
@@ -184,5 +186,41 @@ function QuizAdminLive({ a, now }: { a: Adapter | null; now: number }) {
       {rh && <div className="mt-2 grid grid-cols-2 gap-2 text-[13px] sm:grid-cols-5">{[['Requests', rh.done], ['Per second', rh.rps], ['Errors', rh.err], ['Typical', pct(rh.lat, 0.5) + ' ms'], ['Slowest 5%', pct(rh.lat, 0.95) + ' ms']].map(([l, v]) => <div key={l as string} className="rounded-xl bg-card2 p-2 text-center"><div className="text-[11px] uppercase text-mute">{l}</div><b className={l === 'Errors' && rh.err ? 'text-red' : ''}>{v}</b></div>)}</div>}
       {rh && !rh.run && <p className={`mt-2 text-[13px] font-semibold ${rh.err === 0 && pct(rh.lat, 0.95) < 2000 ? 'text-pitch' : 'text-red'}`}>{rh.err === 0 && pct(rh.lat, 0.95) < 2000 ? `✓ ${rh.n} players: fine — 95% of requests answered within ${pct(rh.lat, 0.95)} ms.` : `⚠ ${rh.n} players: ${rh.err} errors, slowest 5% took ${pct(rh.lat, 0.95)} ms — too slow for this many players.`}</p>}
     </div>
+  </div>;
+}
+
+// players of a finished quiz night: 1–5 stars and a comment (asked once per night)
+function RateCard({ open }: { open: boolean }) {
+  const [p, setP] = useState<{ night: string; quizzes: number } | null>(null), [stars, setStars] = useState(0), [c, setC] = useState(''), [done, setDone] = useState(false), [busy, setBusy] = useState(false), [e, setE] = useState('');
+  useEffect(() => { quizPublic.fbPending().then(setP); }, []);
+  useEffect(() => { if (open && p) setTimeout(() => document.getElementById('quiz-rate')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, [open, p]);
+  if (done) return <div className="card card-pad text-center"><div className="text-[34px]">🙏</div><b className="block text-[16px]">Thank you for your feedback!</b><p className="mt-1 text-[13px] text-sub">The LCL team reads every comment.</p></div>;
+  if (!p) return null;
+  const nightTxt = new Date(p.night + 'T12:00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  const send = async () => { setBusy(true); setE(''); try { await quizPublic.fbSend(p.night, stars, c); setDone(true); } catch (x: any) { setE(x.message); } finally { setBusy(false); } };
+  return <div id="quiz-rate" className={`card card-pad space-y-3 ${open ? 'border-gold shadow-glow' : 'border-gold/40'}`}>
+    <div><div className="eyebrow">⭐ Your feedback</div><b className="mt-1 block text-[17px]">How was Quiz Night on {nightTxt}?</b>
+      <p className="mt-0.5 text-[13px] text-sub">You played {p.quizzes === 1 ? 'the quiz' : `${p.quizzes} quizzes`} — please rate it and tell us what to improve. It takes 20 seconds.</p></div>
+    <div className="flex justify-center gap-1.5" role="radiogroup" aria-label="Stars">{[1, 2, 3, 4, 5].map(n => <button key={n} role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} onClick={() => setStars(n)}
+      className={`grid h-12 w-12 place-items-center rounded-xl text-[30px] transition ${n <= stars ? 'scale-105' : 'opacity-40 grayscale'}`}>⭐</button>)}</div>
+    {stars > 0 && <p className="text-center text-[13px] font-semibold text-gold">{['', 'Poor', 'Not great', 'Okay', 'Good', 'Excellent!'][stars]}</p>}
+    <textarea className="input min-h-[80px]" maxLength={600} value={c} onChange={x => setC(x.target.value)} placeholder="What did you like? What should we improve? (optional)" />
+    {e && <p className="text-[13px] text-red">{e}</p>}
+    <button className="btn-gold w-full" disabled={!stars || busy} onClick={send}>{busy ? 'Sending…' : 'Send feedback'}</button>
+  </div>;
+}
+
+// admins: quiz night ratings and comments
+function QuizFeedbackAdmin() {
+  const [L, setL] = useState<Awaited<ReturnType<typeof quizPublic.fbAdmin>> | null>(null);
+  useEffect(() => { quizPublic.fbAdmin().then(setL); const t = setInterval(() => quizPublic.fbAdmin().then(setL), 30000); return () => clearInterval(t); }, []);
+  if (!L || !L.length) return null;
+  return <div className="card card-pad space-y-3"><div className="eyebrow">🛡 Admins · Quiz Night feedback</div>
+    {L.slice(0, 3).map(f => <div key={f.night} className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{new Date(f.night + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</b>
+        <span className="text-[13px]"><span className="score text-[22px] text-gold">{Number(f.avg).toFixed(1)}</span> ⭐ · {f.count} of {f.players} players rated</span></div>
+      <div className="space-y-1">{[5, 4, 3, 2, 1].map(n => { const v = f.stars[n] || 0; return <div key={n} className="flex items-center gap-2 text-[12px]"><span className="w-8 text-right">{n} ⭐</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-card2"><span className="block h-full rounded-full bg-gold" style={{ width: `${f.count ? 100 * v / f.count : 0}%` }} /></span><span className="w-6 text-mute">{v}</span></div>; })}</div>
+      {f.comments.length > 0 && <div className="max-h-60 space-y-1.5 overflow-y-auto">{f.comments.map((x, i) => <div key={i} className="rounded-xl bg-card2 px-3 py-2 text-[13px]"><b>{x.name}</b> <span className="text-gold">{'⭐'.repeat(x.stars)}</span><p className="text-sub">{x.comment}</p></div>)}</div>}
+    </div>)}
   </div>;
 }

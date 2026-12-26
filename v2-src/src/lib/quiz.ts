@@ -112,7 +112,11 @@ export type Repeat = { enabled: boolean; weekday: number; at_time: string; tz: s
 export type QuizResult = { id: number; title: string; at: string; questions: number; players: number; prizes: number[]; top: { name: string; player: string | null; key: string | null; points: number }[] };
 export type MonRow = { idx: number; session: number; t_read: string; t_close: string; voided: boolean; q: string; answered: number; right: number; away: number };
 export type Period = { name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean };
+export type FbNight = { night: string; count: number; avg: number; players: number; stars: Record<string, number>; comments: { name: string; stars: number; comment: string; at: string }[] };
 export const quizPublic = {
+  async fbPending(): Promise<{ night: string; quizzes: number } | null> { if (TEST) return { night: '2026-12-26', quizzes: 3 }; const r = await sb.rpc('quiz_feedback_pending'); return r.error ? null : (r.data as any) || null; },
+  async fbSend(night: string, stars: number, comment: string) { if (TEST) return; ok(await sb.rpc('quiz_feedback_send', { p_night: night, p_stars: stars, p_comment: comment || null })); },
+  async fbAdmin(): Promise<FbNight[]> { if (TEST) return [{ night: '2026-12-26', count: 5, avg: 4.4, players: 14, stars: { 5: 3, 4: 1, 3: 1, 2: 0, 1: 0 }, comments: [{ name: 'Sabir', stars: 5, comment: 'Super fun!', at: new Date().toISOString() }] }]; const r = await sb.rpc('admin_quiz_feedback'); return r.error ? [] : (r.data as any) || []; },
   async period(from: Date, to: Date): Promise<Period[]> { if (TEST) return T_BOARD.map(r => ({ name: r.name, player: r.player, points: r.points, quizzes: 1, wins: 0, podiums: 0, me: r.me })); const r = await sb.rpc('quiz_board_period', { p_from: from.toISOString(), p_to: to.toISOString() }); return r.error ? [] : (r.data as any) || []; },
   // practice: real questions from finished quizzes, played on this phone only
   async practice(n = 12): Promise<QQ[]> { if (TEST) return DEMO_CRICKET; const r = await sb.rpc('quiz_practice', { p_n: n }); const L: any[] = r.error ? [] : (r.data as any) || [];
