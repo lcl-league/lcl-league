@@ -58,6 +58,11 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
     if (phase.k === 'final' && !board && !busy.current.board) { busy.current.board = true; setTimeout(() => a.board().then(setBoard).catch(() => setBoard([])), 600); }
   }, [phase.k, idx]);
 
+  // fetch the next question up to 10 s early (it stays hidden until its reading time), so a slow moment never costs a question
+  useEffect(() => {
+    const j = S.findIndex(x => x.read > now); if (j < 0 || qv[j] || busy.current['q' + j] || S[j].read - now > 10000) return;
+    busy.current['q' + j] = true; const go = (n = 0) => a.question(j).then(q => setQv(x => ({ ...x, [j]: q }))).catch(() => { if (n < 40) setTimeout(() => go(n + 1), 700); }); go();
+  }, [now]);
   // live: join, keep saying "I'm here" every 10 s, and see who is online / how many have answered (every 3 s)
   const [taken, setTaken] = useState(false);
   // report a question whose answer looks wrong
@@ -68,8 +73,8 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
   const [live, setLive] = useState<Live | null>(null), idxRef = useRef(idx); idxRef.current = idx;
   useEffect(() => {
     if (phase.k === 'final') return;
-    a.join(true).then(r => setTaken(!r.mine)).catch(() => { }); const j = setInterval(() => a.join(false).then(r => setTaken(!r.mine)).catch(() => { }), 10000);
-    const poll = () => a.live(idxRef.current >= 0 ? idxRef.current : null).then(setLive).catch(() => { }); poll(); const l = setInterval(poll, 3000);
+    a.join(true).then(r => setTaken(!r.mine)).catch(() => { }); const j = setInterval(() => a.join(false).then(r => setTaken(!r.mine)).catch(() => { }), 20000);
+    const poll = () => a.live(idxRef.current >= 0 ? idxRef.current : null).then(setLive).catch(() => { }); poll(); const l = setInterval(poll, 5000);
     return () => { clearInterval(j); clearInterval(l); };
   }, [a, phase.k === 'final']);
 
