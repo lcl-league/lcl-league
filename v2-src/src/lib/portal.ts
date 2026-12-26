@@ -15,7 +15,7 @@ export type MPState = {
   changes: any[]; left: Record<string, { sub: number; impact: number }>;
   innings: { inns: number; bat_team: string; bowl_team: string; runs: number; wkts: number; balls: number; extras: number; batter: string | null; free_hit: boolean; over_no: number; done: boolean }[];
   now: null | { over: number; status: string; bowler: string | null; ball_next: number; called_at: string; deadline: string; bowled: boolean; powerplay: boolean; batter: string | null; free_hit: boolean; changes: number; bat_changes: number; bat_blocked: string[]; my_over?: string | null; fh_extra?: boolean; rebowl?: boolean; rebowl_why?: 'wicket' | 'batter'; last_bowler?: string | null };
-  bowler_overs: Record<string, number>; out: string[]; balls: MPBall[]; server_time: string;
+  bowler_overs: Record<string, number>; out: string[]; balls: MPBall[]; server_time: string; extra?: any;
 };
 export const mp = {
   list: async () => TEST ? [{ id: 71, title: 'Test match', team_a: 'TEAM X', team_b: 'TEAM Y', start_at: new Date().toISOString(), status: 'live', test: true }, { id: 69, title: 'Test match', team_a: 'TEAM X', team_b: 'TEAM Y', start_at: new Date().toISOString(), status: 'done', test: true, result: { text: 'TEAM Y won by 6 wickets' } }] : rpc<any[] | null>('mp_list'),
@@ -32,6 +32,11 @@ export const mp = {
   decide: (id: number, text: string) => rpc('mp_decide', { p_id: id, p_decision: text }),
   sides: (m: number) => TEST ? Promise.resolve({}) : rpc<Record<string, { size: number; people: { name: string; captain: boolean; me: boolean; players: string[] }[] }>>('mp_sides', { m }),
   joinSide: (m: number, team: string) => rpc('mp_join_side', { m, p_team: team }),
+  extra: (m: number) => TEST ? Promise.resolve((window as any).__mpExtra || null) : rpc<any>('mp_extra', { m }),
+  ready: (m: number, on: boolean) => rpc('mp_ready_set', { m, p_on: on }),
+  potm: (m: number, key: string) => rpc('mp_potm_vote', { m, p_key: key }),
+  toStats: (m: number, on: boolean) => rpc('mp_to_stats', { m, p_on: on }),
+  board: () => TEST ? Promise.resolve((window as any).__mpBoard || []) : rpc<any[] | null>('mp_umpire_board'),
   takeCap: (m: number, team: string) => rpc('mp_take_cap', { m, p_team: team }),
   toss: (m: number, c: 'bat' | 'bowl') => rpc('mp_toss_choose', { m, p_choice: c }),
   xi: (m: number, team: string, p: { key: string; name: string }[]) => rpc('mp_set_xi', { m, p_team: team, p }),

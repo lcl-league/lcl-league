@@ -25,6 +25,19 @@ def merges():
     except urllib.error.HTTPError as e:
         if e.code == 404: return None
         raise
+def portal_queue():
+    """Match Room scorecards an admin approved for the stats (never test matches). [] before the portal SQL is installed."""
+    rq = urllib.request.Request(SB + '/rest/v1/rpc/mp_stats_queue', data=b'{}', method='POST', headers={'apikey': KEY, 'Content-Type': 'application/json'})
+    try: return json.load(urllib.request.urlopen(rq, timeout=30)) or []
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return []
+        raise
+def portal_work(pq, st):
+    """(new or changed approvals, matches to take back out)"""
+    add = [q for q in pq if (st.get('portal:' + str(q['id'])) or {}).get('src') != q.get('stats_at')]
+    ids = {'portal:' + str(q['id']) for q in pq}
+    gone = [k for k, v in st.items() if k.startswith('portal:') and v.get('status') == 'published' and k not in ids]
+    return add, gone
 def kk(n): return ' '.join(str(n or '').lower().split())
 def apply_merges(d, mg):
     """Write approved merges into config.aliases (duplicate name -> the linked player's name) and config.notSame. True if changed."""
@@ -70,11 +83,12 @@ def todo(q, st):
 
 def main():
     q = queue(); st = load_state(); work = todo(q, st); lk = season_locks(); mg = merges()
+    pq = portal_queue(); padd, pgone = portal_work(pq, st)
     d = json.load(open(LEAGUE)); now = datetime.datetime.now(datetime.timezone.utc)
     merged = apply_merges(d, mg)
     if '--check' in sys.argv:
-        print('work=' + ('1' if work or missing_archives(lk) or merged else '0')); return
-    if not work and not merged:
+        print('work=' + ('1' if work or missing_archives(lk) or merged or padd or pgone else '0')); return
+    if not work and not merged and not padd and not pgone:
         if missing_archives(lk):
             enforce_locks(d, lk); print('CHANGED'); return   # only new season copies; league.json is unchanged
         print('nothing to do'); return
@@ -108,6 +122,25 @@ def main():
         except Exception as e:
             st[k] = {'status': 'error', 'error': str(e)[:300], 'file': u.get('file_name'), 'at': now.isoformat()}
             print('error', k, e)
+    # Match Room scorecards (admin-approved, real matches only)
+    from portal_stats import to_match
+    for k in pgone:
+        mid = st[k].get('match'); d['matches'] = [m for m in d['matches'] if m.get('id') != mid]
+        st[k] = dict(st[k], status='removed', at=now.isoformat()); print('portal: removed', mid)
+    for qq in padd:
+        k = 'portal:' + str(qq['id'])
+        try:
+            m = to_match(qq)
+            if m.get('tournament') in locked: raise ValueError(locked[m['tournament']] + ' is locked, so its scorecards cannot change.')
+            if len(m['innings']) < 2: raise ValueError('The match room scorecard needs both innings.')
+            old = [x for x in d['matches'] if x.get('id') == m['id']]
+            if old: m['revision'] = str(int(old[0].get('revision') or '1') + 1)
+            d['matches'] = sorted([x for x in d['matches'] if x.get('id') != m['id']] + [m], key=lambda x: x.get('date') or '')
+            st[k] = {'status': 'published', 'match': m['id'], 'teams': m['teams'], 'date': m['date'], 'text': m['resultText'], 'potm': m['potm'],
+                     'replaced': bool(old), 'file': 'Match Room', 'src': qq.get('stats_at'), 'at': now.isoformat()}
+            print('portal: published', m['id'], m['teams'], m['resultText'])
+        except Exception as e:
+            st[k] = {'status': 'error', 'error': str(e)[:300], 'file': 'Match Room', 'src': qq.get('stats_at'), 'at': now.isoformat()}; print('portal: error', k, e)
     enforce_locks(d, lk)   # nothing above may change a locked season
     d['updated'] = now.strftime('%Y-%m-%dT%H:%M:%S.000Z'); d['version'] = str(int(now.timestamp() * 1000))
     json.dump(d, open(LEAGUE, 'w'), ensure_ascii=False, separators=(',', ':'))

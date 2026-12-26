@@ -138,3 +138,24 @@ export async function yearPoster(s: { year: string; name: string; matches: numbe
 export async function wrappedPoster(year: string, title: string, sub: string, rows: { name: string; team?: string; value: string }[]) {
   return list(`🎉 LCL ${year} WRAPPED`, title, sub, rows.map(r => ({ ...r, d: null })), 'From the official LCL scorecards · lcl-league.github.io');
 }
+
+// Match Room result poster: both scores, result, top scorer, best bowler, Player of the Match
+export async function matchRoomPoster(o: { a: string; b: string; sa: string; sb: string; result: string; bat?: string; bowl?: string; potm?: string; test?: boolean }) {
+  const [cv, x] = await posterBase();
+  const glow = x.createRadialGradient(W / 2, 560, 40, W / 2, 560, 600); glow.addColorStop(0, 'rgba(245,185,66,.38)'); glow.addColorStop(1, 'rgba(245,185,66,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, 1200);
+  x.fillStyle = '#f5b942'; x.font = '700 36px Inter, sans-serif'; posterCenter(x, o.test ? '🧪 MATCH ROOM · TEST MATCH' : '🏏 LCL MATCH ROOM · RESULT', 300);
+  const row = (t: string, s: string, y: number) => {
+    x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.roundRect?.(90, y - 70, W - 180, 110, 24); x.fill();
+    x.textAlign = 'left'; x.fillStyle = '#fff'; posterFit(x, t, 560, 46, 800, 'Inter, sans-serif'); x.fillText(t, 130, y);
+    x.textAlign = 'right'; x.fillStyle = '#f5b942'; x.font = '800 66px "Barlow Condensed", Inter, sans-serif'; x.fillText(s, W - 130, y + 6); x.textAlign = 'left';
+  };
+  row(o.a, o.sa, 440); row(o.b, o.sb, 580);
+  x.font = '150px serif'; posterCenter(x, '🏆', 800);
+  x.fillStyle = '#f5b942'; posterFit(x, o.result.toUpperCase(), W - 140, 64); posterCenter(x, o.result.toUpperCase(), 900);
+  let y = 1010; x.font = '600 34px Inter, sans-serif';
+  for (const [ic, t] of [['🏅', o.potm ? 'Player of the Match: ' + o.potm : ''], ['🏏', o.bat ? 'Top scorer: ' + o.bat : ''], ['🎯', o.bowl ? 'Best bowling: ' + o.bowl : '']] as [string, string][]) {
+    if (!t) continue; x.fillStyle = 'rgba(255,255,255,.88)'; posterFit(x, `${ic} ${t}`, W - 200, 34, 600, 'Inter, sans-serif'); posterCenter(x, `${ic} ${t}`, y); y += 62;
+  }
+  x.fillStyle = 'rgba(255,255,255,.5)'; x.font = '500 26px Inter, sans-serif'; posterCenter(x, 'Played on the LCL Match Room · lcl-league.github.io', 1290);
+  return posterBlob(cv);
+}
