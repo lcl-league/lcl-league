@@ -97,6 +97,6 @@ export function fromBank(rows: { q: string; q_ml?: string | null; options: { id:
 }
 
 // timing of a quiz, in seconds (same rules as the server)
-export const ANSWER = 8, REVEAL = 4, BREAK = 45;
+export const ANSWER = 8, REVEAL = 10, BREAK = 45;
 export const breakFor = (qs: QQ[]) => new Set(qs.map(q => q.session)).size > 2 ? 30 : BREAK;
 export const durationOf = (qs: QQ[]) => { const b = breakFor(qs); return qs.reduce((s, q, i) => s + q.read_secs + ANSWER + REVEAL + (i && qs[i - 1].session !== q.session ? b : 0), 0); };

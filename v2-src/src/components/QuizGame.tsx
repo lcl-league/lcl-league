@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 import { Check, Clock, EyeOff, Share2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { winnersPoster, sharePng } from '../lib/quizposter';
 import { buzz, canVibrate, flash, tone, unlockSound } from '../lib/sound';
-import type { Adapter, BoardRow, Live, QView, Reveal, ReviewQ } from '../lib/quiz';
+import { DEVICE, type Adapter, type BoardRow, type Live, type QView, type Reveal, type ReviewQ } from '../lib/quiz';
+import { sb } from '../lib/supabase';
 import { REVEAL } from '../lib/quizgen';
 
 // The live quiz screen. Everyone sees the same question at the same moment: a few seconds to read it,
@@ -19,6 +20,7 @@ export function ReviewList({ items, onReport }: { items: ReviewQ[]; onReport?: (
   const [done, setDone] = useState<Record<number, boolean>>({});
   return <ol className="space-y-2.5">{items.map((q, i) => <li key={q.idx} className="rounded-xl bg-card2 p-3 text-[13.5px]">
     <div className="font-semibold"><span className="text-mute">{i + 1}.</span> {q.q}</div>{q.q_ml && <div className="text-[12.5px] text-sub">{q.q_ml}</div>}
+    {q.voided && <div className="mt-1 inline-block rounded-full bg-red/15 px-2.5 py-0.5 text-[11.5px] font-bold text-red">🚫 {q.void_note || 'Cancelled — does not count'}</div>}
     {q.image && <img src={q.image} alt="" className="mt-1.5 h-16 w-16 rounded-lg object-cover" />}
     <div className="mt-1.5 flex flex-wrap gap-1.5">{q.options.map(o => <span key={o.id} className={`rounded-full px-2.5 py-0.5 text-[12.5px] ${o.id === q.answer ? 'bg-pitch/20 font-bold text-pitch' : o.id === q.mine ? 'bg-red/15 text-red line-through' : 'bg-card text-sub'}`}>{o.id === q.answer ? '✓ ' : ''}{o.t}</span>)}</div>
     <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11.5px] text-mute"><span>{q.away ? 'You left the screen · 0 points' : q.mine ? (q.mine === q.answer ? `You got it · +${q.points}` : 'Your answer was wrong') : 'You didn’t answer'} · {q.right} of {q.answered} got it right</span>
@@ -71,11 +73,30 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
     try { await a.report(i, note); setReported(r => ({ ...r, [i]: true })); return true; } catch (e: any) { setErr(e.message); return false; } };
   const [sound, setSound] = useState(() => { try { return localStorage.getItem('lcl.quiz.sound') !== '0'; } catch { return true; } });
   const [live, setLive] = useState<Live | null>(null), idxRef = useRef(idx); idxRef.current = idx;
+  // live counts: the server pushes "who is here" and "who answered" to every phone over one live channel;
+  // the database is asked only every 20 s as a backup (every 8 s if the live channel is down)
+  const [rtOn, setRtOn] = useState(false), [rtNames, setRtNames] = useState<string[] | null>(null), [rtAns, setRtAns] = useState<Record<number, string[]>>({});
+  const chRef = useRef<any>(null);
+  useEffect(() => {
+    if (phase.k === 'final' || a.demo) return;
+    let ch: any = null;
+    try {
+      ch = sb.channel('quiz-' + a.ev.id, { config: { presence: { key: DEVICE }, broadcast: { self: false } } });
+      ch.on('presence', { event: 'sync' }, () => { const st = ch.presenceState() as Record<string, { n?: string }[]>; setRtNames(Object.values(st).map(v => v[0]?.n || 'Member')); })
+        .on('broadcast', { event: 'ans' }, ({ payload }: any) => { if (payload && typeof payload.i === 'number') setRtAns(x => ({ ...x, [payload.i]: [...new Set([...(x[payload.i] || []), String(payload.d)])] })); })
+        .subscribe((st: string) => { if (st === 'SUBSCRIBED') { setRtOn(true); ch.track({ n: who.split(' · ')[0] }).catch(() => { }); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') setRtOn(false); });
+      chRef.current = ch;
+    } catch { /* live channel not available: the backup checks below still run */ }
+    return () => { try { if (ch) sb.removeChannel(ch); } catch { /* */ } chRef.current = null; setRtOn(false); };
+  }, [a, phase.k === 'final']);
+  const rtRef = useRef(false); rtRef.current = rtOn;
   useEffect(() => {
     if (phase.k === 'final') return;
     a.join(true).then(r => setTaken(!r.mine)).catch(() => { }); const j = setInterval(() => a.join(false).then(r => setTaken(!r.mine)).catch(() => { }), 20000);
-    const poll = () => a.live(idxRef.current >= 0 ? idxRef.current : null).then(setLive).catch(() => { }); poll(); const l = setInterval(poll, 7000 + Math.floor(Math.random() * 2000));
-    return () => { clearInterval(j); clearInterval(l); };
+    let stop = false, t = 0;
+    const poll = () => { a.live(idxRef.current >= 0 ? idxRef.current : null).then(setLive).catch(() => { }).finally(() => { if (!stop) t = window.setTimeout(poll, (rtRef.current ? 20000 : 8000) + Math.floor(Math.random() * 2000)); }); };
+    poll();
+    return () => { stop = true; clearInterval(j); clearTimeout(t); };
   }, [a, phase.k === 'final']);
 
   // answers
@@ -85,7 +106,11 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
     setPaused(!!live.paused); if (live.cancelled) setCancelled(true);
     if (live.rev !== revRef.current) { revRef.current = live.rev; a.refresh().then(x => { if (!x) return; setS(x.slots); setPaused(x.paused); setCancelled(x.cancelled); }).catch(() => { }); }
   }, [live]);
-  const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] === id || awayAt.current[idx] || taken) return; setChosen(c => ({ ...c, [idx]: id })); if (sound) tone(660, 60, 'triangle', 0.08); const my = idx, until = S[idx].close + 4000; const send = () => a.answer(my, id).then(() => setErr('')).catch(e => { if (/ANOTHER_PHONE/.test(e.message)) setTaken(true); else if (/timeout|network|fetch/i.test(e.message) && Date.now() < until) setTimeout(send, 500); else setErr(e.message); }); send(); };
+  const lv: Live | null = live || rtNames ? { ...(live || { online: 0, joined: 0, answered: 0, names: [] }),
+    online: rtOn && rtNames ? Math.max(rtNames.length, 1) : live?.online || 0,
+    names: rtOn && rtNames ? rtNames : live?.names || [],
+    answered: Math.max(live?.answered || 0, (rtAns[idx]?.length || 0) + (chosen[idx] ? 1 : 0)) } : null;
+  const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] === id || awayAt.current[idx] || taken) return; setChosen(c => ({ ...c, [idx]: id })); if (sound) tone(660, 60, 'triangle', 0.08); try { chRef.current?.send({ type: 'broadcast', event: 'ans', payload: { i: idx, d: DEVICE } }); } catch { /* */ } const my = idx, until = S[idx].close + 4000; const send = () => a.answer(my, id).then(() => setErr('')).catch(e => { if (/ANOTHER_PHONE/.test(e.message)) setTaken(true); else if (/timeout|network|fetch/i.test(e.message) && Date.now() < until) setTimeout(send, 500); else setErr(e.message); }); send(); };
 
   // sounds and vibration: tick in the last 3 seconds, chime or buzz when the answer shows
   const lastTick = useRef(''); useEffect(() => {
@@ -121,8 +146,8 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
       <h2 className="font-disp text-[34px] font-extrabold uppercase leading-tight">{a.ev.title}</h2>
       <p className="mt-2 text-[14px] text-sub">{[...new Set(S.map(s => s.session))].map(n => `Session ${n} · ${sessName(n)}`).join('  →  ')}</p>
       <div className="score mt-6 text-[64px] text-gold">{fmt(S[0].read - now)}</div>
-      {live && <div className="mt-3 w-full max-w-sm"><div className="text-[14px] font-semibold text-pitch">👥 {live.online} online and ready</div>
-        <div className="mt-2 flex max-h-28 flex-wrap justify-center gap-1.5 overflow-y-auto">{live.names.map((n, i) => <span key={i} className="rounded-full bg-card2 px-2.5 py-0.5 text-[12px] text-sub">{n}</span>)}</div></div>}
+      {lv && <div className="mt-3 w-full max-w-sm"><div className="text-[14px] font-semibold text-pitch">👥 {lv.online} online and ready</div>
+        <div className="mt-2 flex max-h-28 flex-wrap justify-center gap-1.5 overflow-y-auto">{lv.names.map((n, i) => <span key={i} className="rounded-full bg-card2 px-2.5 py-0.5 text-[12px] text-sub">{n}</span>)}</div></div>}
       <ul className="mt-5 max-w-sm space-y-1.5 text-left text-[13.5px] text-sub">
         <li>📖 A few seconds to read each question, then <b className="text-ink">8 seconds</b> to answer — you can change your answer until time is up.</li>
         <li>⚡ Right answers score 100–200 points — faster is more.</li>
@@ -179,7 +204,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
         return <button key={o.id} disabled={!answering || wasAway || taken} onClick={() => pick(o.id)} className={`flex min-h-[52px] items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-[15.5px] font-semibold transition ${cls}`}>
           <span className="min-w-0 flex-1">{lang === 'ml' && o.ml ? o.ml : o.t}</span>{revealing && r && isAns && <Check className="shrink-0 text-pitch" size={20} />}{revealing && r && isMine && !isAns && <X className="shrink-0 text-red" size={20} />}</button>; })}</div>}
       {answering && <div className="mt-3 text-center text-[13px] font-semibold">{wasAway ? <span className="text-red">You left the screen — this question scores 0.</span> : mine ? <span className="text-gold">Answer saved ✓ — tap another option to change it ({fmt(left)} left)</span> : <span className={left < 3000 ? 'text-red' : 'text-sub'}>{fmt(left)} left</span>}
-        {live && <span className="mt-1 block text-[12px] font-normal text-mute">{live.answered} of {live.online} online have answered</span>}</div>}
+        {lv && <span className="mt-1 block text-[12px] font-normal text-mute">{lv.answered} of {lv.online} online have answered</span>}</div>}
       {revealing && <div className="mt-4 text-center">{!r ? <p className="text-[13px] text-sub">Checking answers…</p> : <>
         <p className={`text-[17px] font-bold ${r.correct ? 'text-pitch' : 'text-red'}`}>{r.away ? 'Left the screen — 0 points' : r.correct ? `Correct! +${r.points}` : r.choice ? 'Wrong answer' : 'No answer'}</p>
         <p className="text-[12.5px] text-mute">Your score: {r.me}</p>
@@ -192,7 +217,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
   return createPortal(<div className="quiz-shield fixed inset-0 z-[95] flex flex-col bg-bg text-ink" onContextMenu={block} onCopy={block} onCut={block} onDragStart={block}>
     <div className="flex items-center gap-3 border-b border-line px-4 py-3">
       <span className="text-[20px]">🧠</span><b className="min-w-0 flex-1 truncate">{a.ev.title}</b>
-      {live && phase.k !== 'final' && <span className="rounded-full bg-pitch/15 px-2.5 py-0.5 text-[12px] font-bold text-pitch" title="Players online now">👥 {live.online}</span>}
+      {lv && phase.k !== 'final' && <span className="rounded-full bg-pitch/15 px-2.5 py-0.5 text-[12px] font-bold text-pitch" title="Players online now">👥 {lv.online}</span>}
       {phase.k !== 'lobby' && phase.k !== 'final' && <span className="score rounded-full bg-gold/15 px-3 py-0.5 text-[16px] text-gold">{myTotal}</span>}
       <button className="grid h-9 w-9 place-items-center rounded-full text-mute hover:bg-card2" aria-label={sound ? 'Sound off' : 'Sound on'} onClick={() => { const v = !sound; setSound(v); try { localStorage.setItem('lcl.quiz.sound', v ? '1' : '0'); } catch { /* */ } if (v) tone(660, 80); }}>{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
       <button className="grid h-9 w-9 place-items-center rounded-full text-mute hover:bg-card2" aria-label="Leave the quiz" onClick={() => { if (phase.k === 'final' || phase.k === 'lobby' || confirm('Leave the quiz? Questions you miss score 0.')) onExit(); }}><X size={18} /></button>
@@ -201,7 +226,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
     {cancelled && <div className="bg-red/20 px-4 py-2.5 text-center text-[13px] font-semibold text-red">The admins cancelled this quiz. No prizes are given for it.</div>}
     {taken && phase.k !== 'final' && <div className="bg-red/20 px-4 py-2.5 text-center text-[13px] font-semibold text-red">This quiz is now open on another phone — only one phone per player. <button className="ml-1 underline" onClick={() => a.join(true).then(r => setTaken(!r.mine))}>Play on this phone instead</button></div>}
     {awayMsg && <div className="flex items-center justify-center gap-2 bg-red/20 px-4 py-2 text-[13px] font-semibold text-red"><EyeOff size={15} /> You left the quiz screen — that question scores 0.</div>}
-    {a.demo && <div className="bg-blue/15 px-4 py-1.5 text-center text-[12px] text-blue">Demo for admins — nothing is saved, other players are pretend.</div>}
+    {a.demo && <div className="bg-blue/15 px-4 py-1.5 text-center text-[12px] text-blue">{a.ev.audience === 'practice' ? 'Practice — on your phone only, no points or Gold. The other players are pretend.' : 'Demo for admins — nothing is saved, other players are pretend.'}</div>}
     {body}
   </div>, document.body);
 }

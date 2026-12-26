@@ -9,7 +9,7 @@ export type Reveal = { answer: string; choice: string | null; correct: boolean; 
 export type Live = { online: number; joined: number; answered: number; names: string[]; rev?: number; paused?: boolean; cancelled?: boolean };
 export type BoardRow = { name: string; player: string | null; points: number; correct: number; avg_ms: number; away: number; me: boolean };
 export type QuizEvent = { id: number; title: string; starts: number; at?: number; ends: number; audience: string; sessions: { no: number; name: string }[]; prizes: number[]; rev?: number; paused?: boolean; cancelled?: boolean };
-export type ReviewQ = { idx: number; session: number; kind: string; q: string; q_ml?: string | null; reported?: boolean; image?: string | null; options: Opt[]; answer: string; mine: string | null; away: boolean; points: number; right: number; answered: number };
+export type ReviewQ = { idx: number; session: number; kind: string; q: string; voided?: boolean; void_note?: string | null; q_ml?: string | null; reported?: boolean; image?: string | null; options: Opt[]; answer: string; mine: string | null; away: boolean; points: number; right: number; answered: number };
 export interface Adapter {
   ev: QuizEvent; slots: Slot[]; eligible: boolean; demo?: boolean; more?: { id: number; title: string; starts: number; ends: number; at?: number }[];
   question(idx: number): Promise<QView>; answer(idx: number, id: string): Promise<void>; away(idx: number): Promise<void>;
@@ -53,7 +53,7 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
 }
 
 // a demo that runs only on this phone, with the same timing rules (nothing is saved)
-export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
+export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000, title = 'Demo — LCL Quiz Night'): Adapter {
   const slots: Slot[] = []; let t = Date.now() + startIn;
   qs.forEach((q, i) => { if (i && qs[i - 1].session !== q.session) t += Math.min(BREAK, 15) * 1000; const read = t, open = read + q.read_secs * 1000, close = open + ANSWER * 1000; slots.push({ idx: i, session: q.session, kind: q.kind, read, open, close }); t = close + REVEAL * 1000; });
   const ans: Record<number, { c: string | null; pts: number; away: boolean }> = {};
@@ -66,7 +66,7 @@ export function demoAdapter(qs: QQ[], me = 'You', startIn = 8000): Adapter {
   const nextEnd = slots.length ? slots[slots.length - 1].close + REVEAL * 1000 : Date.now();
   return {
     demo: true, eligible: true, slots,
-    ev: { id: 0, title: 'Demo — LCL Quiz Night', starts: slots[0]?.read ?? Date.now(), ends: nextEnd, audience: 'demo', sessions: [{ no: 1, name: 'LCL' }, { no: 2, name: 'Real cricket' }], prizes: [50, 30, 20] },
+    ev: { id: 0, title, starts: slots[0]?.read ?? Date.now(), ends: nextEnd, audience: /^Practice/.test(title) ? 'practice' : 'demo', sessions: /^Practice/.test(title) ? [{ no: 1, name: 'Practice' }, { no: 2, name: 'Practice' }] : [{ no: 1, name: 'LCL' }, { no: 2, name: 'Real cricket' }], prizes: [50, 30, 20] },
     question: async idx => { const s = slots[idx]; if (Date.now() < s.read - 300) throw new Error('not yet'); const q = qs[idx]; return { idx, q: q.q, q_ml: q.q_ml, image: q.image, options: q.options.slice().sort(() => Math.random() - 0.5) }; },
     answer: async (idx, c) => { const s = slots[idx]; if (Date.now() < s.open || Date.now() > s.close + 1500 || ans[idx]?.away) return; const right = c === qs[idx].answer; ans[idx] = { c, away: false, pts: right ? 100 + Math.round(100 * Math.max(0, s.close - Date.now()) / (s.close - s.open)) : 0 }; },
     away: async idx => { ans[idx] = { c: ans[idx]?.c ?? null, pts: 0, away: true }; },
@@ -110,7 +110,14 @@ export type FairRow = { id: string; name: string; player: string | null; points:
 export type ReportRow = { event_id: number; idx: number; title: string; paid: boolean; kind: string; q: string; options: Opt[]; answer: string; reports: number; notes: { name: string; note: string | null }[]; picks: Record<string, number>; in_bank: boolean };
 export type Repeat = { enabled: boolean; weekday: number; at_time: string; tz: string; title: string; counts: Record<string, number>; prizes: number[] };
 export type QuizResult = { id: number; title: string; at: string; questions: number; players: number; prizes: number[]; top: { name: string; player: string | null; key: string | null; points: number }[] };
+export type MonRow = { idx: number; session: number; t_read: string; t_close: string; voided: boolean; q: string; answered: number; right: number; away: number };
+export type Period = { name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean };
 export const quizPublic = {
+  async period(from: Date, to: Date): Promise<Period[]> { if (TEST) return T_BOARD.map(r => ({ name: r.name, player: r.player, points: r.points, quizzes: 1, wins: 0, podiums: 0, me: r.me })); const r = await sb.rpc('quiz_board_period', { p_from: from.toISOString(), p_to: to.toISOString() }); return r.error ? [] : (r.data as any) || []; },
+  // practice: real questions from finished quizzes, played on this phone only
+  async practice(n = 12): Promise<QQ[]> { if (TEST) return DEMO_CRICKET; const r = await sb.rpc('quiz_practice', { p_n: n }); const L: any[] = r.error ? [] : (r.data as any) || [];
+    return L.map(x => ({ session: 1, kind: x.kind || 'cricket', q: x.q, q_ml: x.q_ml, image: x.image || undefined, options: x.options, answer: x.answer, read_secs: 4 })); },
+  async monitor(id: number): Promise<{ server_now: string; online: number; joined: number; rows: MonRow[] } | null> { if (TEST) return null; const r = await sb.rpc('admin_quiz_monitor', { p_event: id }); return r.error ? null : (r.data as any); },
   async season(): Promise<{ name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean }[]> { if (TEST) return T_BOARD.map((r, i) => ({ name: r.name, player: r.player, points: r.points, quizzes: 1, wins: i ? 0 : 1, podiums: i < 3 ? 1 : 0, me: r.me })); const r = await sb.rpc('quiz_season'); return r.error ? [] : (r.data as any) || []; },
   async results(): Promise<QuizResult[]> { if (TEST) return T_RESULTS; const r = await sb.rpc('quiz_results_public'); return r.error ? [] : (r.data as any) || []; },
   async honours(): Promise<{ player_key: string; title: string; at: string; rnk: number }[]> { if (TEST) return []; const r = await sb.rpc('quiz_honours'); return r.error ? [] : (r.data as any) || []; },

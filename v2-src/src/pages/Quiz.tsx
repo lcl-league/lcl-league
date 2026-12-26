@@ -5,7 +5,8 @@ import { useData } from '../lib/data';
 import { useMyLink } from '../components/PlayerLink';
 import { PageHead } from '../components/ui';
 import QuizGame from '../components/QuizGame';
-import { DEMO_CRICKET, demoAdapter, loadQuiz, quizPublic, type Adapter } from '../lib/quiz';
+import { DEMO_CRICKET, demoAdapter, loadQuiz, quizPublic, type Adapter, type MonRow, type Period } from '../lib/quiz';
+import { SB_URL } from '../lib/supabase';
 import { P, photoOf } from '../lib/data';
 import { makeLclQuestions } from '../lib/quizgen';
 
@@ -36,10 +37,19 @@ export default function Quiz() {
   // season leaderboard: points from every quiz night so far
   const [season, setSeason] = useState<Awaited<ReturnType<typeof quizPublic.season>>>([]);
   useEffect(() => { quizPublic.season().then(setSeason); }, [play]);
+  // leaderboards: tonight / this month / season; the month's leader is the Quiz Champion
+  const [bt, setBt] = useState<'night' | 'month' | 'season'>('night'), [night, setNight] = useState<Period[]>([]), [month, setMonth] = useState<Period[]>([]);
+  useEffect(() => { const d = new Date(), d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()), m0 = new Date(d.getFullYear(), d.getMonth(), 1), far = new Date(Date.now() + 864e5);
+    quizPublic.period(d0, far).then(setNight); quizPublic.period(m0, far).then(setMonth); }, [play]);
+  useEffect(() => { if (!night.length && month.length) setBt('month'); }, [night.length, month.length]);
+  // practice: real questions from finished quizzes, on this phone only — no points, no Gold
+  const [practice, setPractice] = useState<Adapter | null>(null), [pBusy, setPBusy] = useState(false);
+  const startPractice = async () => { setPBusy(true); try { const qs = await quizPublic.practice(10); if (qs.length >= 3) setPractice(demoAdapter(qs, profile?.full_name || 'You', 5000, 'Practice — LCL Quiz')); } finally { setPBusy(false); } };
   const photoFor = (name: string, player: string | null) => { if (!M || !player) return null; const p = P(M, player); return p ? photoOf(M, p) : null; };
   const who = `${profile?.full_name || 'LCL member'} · ${String(profile?.mobile || '').slice(-4)}`;
   // admins: a demo with real LCL questions and sample cricket questions, on this phone only
   const demo = useMemo(() => sp.get('demo') === '1' && isAdmin && M ? demoAdapter([...makeLclQuestions(M, s09, [], 4).map(q => ({ ...q, session: 1 })), ...DEMO_CRICKET], profile?.full_name || 'You') : null, [sp, isAdmin, M]);
+  if (practice) return <QuizGame a={practice} who={who} photoFor={photoFor} onExit={() => setPractice(null)} />;
   if (demo) return <QuizGame a={demo} who={who} photoFor={photoFor} onExit={() => setSp({})} />;
   if (a && play) return <QuizGame a={a} who={who} photoFor={photoFor} onExit={() => { setPlay(false); loadQuiz().then(setA); }} />;
 
@@ -75,6 +85,12 @@ export default function Quiz() {
       {st === 'ok' && <span className="shrink-0 rounded-xl bg-pitch/15 px-4 py-2.5 text-[14px] font-bold text-pitch">✓ You're ready{link?.player_name ? ` — ${link.player_name}` : ''}</span>}
     </div>
 
+    {st === 'ok' && <div className="card card-pad flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div><div className="eyebrow">🎯 Practice</div><p className="mt-1 text-[15px] font-semibold">Warm up any time</p>
+        <p className="mt-0.5 text-[13px] text-sub">10 real questions from past quizzes, on your phone only — same timer, no points and no Gold.</p></div>
+      <button className="btn-ghost shrink-0" disabled={pBusy || !!live} onClick={startPractice}>{pBusy ? 'Loading…' : live ? 'Not during a live quiz' : 'Start practice'}</button>
+    </div>}
+    {isAdmin && <QuizAdminLive a={a || null} now={now} />}
     <div className="card overflow-hidden" id="quiz-rules">
       <div className="border-b border-line bg-gold/10 px-5 py-3"><div className="eyebrow">📘 Quiz rules & points</div><p className="mt-0.5 text-[13px] text-sub">Please read before you join — it takes one minute.</p></div>
       <div className="grid gap-5 p-5 lg:grid-cols-3">
@@ -83,7 +99,7 @@ export default function Quiz() {
             <li>1️⃣ Open this page and tap <b className="text-ink">Join</b> — it appears 10 minutes before the start.</li>
             <li>2️⃣ Everyone gets the <b className="text-ink">same question at the same time</b>.</li>
             <li>3️⃣ A few seconds to read, then <b className="text-ink">8 seconds to answer</b>. You can change your answer until the time is up.</li>
-            <li>4️⃣ Each question has 3 to 5 options — only one is right. The right answer is shown after every question.</li>
+            <li>4️⃣ Each question has 3 to 5 options — only one is right. The right answer is shown for 10 seconds after every question.</li>
             <li>5️⃣ Rounds (Cricket, Football, Kerala GK, India GK) with a short break between them. A quiz takes about 8–15 minutes.</li>
           </ol></div>
         <div><h3 className="font-disp text-[20px] font-bold uppercase">Points</h3>
@@ -108,16 +124,65 @@ export default function Quiz() {
       </div>
     </div>
 
-    {season.length > 0 && <div className="card card-pad">
-      <div className="eyebrow">🏆 Quiz season leaderboard</div>
-      <p className="mt-0.5 text-[12.5px] text-mute">Points from every Quiz Night so far. The top 3 of each night get a 🧠 badge on their player page.</p>
-      <div className="mt-2 divide-y divide-line/60">{season.slice(0, 15).map((r, i) => <div key={i} className={`flex items-center gap-3 py-2 ${r.me ? 'text-gold' : ''}`}>
-        <span className="w-6 text-center font-bold text-mute">{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
-        <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{r.name}{r.me ? ' (you)' : ''}</b><span className="text-[11.5px] text-mute">{r.player ? `${r.player} · ` : ''}{r.quizzes} {r.quizzes === 1 ? 'quiz' : 'quizzes'}{r.wins ? ` · ${r.wins} ${r.wins === 1 ? 'win' : 'wins'}` : ''}{r.podiums ? ` · ${r.podiums} top-3` : ''}</span></span>
-        <span className="score text-[19px] text-gold">{r.points}</span></div>)}</div>
-    </div>}
+    {(season.length > 0 || month.length > 0) && (() => { const L = bt === 'night' ? night : bt === 'month' ? month : season; const champ = month[0];
+      return <div className="card card-pad">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div className="eyebrow">🏆 Quiz leaderboard</div>
+          <div className="seg">{([['night', 'Tonight'], ['month', 'This month'], ['season', 'Season']] as const).map(([k, l]) => <button key={k} aria-pressed={bt === k} onClick={() => setBt(k)}>{l}</button>)}</div></div>
+        {champ && <p className="mt-2 rounded-xl bg-gold/10 px-3 py-2 text-[13px]">🧠 <b className="text-gold">Quiz Champion of {new Date().toLocaleString([], { month: 'long' })}:</b> {champ.name}{champ.player ? ` (${champ.player})` : ''} · {champ.points} points from {champ.quizzes} {champ.quizzes === 1 ? 'quiz' : 'quizzes'}</p>}
+        <p className="mt-2 text-[12.5px] text-mute">{bt === 'night' ? 'All of tonight’s quizzes added together.' : bt === 'month' ? 'Every quiz this month — the leader at the end of the month is the Quiz Champion.' : 'Points from every Quiz Night so far. The top 3 of each night get a 🧠 badge on their player page.'}</p>
+        {!L.length ? <p className="mt-3 text-[13px] text-sub">No finished quizzes in this period yet.</p>
+        : <div className="mt-2 divide-y divide-line/60">{L.slice(0, 15).map((r, i) => <div key={i} className={`flex items-center gap-3 py-2 ${r.me ? 'text-gold' : ''}`}>
+          <span className="w-6 text-center font-bold text-mute">{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
+          <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{r.name}{r.me ? ' (you)' : ''}{bt === 'month' && i === 0 ? ' 🧠' : ''}</b><span className="text-[11.5px] text-mute">{r.player ? `${r.player} · ` : ''}{r.quizzes} {r.quizzes === 1 ? 'quiz' : 'quizzes'}{r.wins ? ` · ${r.wins} ${r.wins === 1 ? 'win' : 'wins'}` : ''}</span></span>
+          <span className="score text-[19px] text-gold">{r.points}</span></div>)}</div>}
+      </div>; })()}
 
     <div className="eyebrow">Rounds — each quiz night picks some of these</div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ROUNDS.map(([i, t, d]) => <div key={t} className="card p-5"><div className="text-[38px] leading-none">{i}</div><h3 className="mt-3 font-disp text-[24px] font-bold uppercase">{t}</h3><p className="mt-1 text-[13.5px] text-sub">{d}</p></div>)}</div>
+  </div>;
+}
+
+// admins: live monitor during a quiz + a 150-player rehearsal (reads only) before a big night
+function QuizAdminLive({ a, now }: { a: Adapter | null; now: number }) {
+  const ev = a?.ev, on = !!ev && now >= ev.starts - 2 * 60e3 && now < ev.ends + 15 * 60e3;
+  const [m, setM] = useState<{ online: number; joined: number; rows: MonRow[] } | null>(null), [ms, setMs] = useState<number | null>(null);
+  useEffect(() => { if (!on || !ev) return; let stop = false; const f = async () => { const t0 = performance.now(); const r = await quizPublic.monitor(ev.id); if (stop) return; setMs(Math.round(performance.now() - t0)); if (r) setM(r); }; f(); const t = setInterval(f, 5000); return () => { stop = true; clearInterval(t); }; }, [on, ev?.id]);
+  const [rh, setRh] = useState<{ n: number; run: boolean; done: number; err: number; lat: number[]; rps: number; t: number } | null>(null), [n, setN] = useState(150);
+  const rehearse = async () => {
+    const k = Object.keys(localStorage).find(x => /^sb-.*-auth-token$/.test(x)); const tok = k ? JSON.parse(localStorage.getItem(k) || '{}').access_token : '';
+    const res = await quizPublic.results(); const id = res[0]?.id; if (!id || !tok) { alert('Need a finished quiz and a signed-in admin.'); return; }
+    const H = { apikey: 'sb_publishable_hy_BLGeyceUp1kid2i-sJA_kuqEPirp', Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' };
+    const call = async (fn: string, body: any) => { const t0 = performance.now(); try { const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: H, body: JSON.stringify(body) }); await r.text(); return { ok: r.ok, ms: performance.now() - t0 }; } catch { return { ok: false, ms: performance.now() - t0 }; } };
+    const st = { n, run: true, done: 0, err: 0, lat: [] as number[], rps: 0, t: Date.now() }; setRh({ ...st });
+    const end = Date.now() + 60000, add = (r: { ok: boolean; ms: number }) => { st.done++; if (!r.ok) st.err++; st.lat.push(r.ms); };
+    const player = async (p: number) => { await new Promise(z => setTimeout(z, Math.random() * 8000)); let q = 0;
+      while (Date.now() < end) { add(await call('quiz_live', { p_event: id, p_idx: q % 20 })); if (q % 2 === 0) { add(await call('quiz_question', { p_event: id, p_idx: q % 20 })); add(await call('quiz_reveal', { p_event: id, p_idx: q % 20 })); }
+        q++; await new Promise(z => setTimeout(z, 7000 + Math.random() * 2000)); } };
+    const tick = setInterval(() => setRh({ ...st, lat: st.lat.slice(), rps: Math.round(st.done / ((Date.now() - st.t) / 1000)) }), 1000);
+    await Promise.all(Array.from({ length: n }, (_, p) => player(p))); clearInterval(tick);
+    setRh({ ...st, run: false, lat: st.lat.slice(), rps: Math.round(st.done / ((Date.now() - st.t) / 1000)) });
+  };
+  const pct = (L: number[], p: number) => { if (!L.length) return 0; const s = L.slice().sort((x, y) => x - y); return Math.round(s[Math.min(s.length - 1, Math.floor(s.length * p))]); };
+  const curIdx = m?.rows.findIndex(r => Date.parse(r.t_read) <= Date.now() && Date.now() < Date.parse(r.t_close) + 10000) ?? -1;
+  return <div className="card card-pad space-y-3">
+    <div className="eyebrow">🛡 Admins · Quiz live monitor</div>
+    {!on ? <p className="text-[13px] text-sub">Shows here from 2 minutes before a quiz until 15 minutes after it: every question, how many answered and got it right, and warnings if a question was slow.</p>
+    : !m ? <p className="text-[13px] text-sub">Loading…{ms ? ` (${ms} ms)` : ''}</p>
+    : <>
+      <div className="flex flex-wrap gap-2 text-[13px]"><span className="chip">👥 {m.online} online</span><span className="chip">{m.joined} joined</span><span className={`chip ${ms && ms > 3000 ? '!border-red !text-red' : ''}`}>⚡ server {ms} ms{ms && ms > 3000 ? ' — slow!' : ''}</span></div>
+      <div className="max-h-[50vh] overflow-y-auto rounded-xl border border-line text-[12.5px]">{m.rows.map((r, i) => { const closed = Date.now() > Date.parse(r.t_close); const bad = closed && r.answered === 0 && m.joined >= 3, low = closed && !bad && m.joined >= 4 && r.answered < m.joined * 0.4;
+        return <div key={r.idx} className={`flex items-center gap-2 border-b border-line/60 px-3 py-1.5 ${i === curIdx ? 'bg-gold/15' : bad ? 'bg-red/10' : low ? 'bg-gold/5' : ''}`}>
+          <span className="w-7 text-mute">{r.idx + 1}</span><span className="min-w-0 flex-1 truncate">{r.q}</span>
+          <span className="w-20 text-right">{closed || i === curIdx ? <>{r.answered} ans · <b className="text-pitch">{r.right}</b> ✓</> : '—'}</span>
+          {r.voided ? <span className="text-red">cancelled</span> : bad ? <span className="font-bold text-red">⚠ nobody</span> : low ? <span className="text-gold">⚠ low</span> : null}</div>; })}</div>
+      <p className="text-[11.5px] text-mute">⚠ nobody = 0 answers (it is cancelled automatically after the quiz). ⚠ low = fewer than 4 in 10 players answered — maybe a slow moment.</p>
+    </>}
+    <div className="border-t border-line pt-3"><div className="eyebrow">🧪 Rehearsal</div>
+      <p className="mt-1 text-[12.5px] text-sub">Simulates many players for 60 seconds from this device (reading questions, answers and the live count from the last finished quiz — nothing is saved, no scores change). Run it on a quiet evening, never during a live quiz.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2"><select className="input !w-auto" value={n} onChange={e => setN(+e.target.value)} disabled={rh?.run}>{[50, 100, 150, 200].map(x => <option key={x} value={x}>{x} players</option>)}</select>
+        <button className="btn-ghost" disabled={rh?.run || on} onClick={rehearse}>{rh?.run ? 'Running…' : on ? 'Not during a quiz' : 'Start rehearsal'}</button></div>
+      {rh && <div className="mt-2 grid grid-cols-2 gap-2 text-[13px] sm:grid-cols-5">{[['Requests', rh.done], ['Per second', rh.rps], ['Errors', rh.err], ['Typical', pct(rh.lat, 0.5) + ' ms'], ['Slowest 5%', pct(rh.lat, 0.95) + ' ms']].map(([l, v]) => <div key={l as string} className="rounded-xl bg-card2 p-2 text-center"><div className="text-[11px] uppercase text-mute">{l}</div><b className={l === 'Errors' && rh.err ? 'text-red' : ''}>{v}</b></div>)}</div>}
+      {rh && !rh.run && <p className={`mt-2 text-[13px] font-semibold ${rh.err === 0 && pct(rh.lat, 0.95) < 2000 ? 'text-pitch' : 'text-red'}`}>{rh.err === 0 && pct(rh.lat, 0.95) < 2000 ? `✓ ${rh.n} players: fine — 95% of requests answered within ${pct(rh.lat, 0.95)} ms.` : `⚠ ${rh.n} players: ${rh.err} errors, slowest 5% took ${pct(rh.lat, 0.95)} ms — too slow for this many players.`}</p>}
+    </div>
   </div>;
 }
