@@ -1,6 +1,6 @@
 // Match predictions and fantasy scoring: same rules and maths as the old games page (account.js).
 // The website (data/s09.json) gives squads, results and points; Supabase only stores each member's picks.
-import { sb, friendly } from './supabase';
+import { sb, friendly, myUid } from './supabase';
 
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 const ok = (r: any): any => { const { data, error } = r; if (error) throw new Error(friendly(error.message)); return data; };
@@ -82,7 +82,7 @@ export async function loadGames(feed: any): Promise<Games> {
   } else {
     [ms, mineP, tl, gp, gf, coins] = await Promise.all([
       sb.from('prediction_matches').select('*').gte('starts_at', '2026-12-01T00:00:00Z').order('starts_at').then(ok),
-      sb.auth.getSession().then(s => sb.from('predictions').select('match_id,pick,potm,top_bat,top_bowl').eq('user_id', s.data.session?.user?.id || '')).then(ok),
+      myUid().then(u => sb.from('predictions').select('match_id,pick,potm,top_bat,top_bowl').eq('user_id', u || '')).then(ok),
       sb.rpc('prediction_tally').then(r => r.data || []),
       sb.rpc('games_predictions').then(r => r.data || []),
       sb.rpc('games_fantasy').then(r => r.data || []),
@@ -96,7 +96,7 @@ export async function loadGames(feed: any): Promise<Games> {
 
 export async function savePick(p: Pick) {
   if (TEST) { await new Promise(r => setTimeout(r, 300)); return; }
-  const uid = (await sb.auth.getSession()).data.session?.user?.id;
+  const uid = await myUid();
   ok(await sb.from('predictions').upsert({ ...p, user_id: uid, updated_at: new Date().toISOString() }));
 }
 
@@ -153,12 +153,12 @@ export type Wallet = { coins: number; diamonds?: number; next_bonus_at?: string;
 const tstore = (k: string, v?: any) => { if (v === undefined) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } } localStorage.setItem(k, JSON.stringify(v)); };
 export const fx = {
   async myTeams(ix: Ix): Promise<MyTeam[]> {
-    const rows: any[] = TEST ? (tstore('t.fx') || []) : await sb.auth.getSession().then(s => sb.from('fantasy_match_teams').select('*').eq('user_id', s.data.session?.user?.id || '')).then(ok);
+    const rows: any[] = TEST ? (tstore('t.fx') || []) : await myUid().then(u => sb.from('fantasy_match_teams').select('*').eq('user_id', u || '')).then(ok);
     return (rows || []).map(r => ({ ...r, team_no: r.team_no || 1, players: r.players.map(ix.pid), subs: (r.subs || []).map(ix.pid), captain: ix.pid(r.captain), vice: ix.pid(r.vice) }));
   },
   async save(t: MyTeam) {
     if (TEST) { const a = (tstore('t.fx') || []).filter((x: any) => !(x.match_id === t.match_id && x.team_no === t.team_no)); tstore('t.fx', [...a, t]); return; }
-    const uid = (await sb.auth.getSession()).data.session?.user?.id;
+    const uid = await myUid();
     const row: any = { match_id: t.match_id, team_no: t.team_no, players: t.players, ...(t.subs.length ? { subs: t.subs } : {}), captain: t.captain, vice: t.vice, user_id: uid, updated_at: new Date().toISOString() };
     const res = await sb.from('fantasy_match_teams').upsert(row, { onConflict: 'user_id,match_id,team_no' });
     if (res.error && /team_no|no unique or exclusion constraint/i.test(res.error.message || '') && row.team_no === 1) { delete row.team_no; ok(await sb.from('fantasy_match_teams').upsert(row)); return; }
@@ -222,10 +222,10 @@ export const rewards = {
 export type T4Settings = { open?: boolean; season?: string; teams?: string[]; lock_at?: string; result?: string[] };
 export const top4 = {
   async settings(): Promise<T4Settings> { if (TEST) return { open: true, season: 'S09', teams: ['CHENNAI SUPER KINGS', 'DELHI CAPITALS', 'GUJARAT TITANS', 'KOLKATA KNIGHT RIDERS', 'LUCKNOW SUPER GAINTS', 'MUMBAI INDIANS', 'PUNJAB KINGS', 'RAJASTHAN ROYALS', 'ROYAL CHALLENGERS BANGALORE', 'SUNRISERS HYDERABAD'], lock_at: '2026-12-14T18:00:00+05:30', result: [] }; return (ok(await sb.from('app_settings').select('value').eq('key', 'top4').maybeSingle()) as any)?.value || { open: false }; },
-  async mine(season: string): Promise<{ picks: string[] } | null> { if (TEST) return { picks: ['GUJARAT TITANS', 'DELHI CAPITALS', 'MUMBAI INDIANS', 'SUNRISERS HYDERABAD'] }; const s = await sb.auth.getSession(); return ok(await sb.from('top4_picks').select('*').eq('user_id', s.data.session?.user?.id || '').eq('season', season).maybeSingle()); },
+  async mine(season: string): Promise<{ picks: string[] } | null> { if (TEST) return { picks: ['GUJARAT TITANS', 'DELHI CAPITALS', 'MUMBAI INDIANS', 'SUNRISERS HYDERABAD'] }; const u = await myUid(); return ok(await sb.from('top4_picks').select('*').eq('user_id', u || '').eq('season', season).maybeSingle()); },
   async board(season: string): Promise<{ name: string; is_me: boolean; picks: string[]; correct?: number; exact?: number; score?: number }[]> { if (TEST) return [{ name: 'Vipin', is_me: true, picks: ['GUJARAT TITANS', 'DELHI CAPITALS', 'MUMBAI INDIANS', 'SUNRISERS HYDERABAD'] }, { name: 'Fasal', is_me: false, picks: ['MUMBAI INDIANS', 'GUJARAT TITANS', 'CHENNAI SUPER KINGS', 'DELHI CAPITALS'] }]; return ok(await sb.rpc('top4_board', { p_season: season })) || []; },
   async tally(season: string): Promise<{ team: string; n: number; members: number }[]> { if (TEST) return []; return ok(await sb.rpc('top4_tally', { p_season: season })) || []; },
-  async save(season: string, picks: string[]) { if (TEST) return; const s = await sb.auth.getSession(); ok(await sb.from('top4_picks').upsert({ user_id: s.data.session?.user?.id, season, picks, updated_at: new Date().toISOString() })); }
+  async save(season: string, picks: string[]) { if (TEST) return; const u = await myUid(); ok(await sb.from('top4_picks').upsert({ user_id: u, season, picks, updated_at: new Date().toISOString() })); }
 };
 
 // ---------------- feedback & survey ----------------

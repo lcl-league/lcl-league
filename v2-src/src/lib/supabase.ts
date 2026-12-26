@@ -17,7 +17,18 @@ const RStore = {
   removeItem(k: string) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* ignore */ } }
 };
 
-export const sb = createClient(SB_URL, SB_KEY, { auth: { storage: RStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+// Phones on a weak connection (or just back from the background): a request can wait for ever ("Saving…" that never ends).
+// So every request gets a time limit — it either answers or fails with a clear "no connection, try again".
+const timedFetch: typeof fetch = (input, init = {}) => {
+  const url = String(typeof input === 'string' ? input : (input as any).url || input);
+  const ms = /\/storage\/v1\//.test(url) ? 120000 : /\/functions\/v1\//.test(url) ? 60000 : 25000;
+  if (init.signal) return fetch(input, init);
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  return fetch(input, { ...init, signal: c.signal }).catch(e => { throw c.signal.aborted ? new TypeError('Failed to fetch (the connection timed out)') : e; }).finally(() => clearTimeout(t));
+};
+export const sb = createClient(SB_URL, SB_KEY, { auth: { storage: RStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit'}, global: { fetch: timedFetch } });
+// coming back to the app: make sure the sign-in refresh runs again (it pauses while the page is hidden)
+try { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sb.auth.startAutoRefresh(); else sb.auth.stopAutoRefresh(); }); } catch { /* */ }
 
 export function friendly(m = ''): string {
   if (/Database error saving new user/i.test(m)) return 'This mobile number is already registered. Try signing in instead.';
@@ -87,7 +98,7 @@ const missing = (e: any) => /function|schema cache|does not exist/i.test(e?.mess
 const PB = 'player-photos';
 const tLink = () => { try { return JSON.parse(localStorage.getItem('t.link') || 'null'); } catch { return null; } };
 export const api = {
-  async session(): Promise<Session | null> { return (await sb.auth.getSession()).data.session; },
+  async session(): Promise<Session | null> { const r: any = await Promise.race([sb.auth.getSession(), new Promise(res => setTimeout(() => res(null), 8000))]); return r?.data?.session ?? null; },
   async profile(): Promise<Profile | null> {
     const s = await this.session(); if (!s) return null;
     return ok(await sb.from('profiles').select('*').eq('id', s.user.id).maybeSingle()) as Profile | null;
@@ -196,3 +207,12 @@ export const api = {
   async celebrationsToday(): Promise<{ kind: string; name: string }[]> { if (TEST) return []; const { data, error } = await sb.rpc('celebrations_today'); return error ? [] : (data as any) || []; },
   async activity(): Promise<any> { const { data } = await sb.rpc('activity_stats'); return (data || [])[0] || null; }
 };
+
+// the signed-in user's id, without ever waiting for ever (falls back to the stored session)
+export async function myUid(): Promise<string | undefined> {
+  const quick = new Promise<null>(r => setTimeout(() => r(null), 6000));
+  const s: any = await Promise.race([sb.auth.getSession().catch(() => null), quick]);
+  const id = s?.data?.session?.user?.id; if (id) return id;
+  try { for (const st of [localStorage, sessionStorage]) for (let i = 0; i < st.length; i++) { const k = st.key(i)!; if (/^sb-.*-auth-token$/.test(k)) { const v = JSON.parse(st.getItem(k) || 'null'); if (v?.user?.id) return v.user.id; } } } catch { /* */ }
+  return undefined;
+}
