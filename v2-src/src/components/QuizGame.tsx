@@ -47,10 +47,10 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
 
   // load each question at its reading time, and its answer when it closes
   const [qv, setQv] = useState<Record<number, QView>>({}), [rv, setRv] = useState<Record<number, Reveal>>({}), [board, setBoard] = useState<BoardRow[] | null>(null);
-  const busy = useRef<Record<string, boolean>>({});
+  const busy = useRef<Record<string, boolean>>({}); const [qErr, setQErr] = useState('');
   useEffect(() => {
     if ((phase.k === 'read' || phase.k === 'answer') && !qv[idx] && !busy.current['q' + idx]) {
-      busy.current['q' + idx] = true; const go = () => a.question(idx).then(q => setQv(x => ({ ...x, [idx]: q }))).catch(() => setTimeout(go, 400)); go();
+      busy.current['q' + idx] = true; const my = idx; const go = (n = 0) => a.question(my).then(q => { setQv(x => ({ ...x, [my]: q })); setQErr(''); }).catch((e: any) => { if (idxRef.current !== my) return; if (n >= 2) setQErr(String(e?.message || 'network')); setTimeout(() => go(n + 1), n < 3 ? 300 : 800); }); go();
     }
     if ((phase.k === 'reveal' || phase.k === 'break') && !rv[idx] && !busy.current['r' + idx]) {
       busy.current['r' + idx] = true; const go = (n = 0) => a.reveal(idx).then(r => setRv(x => ({ ...x, [idx]: r }))).catch(() => n < 20 && setTimeout(() => go(n + 1), 500)); setTimeout(go, 250);
@@ -163,7 +163,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
         <div className="pointer-events-none absolute inset-0 flex flex-wrap content-start gap-x-8 gap-y-6 overflow-hidden p-2 opacity-[.07]" aria-hidden="true" style={{ transform: 'rotate(-18deg) scale(1.4)' }}>{wm.map((w, i) => <span key={i} className="whitespace-nowrap text-[13px] font-bold">{w}</span>)}</div>
         {q ? <>{q.image && <img src={q.image} alt="" draggable={false} className="pointer-events-none mx-auto mb-3 h-40 w-40 rounded-2xl object-cover" onContextMenu={block} />}
           <p className="relative text-center text-[19px] font-semibold leading-snug">{lang === 'ml' && q.q_ml ? q.q_ml : q.q}</p>
-          {q.q_ml && <div className="relative mt-3 flex justify-center gap-1">{(['en', 'ml'] as const).map(l => <button key={l} onClick={() => setL(l)} className={`rounded-full px-3 py-0.5 text-[12px] font-bold ${lang === l ? 'bg-gold text-[#1a1200]' : 'bg-card2 text-sub'}`}>{l === 'en' ? 'English' : 'മലയാളം'}</button>)}</div>}</> : <p className="text-center text-sub">Loading the question…</p>}
+          {q.q_ml && <div className="relative mt-3 flex justify-center gap-1">{(['en', 'ml'] as const).map(l => <button key={l} onClick={() => setL(l)} className={`rounded-full px-3 py-0.5 text-[12px] font-bold ${lang === l ? 'bg-gold text-[#1a1200]' : 'bg-card2 text-sub'}`}>{l === 'en' ? 'English' : 'മലയാളം'}</button>)}</div>}</> : <p className="text-center text-sub">Loading the question…{qErr && <span className="mt-1 block text-[12px] text-mute">Slow connection — trying again ({qErr === 'timeout' ? 'no reply yet' : qErr})</span>}</p>}
       </div>
       {reading && <div className="mt-5 text-center"><Clock className="mx-auto text-blue" size={22} /><p className="mt-1 text-[14px] text-sub">Read the question — options in <b className="text-ink">{fmt(left)}</b></p></div>}
       {(answering || revealing) && q && <div className="mt-4 grid gap-2.5">{q.options.map(o => {

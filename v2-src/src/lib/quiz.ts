@@ -36,7 +36,13 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
     slots: (d.schedule || []).map((s: any) => ({ idx: s.idx, session: s.session, kind: s.kind, read: L(s.t_read), open: L(s.t_open), close: L(s.t_close) })),
     eligible: !!d.eligible,
     more: (d.more || []).map((x: any) => ({ id: x.id, title: x.title, starts: L(x.starts_at), ends: L(x.ends_at), at: Date.parse(x.starts_at) })),
-    question: async idx => ok<QView>(await sb.rpc('quiz_question', { p_event: id, p_idx: idx })),
+    question: async idx => {
+      // never hang: each try gives up after 5 s; a stale sign-in (phone was locked) is refreshed and tried again
+      const once = () => Promise.race([sb.rpc('quiz_question', { p_event: id, p_idx: idx }), new Promise<any>((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
+      let r: any = await once();
+      if (r.error && /jwt|token|auth|expired|permission|not found/i.test(r.error.message)) { try { await Promise.race([sb.auth.refreshSession(), new Promise(ok2 => setTimeout(ok2, 4000))]); } catch { /* */ } r = await once(); }
+      return ok<QView>(r);
+    },
     answer: async (idx, c) => { ok(await sb.rpc('quiz_answer', { p_event: id, p_idx: idx, p_choice: c, p_device: DEVICE })); },
     away: async idx => { await sb.rpc('quiz_away', { p_event: id, p_idx: idx }); },
     reveal: async idx => ok<Reveal>(await sb.rpc('quiz_reveal', { p_event: id, p_idx: idx })),
