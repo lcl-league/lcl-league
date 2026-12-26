@@ -53,7 +53,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
       busy.current['q' + idx] = true; const my = idx; const go = (n = 0) => a.question(my).then(q => { setQv(x => ({ ...x, [my]: q })); setQErr(''); }).catch((e: any) => { if (idxRef.current !== my) return; if (n >= 2) setQErr(String(e?.message || 'network')); setTimeout(() => go(n + 1), n < 3 ? 300 : 800); }); go();
     }
     if ((phase.k === 'reveal' || phase.k === 'break') && !rv[idx] && !busy.current['r' + idx]) {
-      busy.current['r' + idx] = true; const go = (n = 0) => a.reveal(idx).then(r => setRv(x => ({ ...x, [idx]: r }))).catch(() => n < 20 && setTimeout(() => go(n + 1), 500)); setTimeout(go, 250);
+      busy.current['r' + idx] = true; const my = idx; const go = (n = 0) => a.reveal(my).then(r => setRv(x => ({ ...x, [my]: r }))).catch(() => n < 60 && setTimeout(() => go(n + 1), 300)); go();
     }
     if (phase.k === 'final' && !board && !busy.current.board) { busy.current.board = true; setTimeout(() => a.board().then(setBoard).catch(() => setBoard([])), 600); }
   }, [phase.k, idx]);
@@ -170,6 +170,8 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
           <p className="relative text-center text-[19px] font-semibold leading-snug">{lang === 'ml' && q.q_ml ? q.q_ml : q.q}</p>
           {q.q_ml && <div className="relative mt-3 flex justify-center gap-1">{(['en', 'ml'] as const).map(l => <button key={l} onClick={() => setL(l)} className={`rounded-full px-3 py-0.5 text-[12px] font-bold ${lang === l ? 'bg-gold text-[#1a1200]' : 'bg-card2 text-sub'}`}>{l === 'en' ? 'English' : 'മലയാളം'}</button>)}</div>}</> : <p className="text-center text-sub">Loading the question…{qErr && <span className="mt-1 block text-[12px] text-mute">Slow connection — trying again ({qErr === 'timeout' ? 'no reply yet' : qErr})</span>}</p>}
       </div>
+      {reading && idx > 0 && S[idx - 1].session === s.session && rv[idx - 1] && qv[idx - 1] && (() => { const pr = rv[idx - 1], po = qv[idx - 1].options.find(o => o.id === pr.answer);
+        return <div className={`mt-4 rounded-xl border px-3 py-2 text-center text-[13px] ${pr.correct ? 'border-pitch/50 bg-pitch/10' : 'border-line bg-card2'}`}>Last question: the answer was <b>{po ? (lang === 'ml' && po.ml ? po.ml : po.t) : '—'}</b> {pr.correct ? <span className="font-bold text-pitch">· you got it ✓ +{pr.points}</span> : pr.choice ? <span className="text-red">· you missed it ✗</span> : null}</div>; })()}
       {reading && <div className="mt-5 text-center"><Clock className="mx-auto text-blue" size={22} /><p className="mt-1 text-[14px] text-sub">Read the question — options in <b className="text-ink">{fmt(left)}</b></p></div>}
       {(answering || revealing) && q && <div className="mt-4 grid gap-2.5">{q.options.map(o => {
         const isAns = revealing && r && r.answer === o.id, isMine = mine === o.id;
