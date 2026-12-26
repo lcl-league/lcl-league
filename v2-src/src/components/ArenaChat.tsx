@@ -14,7 +14,7 @@ const tm = (s: string) => new Date(s).toLocaleTimeString([], { hour: 'numeric', 
 export default function ArenaChat({ room, height = '62dvh', members, placeholder = 'Message…' }: { room: string; height?: string; members?: Opts['members']; placeholder?: string }) {
   const { M } = useData(); const { isAdmin, session, profile } = useAuth();
   const [people, setPeople] = useState<{ online: string[]; typing: string[] }>({ online: [], typing: [] }); const pres = useRef<{ typing: () => void; off: () => void } | null>(null);
-  const [msgs, setMsgs] = useState<Msg[] | null>(null), [err, setErr] = useState(''), [text, setText] = useState(''), [reply, setReply] = useState<Msg | null>(null);
+  const [act, setAct] = useState<number | null>(null); const [msgs, setMsgs] = useState<Msg[] | null>(null), [err, setErr] = useState(''), [text, setText] = useState(''), [reply, setReply] = useState<Msg | null>(null);
   const [live, setLive] = useState('connecting'), [more, setMore] = useState(true), [busy, setBusy] = useState(false), [pick, setPick] = useState<number | null>(null);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [panel, setPanel] = useState<'' | 'stk' | 'poll'>(''), [show, setShow] = useState<number[]>([]);
@@ -72,14 +72,17 @@ export default function ArenaChat({ room, height = '62dvh', members, placeholder
                 {m.deleted ? <i className="text-mute">Message deleted</i> : m.muted && !show.includes(m.id) ? <button className="text-[12.5px] italic text-mute" onClick={() => setShow(x => [...x, m.id])}>🔇 Muted member — tap to show</button>
                   : sticker(m.body) ? <StickerView s={sticker(m.body)!} /> : m.poll ? <PollView p={m.poll} onVote={i => vote(m.poll!, i)} /> : <span className="whitespace-pre-wrap break-words">{(m.body || '').split(/(@[A-Za-z][A-Za-z0-9._]+)/).map((x, i) => x.startsWith('@') ? <b key={i} className="text-blue">{x}</b> : x)}</span>}
                 <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[10.5px] text-mute">{m.pending ? 'sending…' : m.failed ? <span className="text-red">not sent</span> : tm(m.at)}</div>
-                {rs.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{rs.map(([e, n]) => <button key={e} onClick={() => react(m, e)} className={`rounded-full px-1.5 text-[12px] ${m.my_reacts.includes(e) ? 'bg-gold/30' : 'bg-black/10'}`}>{e} {n}</button>)}</div>}
-                {pick === m.id && <div className="absolute -top-10 z-10 flex gap-1 rounded-full border border-line bg-card px-2 py-1 shadow-lg" style={m.mine ? { right: 0 } : { left: 0 }}>{REACTS.map(e => <button key={e} className="text-[18px] hover:scale-125" onClick={() => react(m, e)}>{e}</button>)}</div>}
+                {rs.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{rs.map(([e, n]) => <button key={e} onClick={() => react(m, e)} className={`h-8 rounded-full px-2.5 text-[13px] ${m.my_reacts.includes(e) ? 'bg-gold/30' : 'bg-black/10'}`}>{e} {n}</button>)}</div>}
+                {pick === m.id && <div className="absolute -top-12 z-10 flex gap-1 rounded-full border border-line bg-card px-2 py-1 shadow-lg" style={m.mine ? { right: 0 } : { left: 0 }}>{REACTS.map(e => <button key={e} className="grid h-9 w-9 place-items-center text-[20px] hover:scale-125" onClick={() => react(m, e)}>{e}</button>)}</div>}
               </div>
-              {!m.deleted && !m.pending && m.id > 0 && <div className="flex shrink-0 flex-col gap-0.5 text-mute opacity-70">
-                <button aria-label="React" className="text-[14px]" onClick={() => setPick(pick === m.id ? null : m.id)}>☺</button>
-                <button aria-label="Reply" onClick={() => { setReply(m); input.current?.focus(); }}><CornerUpLeft size={14} /></button>
-                {(m.mine || isAdmin) ? <button aria-label="Delete" onClick={() => del(m)}><Trash2 size={13} /></button> : <button aria-label="Report" onClick={() => report(m)}><Flag size={13} /></button>}
-                {!m.mine && !m.muted && <button aria-label="Mute this member" title="Mute this member" onClick={() => muteUser(m)}><BellOff size={13} /></button>}
+              {!m.deleted && !m.pending && m.id > 0 && <div className="relative shrink-0 self-center">
+                <button aria-label="Message actions" aria-expanded={act === m.id} className="grid h-9 w-9 place-items-center rounded-full text-[18px] leading-none text-mute hover:bg-card2" onClick={() => setAct(act === m.id ? null : m.id)}>⋯</button>
+                {act === m.id && <div className={`absolute top-10 z-20 flex gap-1 rounded-2xl border border-line bg-card p-1 shadow-lg ${m.mine ? 'left-0' : 'right-0'}`}>
+                  <button aria-label="React" className="grid h-10 w-10 place-items-center rounded-xl text-[18px] hover:bg-card2" onClick={() => { setAct(null); setPick(pick === m.id ? null : m.id); }}>☺</button>
+                  <button aria-label="Reply" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-card2" onClick={() => { setAct(null); setReply(m); input.current?.focus(); }}><CornerUpLeft size={18} /></button>
+                  {(m.mine || isAdmin) ? <button aria-label="Delete" className="grid h-10 w-10 place-items-center rounded-xl text-red hover:bg-card2" onClick={() => { setAct(null); del(m); }}><Trash2 size={17} /></button> : <button aria-label="Report" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-card2" onClick={() => { setAct(null); report(m); }}><Flag size={17} /></button>}
+                  {!m.mine && !m.muted && <button aria-label="Mute this member" title="Mute this member" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-card2" onClick={() => { setAct(null); muteUser(m); }}><BellOff size={17} /></button>}
+                </div>}
               </div>}
             </div>}
           </div>; })}

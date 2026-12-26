@@ -134,3 +134,8 @@ html, body { overflow-x: clip; }
 @keyframes lcl-snow { 0% { transform: translateY(0) rotate(0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translateY(105vh) rotate(240deg); opacity: 0; } }
 .lcl-snow { animation: lcl-snow 10s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .lcl-snow { animation: none; display: none; } }
+/* home: only the first banner that has something to say is shown */
+.one-banner > :not(:first-child) { display: none; }
+.one-banner:empty { display: none; }
+/* a row that scrolls sideways fades at the right edge, so you can see there is more */
+.hscroll-hint { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 28px; }

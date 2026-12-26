@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Trophy, MapPin, Coins, Calendar, Hash, Award, Star } from 'lucide-react';
+import { Trophy, MapPin, Coins, Calendar, Hash, Award, Star, SlidersHorizontal } from 'lucide-react';
 import { LCL, P, oversOf, resultText, teamScore, useData } from '../lib/data';
 import { fmtName, FORMATS, toursByDate } from '../lib/hooks';
 import { dfmt, fx, plural } from '../lib/format';
@@ -23,13 +23,18 @@ export function Filters({ f, set, show = ['cat', 'fmt', 'tour', 'team'] }: { f: 
     const inTour = f.tour === 'all' ? null : new Set(M.matches.filter((m: any) => m._tour?.key === f.tour).flatMap((m: any) => m._teams.map((t: any) => t.code)));
     return [...M.teams.values()].filter((t: any) => (f.cat === 'all' || t.category === f.cat) && (!inTour || inTour.has(t.code))).sort((a: any, b: any) => a.name.localeCompare(b.name));
   }, [M, f.cat, f.tour]);
+  const [openF, setOpenF] = useState(false);
+  const active = Object.values(f).filter(v => v !== 'all').length, many = show.length > 2;
   return (
     <div className="flex flex-wrap gap-2">
+      {many && <button type="button" className={`btn-ghost btn-sm sm:hidden ${active ? '!border-gold/60 !text-gold' : ''}`} aria-expanded={openF} onClick={() => setOpenF(!openF)}><SlidersHorizontal size={15} />Filters{active ? ` (${active})` : ''}</button>}
+      <div className={`${many && !openF ? 'hidden sm:contents' : 'contents'}`}>
       {show.includes('cat') && <select aria-label="Category" className="select" value={f.cat} onChange={e => set({ ...f, cat: e.target.value, tour: 'all', team: 'all' })}><option value="all">All cricket</option><option value="International">International</option><option value="Domestic">Leagues (LCL, Hundred)</option></select>}
       {show.includes('fmt') && <select aria-label="Format" className="select" value={f.fmt} onChange={e => set({ ...f, fmt: e.target.value })}><option value="all">All formats</option>{FORMATS.map(x => <option key={x} value={x}>{fmtName(x)}</option>)}</select>}
       {show.includes('tour') && <select aria-label="Tournament" className="select max-w-[240px]" value={f.tour} onChange={e => set({ ...f, tour: e.target.value, team: 'all' })}><option value="all">All tournaments</option>{tours.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select>}
       {show.includes('team') && <select aria-label="Team" className="select max-w-[200px]" value={f.team} onChange={e => set({ ...f, team: e.target.value })}><option value="all">All teams</option>{teams.map((t: any) => <option key={t.code} value={t.code}>{t.name}</option>)}</select>}
       {Object.values(f).some(v => v !== 'all') && <button className="btn-ghost btn-sm" onClick={() => set({ cat: 'all', fmt: 'all', tour: 'all', team: 'all' })}>Clear</button>}
+      </div>
     </div>
   );
 }

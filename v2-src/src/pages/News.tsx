@@ -32,7 +32,7 @@ function matchStory(M: Model, m: any): Story {
   return { id: 'm:' + m.id, d: m.date.slice(0, 10), type: 'Result', head, body: parts.join(' '), ctx: `${m._tour.name}${m.title ? ' · ' + m.title : ''}`, to: `/matches/${encodeURIComponent(m.id)}` };
 }
 
-function buildNews(M: Model, fixtures: Fixture[]): Story[] {
+export function buildNews(M: Model, fixtures: Fixture[]): Story[] {
   const out: Story[] = [], today = new Date().toISOString().slice(0, 10), age = (d: string) => (Date.now() - +new Date(d)) / 864e5;
   // results from the last 30 days
   M.matches.filter((m: any) => m.date && age(m.date) <= 30 && m._teams.length === 2).forEach((m: any) => out.push(matchStory(M, m)));

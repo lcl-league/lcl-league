@@ -189,7 +189,7 @@ export function Settings() {
     <div className="space-y-5">
       <PageHead eyebrow="Account" title="Settings" />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Language"><div className="card card-pad flex items-center justify-between gap-3"><div><b className="block text-[14px]">Website language</b><span className="text-[12px] text-mute">Menus and headings. Names, numbers and scorecards stay in English.</span></div><div className="seg"><button aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button><button aria-pressed={lang === 'ml'} onClick={() => setLang('ml')}>മലയാളം</button></div></div></Section>
+        <Section title="Language"><div className="card card-pad flex flex-wrap items-center justify-between gap-3"><div className="min-w-[180px] flex-1"><b className="block text-[14px]">Website language</b><span className="text-[12px] text-mute">Menus and headings. Names, numbers and scorecards stay in English.</span></div><div className="seg shrink-0"><button aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button><button aria-pressed={lang === 'ml'} onClick={() => setLang('ml')}>മലയാളം</button></div></div></Section>
         <Section title="Appearance"><div className="card card-pad flex items-center justify-between"><div className="flex items-center gap-3">{dark ? <Moon size={20} className="text-gold" /> : <Sun size={20} className="text-gold" />}<div><div className="font-semibold">{dark ? 'Dark mode' : 'Light mode'}</div><div className="text-[12.5px] text-mute">Saved on this device</div></div></div><button onClick={toggle} role="switch" aria-checked={dark} aria-label="Dark mode" className={`relative h-7 w-12 rounded-full transition ${dark ? 'bg-gold' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${dark ? 'left-6' : 'left-1'}`} /></button></div></Section>
         <Section title="Password"><div className="card card-pad space-y-3">
           <input className="input" type="password" placeholder="Current password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} />
@@ -309,6 +309,8 @@ function MilestonesCard() {
   </Link>;
 }
 
+const ATABS: [string, string][] = [['today', '🏏 Match day'], ['people', '👥 Members & data'], ['games', '🎯 Games & Gold'], ['season', '⚙️ Season & tools']];
+const GO_TAB: Record<string, string> = { shared: 'today', quick: 'today', posters: 'today', quiz: 'today', milestones: 'today', ranktops: 'today', links: 'people', photos: 'people', notlinked: 'people', same: 'people', health: 'people', checks: 'people', games: 'games', feedback: 'games', arena: 'games', gold: 'games', rankalerts: 'games', sponsors: 'games' };
 export function Admin() {
   const { isAdmin, profile } = useAuth();
   const { M, fixtures, updated } = useData();
@@ -316,6 +318,8 @@ export function Admin() {
   const [nt, setNt] = useState({ title: '', body: '', category: 'website', url: '' }), [nmsg, setNmsg] = useState(''), [sending, setSending] = useState(false);
   useEffect(() => { if (!isAdmin) return; api.activity().then(setAct).catch(() => { }); api.scQueue().then(setQueue).catch(() => setQueue([])); api.notifyOverview().then(setOv).catch(() => { }); }, [isAdmin]);
   const go = new URLSearchParams(useLocation().search).get('go');
+  const [atab, setAtab] = useState<string>('today');
+  useEffect(() => { if (go) setAtab(GO_TAB[go] || (document.getElementById('a-' + go)?.closest('[data-atab]') as HTMLElement | null)?.dataset.atab || 'today'); }, [go]);
   useEffect(() => { if (!go || !M) return; const t = setTimeout(() => document.getElementById('a-' + go)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 600); return () => clearTimeout(t); }, [go, M]);
   if (!isAdmin) return <Empty title="Administrators only" icon="🔒">This section is for LCL administrators.</Empty>;
   if (!M) return <Loading />;
@@ -337,6 +341,8 @@ export function Admin() {
         <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Scorecards awaited</div><div className={`score text-[34px] ${awaiting.length ? 'text-gold' : ''}`}>{awaiting.length}</div></div>
         {ov?.totals && <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Alerts pushed</div><div className="score text-[34px]">{ov.totals.pushed}</div></div>}
       </div>
+      <div className="seg sticky top-[68px] z-30 w-full !flex overflow-x-auto no-scrollbar">{ATABS.map(([k, l]) => <button key={k} aria-pressed={atab === k} className="!flex-1 whitespace-nowrap" onClick={() => setAtab(k)}>{l}</button>)}</div>
+      <div className={atab === 'today' ? 'space-y-5' : 'hidden'}>
       <div id="a-shared" className="scroll-mt-24">
         <SharedScorecard />
       </div>
@@ -354,6 +360,8 @@ export function Admin() {
         <RankTopsCard />
       </div>
       <div id="a-quiz" className="scroll-mt-24"><Suspense fallback={null}><AdminQuiz /></Suspense></div>
+      </div>
+      <div className={atab === 'people' ? 'space-y-5' : 'hidden'}>
       <div id="a-links" className="scroll-mt-24">
         <AdminLinks />
       </div>
@@ -363,12 +371,29 @@ export function Admin() {
       </div>
       <AdminTeam />
       <AdminActivity />
+      <div id="a-notlinked" className="scroll-mt-24"><NotLinked /></div>
+      <div id="a-same" className="scroll-mt-24"><AdminSamePlayers /></div>
+      <div id="a-health" className="scroll-mt-24"><ScorecardHealth /></div>
+      <div id="a-checks" className="scroll-mt-24">
+        <Suspense fallback={null}><DataChecks /></Suspense>
+      </div>
+      </div>
+      <div className={atab === 'games' ? 'space-y-5' : 'hidden'}>
       <div id="a-games" className="scroll-mt-24">
         <Suspense fallback={null}><AdminGames /></Suspense>
       </div>
       <div id="a-sponsors" className="scroll-mt-24">
         <AdminSponsors />
       </div>
+      <div id="a-arena" className="scroll-mt-24"><AdminArena /></div>
+      <div id="a-gold" className="scroll-mt-24">
+        <Suspense fallback={null}><GoldReport /></Suspense>
+      </div>
+      <div id="a-rankalerts" className="scroll-mt-24">
+        <Suspense fallback={null}><RankAlertsAdmin /></Suspense>
+      </div>
+      </div>
+      <div className={atab === 'season' ? 'space-y-5' : 'hidden'}>
       <div id="a-locks" className="scroll-mt-24">
         <SeasonLocks head={!!(profile as any)?.head_admin} />
       </div>
@@ -376,20 +401,7 @@ export function Admin() {
         <NextSeason />
       </div>
       <div id="a-usage" className="scroll-mt-24"><UsageReport /></div>
-      <div id="a-notlinked" className="scroll-mt-24"><NotLinked /></div>
-      <div id="a-arena" className="scroll-mt-24"><AdminArena /></div>
       <div id="a-season" className="scroll-mt-24"><SeasonPrep /></div>
-      <div id="a-same" className="scroll-mt-24"><AdminSamePlayers /></div>
-      <div id="a-health" className="scroll-mt-24"><ScorecardHealth /></div>
-      <div id="a-checks" className="scroll-mt-24">
-        <Suspense fallback={null}><DataChecks /></Suspense>
-      </div>
-      <div id="a-gold" className="scroll-mt-24">
-        <Suspense fallback={null}><GoldReport /></Suspense>
-      </div>
-      <div id="a-rankalerts" className="scroll-mt-24">
-        <Suspense fallback={null}><RankAlertsAdmin /></Suspense>
-      </div>
       <div id="a-ops" className="scroll-mt-24">
         <Suspense fallback={null}><AdminOps /></Suspense>
       </div>
@@ -403,6 +415,7 @@ export function Admin() {
           {nmsg && <p className="text-[13px] text-sub">{nmsg}</p>}
           <button className="btn-gold" disabled={sending || nt.title.trim().length < 2 || nt.body.trim().length < 2} onClick={() => { if (confirm(`Send “${nt.title}” to every member now?`)) send(); }}>{sending && <Loader2 size={16} className="animate-spin" />}Send to everyone</button>
         </div></Section></div>
+      </div>
       </div>
     </div>
   );

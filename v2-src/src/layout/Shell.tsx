@@ -7,6 +7,7 @@ import { RankAlertRunner } from '../components/Week';
 import { tr, useLangSetting } from '../lib/lang';
 import ErrorBoundary from '../components/ErrorBoundary';
 import GoldChip from '../components/GoldChip';
+import NotifBell from '../components/NotifBell';
 import Welcome from '../components/Welcome';
 import Campaigns from '../components/Campaigns';
 import { ShareFab } from '../components/ShareGuard';
@@ -133,11 +134,10 @@ export default function Shell() {
           <Link to="/search" className="hidden md:flex h-10 w-72 items-center gap-2 rounded-xl border border-line bg-card2 px-3 text-[13px] text-mute hover:border-gold/50"><Search size={16} />Search players, teams, matches…<kbd className="ml-auto rounded border border-line px-1.5 text-[10px]">/</kbd></Link>
           <Link to="/search" className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 md:hidden" aria-label="Search"><Search size={20} /></Link>
           
+          <span id="hdr-admin" className="contents" />
           <GoldChip />
-          <button onClick={toggle} className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button>
-          <Link to="/notifications" className="relative grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
-            <Bell size={20} />{unread > 0 && <span className="absolute right-1 top-1 grid min-w-[18px] h-[18px] place-items-center rounded-full bg-red px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
-          </Link>
+          <button onClick={toggle} className="hidden h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 sm:grid" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button>
+          <NotifBell unread={unread} />
           <Link to="/profile" className="ml-1 hidden sm:block" aria-label="Your profile"><Avatar src={photo} name={profile?.full_name || 'You'} size={36} /></Link>
         </div>
       </header>

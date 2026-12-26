@@ -34,6 +34,7 @@ function Predict({ M, G, reload }: { M: Model; G: Games; reload: () => void }) {
   const past = G.ms.filter(m => !isOpen(m)).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   let mine = 0, n = 0; past.forEach(m => { const p = predPoints(G.ix, G.mine[m.match_id], G.ix.result[m.match_id]); if (p) { mine += p.total; n++; } });
   const R = G.ix.rules.predict;
+  const [no, setNo] = useState(4), [np, setNp] = useState(4);
   return <>
     <div className="grid grid-cols-3 gap-2">
       <div className="card p-3 text-center"><div className="score text-[26px] leading-none text-gold">{mine}</div><div className="mt-1 text-[11px] uppercase tracking-wide text-mute">Your points</div></div>
@@ -41,8 +42,8 @@ function Predict({ M, G, reload }: { M: Model; G: Games; reload: () => void }) {
       <div className="card p-3 text-center"><div className="score text-[26px] leading-none">{open.length}</div><div className="mt-1 text-[11px] uppercase tracking-wide text-mute">Open now</div></div>
     </div>
     <div className="card card-pad text-[12.5px] text-sub">Points: correct winner <b className="text-ink">{R.winner}</b> · Player of the Match <b className="text-ink">{R.potm}</b> · top run scorer <b className="text-ink">{R.top_bat}</b> · top wicket taker <b className="text-ink">{R.top_bowl}</b>. Ties for top scorer or wickets: everyone tied counts. Picks lock 30 minutes before the start. Points are added when the scorecard is uploaded.</div>
-    <Section title="Open now">{open.length ? <div className="grid gap-3 md:grid-cols-2">{open.map(m => <OpenCard key={m.match_id} M={M} G={G} m={m} saved={reload} />)}</div> : <Empty title="No matches open right now">The next fixtures open here automatically.</Empty>}</Section>
-    {past.length > 0 && <Section title="Played"><div className="grid gap-3 md:grid-cols-2">{past.map(m => <PastCard key={m.match_id} M={M} G={G} m={m} />)}</div></Section>}
+    <Section title="Open now">{open.length ? <><div className="grid gap-3 md:grid-cols-2">{open.slice(0, no).map(m => <OpenCard key={m.match_id} M={M} G={G} m={m} saved={reload} />)}</div>{open.length > no && <button className="btn-ghost mt-3 w-full" onClick={() => setNo(no + 6)}>Show more matches ({open.length - no} more open)</button>}</> : <Empty title="No matches open right now">The next fixtures open here automatically.</Empty>}</Section>
+    {past.length > 0 && <Section title="Played"><div className="grid gap-3 md:grid-cols-2">{past.slice(0, np).map(m => <PastCard key={m.match_id} M={M} G={G} m={m} />)}</div>{past.length > np && <button className="btn-ghost mt-3 w-full" onClick={() => setNp(np + 6)}>Show more ({past.length - np} more played)</button>}</Section>}
   </>;
 }
 

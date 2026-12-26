@@ -148,7 +148,7 @@ export function Stats() {
   return (
     <div className="space-y-5">
       <PageHead eyebrow="Leaderboards" title="Statistics" sub="Every batting and bowling leaderboard, filtered by tournament, season, team, player and format. Tap a column to sort." />
-      <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:flex-wrap sm:px-0">{BOARDS.map(([k, l]) => <button key={k} onClick={() => setB(k)} className={`chip !h-9 !px-3.5 !text-[12.5px] ${b === k ? '!bg-gold !text-[#1a1203] !border-gold' : ''}`}>{l}</button>)}</div>
+      <div className="hscroll-hint no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:flex-wrap sm:px-0 sm:![mask-image:none] sm:![-webkit-mask-image:none]">{BOARDS.map(([k, l]) => <button key={k} onClick={() => setB(k)} className={`chip !h-9 !px-3.5 !text-[12.5px] ${b === k ? '!bg-gold !text-[#1a1203] !border-gold' : ''}`}>{l}</button>)}</div>
       <div className="flex flex-wrap items-center gap-2">{b !== 'career' && <Filters f={f} set={setF} />}<label className="relative ml-auto"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" /><input className="input h-10 w-52 pl-9" placeholder="Filter by player" value={q} onChange={e => setQ(e.target.value)} /></label></div>
       <Section title={BOARDS.find(x => x[0] === b)![1]}>{board}</Section>
     </div>

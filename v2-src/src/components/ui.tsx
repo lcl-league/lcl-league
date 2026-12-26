@@ -146,7 +146,7 @@ export function DataTable<R>({ cols, rows, initial, rank = false, limit = 50, em
           <thead><tr>
             {rank && <th className="l w-10">#</th>}
             {cols.map(c => <th key={c.k} className={`${c.l ? 'l' : ''} ${c.hideSm ? 'hidden sm:table-cell' : ''}`}>
-              {c.v ? <button type="button" className={`inline-flex items-center gap-1 uppercase ${live?.k === c.k ? 'text-gold' : ''}`} onClick={() => setSort({ k: c.k, d: live && live.k === c.k ? (live.d === 1 ? -1 : 1) : -1 })}>{c.h}<ArrowUpDown size={11} className="opacity-60" /></button> : c.h}
+              {c.v ? <button type="button" className={`-my-2 inline-flex min-h-[36px] items-center gap-1 py-2 uppercase ${live?.k === c.k ? 'text-gold' : ''}`} onClick={() => setSort({ k: c.k, d: live && live.k === c.k ? (live.d === 1 ? -1 : 1) : -1 })}>{c.h}<ArrowUpDown size={11} className="opacity-60" /></button> : c.h}
             </th>)}
           </tr></thead>
           <tbody>

@@ -45,12 +45,12 @@ export default function Wrapped() {
   }, [M, yr]);
   if (!M || !W) return <Loading />;
   const share = async (k: string, title: string, rows: Row[]) => { setBusy(k); try { await sharePng(await wrappedPoster(yr, title.replace(/^\S+\s/, ''), `${W.n} matches · the top 5 of ${yr}`, rows.map(r => ({ name: r.name, team: r.team, value: r.label }))), `lcl-${yr}-wrapped-${k}.png`, `LCL ${yr} Wrapped — ${title}`); } finally { setBusy(''); } };
-  const shareTop = async () => { setBusy('top'); try { await sharePng(await numbersPoster({ title: `LCL ${yr} WRAPPED`, tiles: [[String(W.n), 'MATCHES'], [W.runs.toLocaleString('en-IN'), 'RUNS'], [String(W.wkts), 'WICKETS'], [String(W.sixes), 'SIXES'], [String(W.fifties), 'FIFTIES'], [String(W.hundreds), 'HUNDREDS']] }), `lcl-${yr}-wrapped.png`, `LCL ${yr} Wrapped`); } finally { setBusy(''); } };
+  const shareTop = async () => { setBusy('top'); try { await sharePng(await numbersPoster({ title: `LCL ${yr} WRAPPED`, tiles: [[String(W.n), 'MATCHES'], [W.runs.toLocaleString('en-IN'), 'RUNS'], [String(W.wkts), 'WICKETS'], [String(W.sixes), W.sixes === 1 ? 'SIX' : 'SIXES'], [String(W.fifties), W.fifties === 1 ? 'FIFTY' : 'FIFTIES'], [String(W.hundreds), W.hundreds === 1 ? 'HUNDRED' : 'HUNDREDS']] }), `lcl-${yr}-wrapped.png`, `LCL ${yr} Wrapped`); } finally { setBusy(''); } };
   return <div className="space-y-5">
     <PageHead eyebrow="Year in review" title={`🎉 LCL ${yr} Wrapped`} sub={`The whole league's year from the official scorecards — ${W.n} matches, ${W.players} players.`}>
       <select className="select mt-3 w-auto" value={yr} onChange={e => setYr(e.target.value)}>{years.map(y => <option key={y}>{y}</option>)}</select></PageHead>
     <div className="card card-pad">
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{[[W.n, 'Matches'], [W.runs.toLocaleString('en-IN'), 'Runs'], [W.wkts, 'Wickets'], [W.sixes, 'Sixes'], [W.fifties, 'Fifties'], [W.hundreds, 'Hundreds']].map(([v, l]) =>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{[[W.n, 'Matches'], [W.runs.toLocaleString('en-IN'), 'Runs'], [W.wkts, 'Wickets'], [W.sixes, W.sixes === 1 ? 'Six' : 'Sixes'], [W.fifties, W.fifties === 1 ? 'Fifty' : 'Fifties'], [W.hundreds, W.hundreds === 1 ? 'Hundred' : 'Hundreds']].map(([v, l]) =>
         <div key={l as string} className="rounded-xl bg-card2 p-2 text-center"><div className="score text-[22px] text-gold">{v}</div><div className="text-[10.5px] font-bold uppercase tracking-wide text-mute">{l}</div></div>)}</div>
       <button className="btn-gold mt-3 w-full" disabled={busy === 'top'} onClick={shareTop}><Share2 size={15} /> Share the {yr} numbers</button>
     </div>

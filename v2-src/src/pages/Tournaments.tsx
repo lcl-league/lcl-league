@@ -11,7 +11,7 @@ import { FixtureCard, MatchCard } from '../components/cards';
 export default function Tournaments() {
   const { M, fixtures } = useData();
   const [cat, setCat] = useState<'all' | 'Domestic' | 'International'>('all');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(''), [ny, setNy] = useState(1);
   const list = useMemo(() => M ? toursByDate(M).filter((t: any) => (cat === 'all' || t.category === cat) && (!q || t.name.toLowerCase().includes(q.toLowerCase()))) : [], [M, cat, q]);
   if (!M) return <Loading />;
   const live = new Set(fixtures.filter(f => f.status !== 'done' && f.T).map(f => f.T.key));
@@ -21,7 +21,7 @@ export default function Tournaments() {
       <PageHead eyebrow="Competitions" title="Tournaments" sub={`${M.tours.size} tournaments and series since 2020 — leagues, World Cups and bilateral series.`}>
         <div className="flex flex-wrap gap-2"><Seg label="Category" value={cat} onChange={setCat} options={[['all', 'All'], ['Domestic', 'Leagues'], ['International', 'International']]} /><input className="input h-10 max-w-[240px] !bg-white/10 !border-white/20 !text-white placeholder:!text-white/50" placeholder="Search tournaments" value={q} onChange={e => setQ(e.target.value)} /></div>
       </PageHead>
-      {years.map(y => <Section key={y} title={y}>
+      {years.slice(0, q ? 99 : ny).map(y => <Section key={y} title={y}>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{list.filter((t: any) => lastDate(t).slice(0, 4) === y).map((t: any) => <Link key={t.key} to={`/tournaments/${t.key}`} className="card card-pad group block transition hover:-translate-y-0.5 hover:border-gold/50">
           <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold uppercase tracking-wider text-mute">{t.category === 'Domestic' ? (t.league || 'League') : t.type || 'International'}</span>{live.has(t.key) ? <Pill tone="live">Ongoing</Pill> : t.tier === 1 ? <Pill tone="gold">Tier 1</Pill> : <Pill>Tier {t.tier}</Pill>}</div>
           <div className="mt-1.5 font-disp text-[21px] font-bold uppercase leading-tight group-hover:text-gold">{t.name}</div>
@@ -29,6 +29,7 @@ export default function Tournaments() {
           {t._champ && <div className="mt-2 flex items-center gap-2 text-[13px] font-semibold"><Trophy size={14} className="text-gold" />{t._champ.name}</div>}
         </Link>)}</div>
       </Section>)}
+      {!q && years.length > ny && <button className="btn-ghost w-full" onClick={() => setNy(ny + 2)}>Show earlier years ({years.slice(ny).join(', ')})</button>}
       {!list.length && <Empty title="No tournaments match" />}
     </div>
   );

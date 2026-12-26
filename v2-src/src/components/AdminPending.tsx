@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Bell, X } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ShieldAlert, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { sb } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 
@@ -32,13 +33,15 @@ export function AdminPending() {
     document.addEventListener('visibilitychange', f); return () => { clearInterval(iv); document.removeEventListener('visibilitychange', f); };
   }, [isAdmin]);
   useEffect(() => { if (isAdmin && loc.pathname === '/admin') setTimeout(load, 4000); }, [loc.pathname]);
+  const [slot, setSlot] = useState<HTMLElement | null>(null); const nav = useNavigate();
+  useEffect(() => { setSlot(document.getElementById('hdr-admin')); }, [L.length]);
   if (!isAdmin || !L.length) return null;
   const onAdmin = loc.pathname === '/admin';
   const total = L.reduce((a, x) => a + x.n, 0);
   const later = () => { try { localStorage.setItem(K, sig(L)); localStorage.setItem(SNOOZE, String(Date.now() + 2 * 3600e3)); } catch { /* */ } setPop(false); };
   return <>
-    {(!pop || onAdmin) && <button onClick={() => onAdmin ? document.getElementById('a-' + (L[0]?.go.split('go=')[1] || 'links'))?.scrollIntoView({ behavior: 'smooth' }) : setPop(true)} className="fixed left-1/2 top-[66px] z-[70] -translate-x-1/2 rounded-full border border-red/60 bg-red px-3.5 py-1.5 text-[12.5px] font-bold text-white shadow-lg" aria-label="Admin tasks waiting">
-      <Bell size={13} className="-mt-0.5 mr-1 inline" />{total} waiting for an admin</button>}
+    {slot && createPortal(<button onClick={() => onAdmin ? nav(L[0]?.go || '/admin?go=links') : setPop(true)} title={`${total} waiting for an admin`} aria-label={`${total} admin tasks waiting`}
+      className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-red px-2 text-[12.5px] font-bold text-white shadow"><ShieldAlert size={15} />{total}</button>, slot)}
     {pop && !onAdmin && <div role="dialog" aria-modal="true" aria-label="Waiting for an admin" className="fixed inset-0 z-[95] grid place-items-center bg-black/65 p-4 backdrop-blur-sm" onClick={later}>
       <div className="w-full max-w-sm rounded-3xl border border-line bg-card p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between"><div><div className="text-[11px] font-bold uppercase tracking-widest text-red">Admins only</div><b className="text-[19px]">🔔 {total} waiting for you</b></div>

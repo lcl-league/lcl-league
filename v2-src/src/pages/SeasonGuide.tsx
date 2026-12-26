@@ -41,8 +41,8 @@ export default function SeasonGuide() {
       </div>
       {(x.bat || x.bowl) && <div><div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-mute">Players to watch</div>
         {[[x.bat, G.bat, 'batting'], [x.bowl, G.bowl, 'bowling']].filter(([q]) => q).map(([q, m, k]: any) => <div key={k} className="flex items-center gap-2 py-0.5 text-[13px]"><Avatar p={q.p} size={28} /><PlayerLink p={q.p} /><span className="text-mute">#{m.get(q.p.key).rank} in LCL {k} · {m.get(q.p.key).rating}</span></div>)}</div>}
-      <details><summary className="cursor-pointer text-[12.5px] text-sub">Full squad</summary>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">{x.squad.map(({ sp, p }: any) => <span key={sp.id} className="chip !h-7 !text-[12px]">{p ? <Link to={`/players/${p.slug}`} className="hover:text-gold">{sp.name}</Link> : sp.name}{sp.captain ? ' (c)' : ''}</span>)}</div></details>
+      <details><summary className="flex min-h-[40px] cursor-pointer items-center text-[13px] font-semibold text-sub">Full squad</summary>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">{x.squad.map(({ sp, p }: any) => <span key={sp.id} className="chip !h-9 !text-[12.5px]">{p ? <Link to={`/players/${p.slug}`} className="-my-2 py-2 hover:text-gold">{sp.name}</Link> : sp.name}{sp.captain ? ' (c)' : ''}</span>)}</div></details>
     </div>)}</div>
     <p className="text-[12px] text-mute">Players to watch = the squad's best-ranked batter and bowler in this week's LCL rankings. Teams are in table order.</p>
   </div>;

@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
+import { useLocation } from 'react-router-dom';
+import { ADMIN_PAGES, useFabHidden } from '../lib/fab';
 import { community, THEMES, type Campaign } from '../lib/community';
 
 // Support campaigns made on the Admin page: a pop-up 3 s after sign-in (once a day, or once ever, per browser;
@@ -28,7 +30,7 @@ export default function Campaigns() {
   const uid = session?.user?.id || null;
   useEffect(() => { setList(all.filter(c => withinDays(c, uid))); }, [all, uid]);
   useEffect(() => {
-    if (!session || !list.length || sessionStorage.getItem('lcl.cp.shown')) return;
+    if (!session || !list.length || sessionStorage.getItem('lcl.cp.shown') || ADMIN_PAGES.test(location.hash.replace(/^#/, '').split('?')[0])) return;
     const c = list.find(x => x.popup && !seen(x) && !legacySeen(x)); if (!c) return;
     let t = 0;
     const tryOpen = () => { if (document.querySelector('[role="dialog"][aria-modal="true"]')) { t = window.setTimeout(tryOpen, 2000); return; } sessionStorage.setItem('lcl.cp.shown', '1'); mark(c); setOpen(c); community.hit(c.id, 'view'); };
@@ -37,11 +39,11 @@ export default function Campaigns() {
   }, [session, list]);
   const fabs = list.filter(c => c.fab_label).slice(0, 3);
   // the floating button shrinks to just its icon while the page is scrolled, so it never hides content for long
-  const [mini, setMini] = useState(false);
-  useEffect(() => { let t = 0; const on = () => { setMini(window.scrollY > 80); clearTimeout(t); t = window.setTimeout(() => setMini(false), 2500); }; window.addEventListener('scroll', on, { passive: true }); return () => { window.removeEventListener('scroll', on); clearTimeout(t); }; }, []);
+  const hid = useFabHidden(), loc = useLocation(), onAdmin = ADMIN_PAGES.test(loc.pathname);
+  const mini = true;   // just the heart: a small round button instead of a long pill
   return <>
-    {fabs.map((c, i) => <button key={c.id} type="button" onClick={() => { setOpen(c); community.hit(c.id, 'view'); }} aria-label={c.fab_label}
-      className={`cp-fab fixed left-3 z-[45] flex max-w-[calc(100vw-24px)] items-center rounded-full border border-white/60 p-1.5 text-white transition-all duration-300 hover:scale-[1.03] active:scale-95 lg:left-5 ${c.lang === 'ml' ? 'font-ml' : ''}`}
+    {!onAdmin && fabs.map((c, i) => <button key={c.id} type="button" onClick={() => { setOpen(c); community.hit(c.id, 'view'); }} aria-label={c.fab_label}
+      className={`cp-fab fixed left-3 z-[45] flex max-w-[calc(100vw-24px)] items-center rounded-full border border-white/60 p-1.5 text-white transition-all duration-300 hover:scale-[1.03] active:scale-95 lg:left-5 ${hid ? 'pointer-events-none translate-y-24 opacity-0' : ''} ${c.lang === 'ml' ? 'font-ml' : ''}`}
       style={{ ...(THEMES[c.theme] || THEMES.pink).vars, '--i': i, background: 'linear-gradient(90deg,var(--a),var(--b))', boxShadow: '0 8px 24px -6px color-mix(in srgb,var(--a) 60%,transparent)' } as CSSProperties}>
       <span className="cp-beat grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-[17px] leading-none">{c.icon}</span>
       <span className={`overflow-hidden whitespace-nowrap text-[12.5px] font-semibold leading-none transition-all duration-300 ${mini ? 'max-w-0 opacity-0' : 'max-w-[260px] pl-2 pr-2 opacity-100'}`}>{c.fab_label}</span>

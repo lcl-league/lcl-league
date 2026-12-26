@@ -3,6 +3,7 @@ import { Loader2, Share2 } from 'lucide-react';
 import { brandOf, photoOf, type Model } from '../lib/data';
 import { drawCrest } from '../lib/crest';
 import { LOGO } from './ui';
+import { useMyPlayer } from './MyPlayer';
 
 // A shareable career card (1080 × 1350) drawn on a canvas: photo, rating, career numbers and this season.
 const W = 1080, H = 1350;
@@ -44,6 +45,7 @@ async function draw(M: Model, p: any, C: any, card: any, s9: { m: number; r: num
 
 export default function CareerCardButton({ M, p, C, card, tour }: { M: Model; p: any; C: any; card: any; tour: any }) {
   const [busy, setBusy] = useState(false);
+  const me = useMyPlayer().p, mine = !!me && me.key === p.key;
   const go = async () => {
     setBusy(true);
     try {
@@ -55,5 +57,5 @@ export default function CareerCardButton({ M, p, C, card, tour }: { M: Model; p:
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
     } catch (e: any) { alert(e.message || 'Could not make the picture.'); } finally { setBusy(false); }
   };
-  return <button onClick={go} disabled={busy} className="chip !h-9 !bg-white/10 !border-white/20 !text-white">{busy ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />}Career card</button>;
+  return <button onClick={go} disabled={busy} className="chip !h-9 !border-gold !bg-gold !font-bold !text-[#1a1203]">{busy ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />}{mine ? 'Share my card' : 'Share card'}</button>;
 }

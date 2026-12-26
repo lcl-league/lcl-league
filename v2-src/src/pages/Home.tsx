@@ -18,6 +18,8 @@ import { Avatar, Empty, FormStrip, LiveDot, Loading, More, Pill, PlayerLink, Pit
 import { FixtureCard, MatchCard } from '../components/cards';
 import { InstallBanner } from '../components/Install';
 import { useMatchDay } from './Today';
+import { buildNews } from './News';
+import { loadQuiz } from '../lib/quiz';
 import { auctionApi, type AListItem } from '../lib/auction';
 
 // WATCH LIVE AUCTION: shown on the home page while an auction is live or its waiting room is open
@@ -48,6 +50,7 @@ export default function Home() {
   const md = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(5, 10);   // India date
   const [extra, setExtra] = useState<any[]>([]);
   useEffect(() => { api.celebrationsToday().then(r => setExtra(r.map(x => ({ md, t: x.kind, n: x.name })))).catch(() => { }); }, [md]);
+  const homeNews = useMemo(() => M ? buildNews(M, fixtures).sort((a: any, b: any) => b.d.localeCompare(a.d)).slice(0, 3) : [], [M, fixtures]);
   if (!M) return <Loading />;
 
   const live = fixtures.filter((f: any) => f.status === 'live');
@@ -69,16 +72,6 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
-      <InstallBanner />
-      <AuctionLiveBanner />
-      <GoldReadyCard />
-      <WhatsNewCard />
-      <LinkProfileCard />
-      <OffSeason />
-      {/* games: one tap from the home page */}
-      <MatchDayBanner />
-      <Shortcuts pickClose={pickClose} />
-      <ForYou tour={tour} table={table} />
       {/* featured banner */}
       <section className="relative overflow-hidden rounded-3xl hero-navy p-5 sm:p-8 shadow-glass">
         <Pitchlines />
@@ -115,6 +108,20 @@ export default function Home() {
           )}
         </div>
       </section>
+      {/* one banner at a time: the most useful one right now */}
+      <div className="one-banner">
+        <AuctionLiveBanner />
+        <MatchDayBanner />
+        <QuizHomeBanner />
+        <GoldReadyCard />
+        <LinkProfileCard />
+        <WhatsNewCard />
+        <InstallBanner />
+      </div>
+      <OffSeason />
+      {/* games: one tap from the home page */}
+      <Shortcuts pickClose={pickClose} />
+      <ForYou tour={tour} table={table} />
 
       {today.length > 0 && (
         <div className="flex flex-wrap gap-2">{today.map((c: any, i: number) => <span key={i} className="chip !text-[12.5px] !py-1.5 border-gold/40 bg-gold/10 text-ink">{c.t === 'bday' ? <Cake size={14} className="text-gold" /> : <Heart size={14} className="text-red" />}{c.t === 'bday' ? 'Happy birthday' : 'Happy anniversary'}, <b>{c.n}</b>{c.tm ? ` (${c.tm})` : ''}</span>)}</div>
@@ -188,7 +195,7 @@ export default function Home() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="Latest news" eyebrow="LCL Daily" action={<More to="/news" />}>
-          {news.length ? <div className="space-y-3">{[...news].reverse().slice(0, 3).map((n: any) => <Link key={n.id} to={`/news#${n.id}`} className="card card-pad block hover:border-gold/50"><div className="text-[11px] font-semibold uppercase tracking-wider text-gold">{dfmt(n.d)}</div><div className="mt-1 font-semibold">{n.title}</div><p className="mt-1 line-clamp-2 text-[13px] text-mute">{n.lead}</p></Link>)}</div>
+          {homeNews.length ? <div className="space-y-3">{homeNews.map((n: any) => <Link key={n.id} to={n.to || '/news'} className="card card-pad block hover:border-gold/50"><div className="text-[11px] font-semibold uppercase tracking-wider text-gold">{n.type} · {dfmt(n.d)}</div><div className="mt-1 font-semibold">{n.head}</div><p className="mt-1 line-clamp-2 text-[13px] text-mute">{n.body}</p></Link>)}</div>
             : <Empty title="No news yet" icon="📰" />}
         </Section>
         <Section title="Season links" eyebrow="Quick links">
@@ -231,5 +238,22 @@ function MatchDayBanner() {
     <span className="min-w-0 flex-1"><b className="block text-[15px]">Match day! {day.ms.length} match{day.ms.length === 1 ? '' : 'es'} today</b>
       <span className="block text-[12px] text-sub">{open.length ? (ready === open.length ? '✅ You’re ready for every match' : `You’re ready for ${ready} of ${open.length} — tap to finish`) : 'Picks are locked · follow the results'}</span></span>
     {nx && <span className="text-right"><span className="block text-[10px] font-bold uppercase tracking-wider text-gold">Locks in</span><span className="score text-[22px] text-gold">{hms}</span></span>}
+  </Link>;
+}
+
+// quiz day: a countdown to the next quiz, from 12 hours before until it ends
+function QuizHomeBanner() {
+  const [q, setQ] = useState<{ title: string; starts: number; ends: number; n: number } | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => { loadQuiz().then(a => { if (a && !a.ev.cancelled && a.ev.ends > Date.now() && a.ev.starts - Date.now() < 12 * 36e5) setQ({ title: a.ev.title, starts: a.ev.starts, ends: a.ev.ends, n: (a.more?.length || 0) + 1 }); }).catch(() => { }); }, []);
+  useEffect(() => { if (!q) return; const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, [q]);
+  if (!q || Date.now() > q.ends) return null;
+  const left = Math.max(0, Math.floor((q.starts - Date.now()) / 1000)), on = left === 0;
+  const hms = [Math.floor(left / 3600), Math.floor(left % 3600 / 60), left % 60].map(v => String(v).padStart(2, '0')).join(':');
+  return <Link to="/quiz" className="card flex items-center gap-3 border-gold bg-gradient-to-r from-gold/25 to-gold/5 p-3.5 shadow-glow">
+    <span className="text-[30px] leading-none">🧠</span>
+    <span className="min-w-0 flex-1"><b className="block text-[15px]">{on ? 'Quiz is on now — join!' : q.n > 1 ? `Quiz night: ${q.n} quizzes tonight` : 'Quiz night today'}</b>
+      <span className="block truncate text-[12px] text-sub">{q.title} · Join opens 10 minutes before the start</span></span>
+    {!on && <span className="text-right"><span className="block text-[10px] font-bold uppercase tracking-wider text-gold">Starts in</span><span className="score text-[22px] text-gold">{hms}</span></span>}
   </Link>;
 }

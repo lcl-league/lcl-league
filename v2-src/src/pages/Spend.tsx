@@ -45,7 +45,7 @@ export default function Spend() {
 
   return <div className="space-y-5">
     <PageHead eyebrow="Gold" title="Gold shop" sub="Dress up your profile, send gifts to friends, trade items and back your team. Everything here is just for fun: it never gives an advantage in predictions, fantasy or battles, and Gold has no cash value." />
-    <div className="flex gap-1.5 overflow-x-auto pb-1">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{l}{k === 'trades' && openIn ? ` (${openIn})` : k === 'auctions' && live.length ? ` (${live.length})` : ''}</button>)}</div>
+    <div className="hscroll-hint no-scrollbar flex gap-1.5 overflow-x-auto pb-1">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{l}{k === 'trades' && openIn ? ` (${openIn})` : k === 'auctions' && live.length ? ` (${live.length})` : ''}</button>)}</div>
     {msg && <div className={`card card-pad text-[13.5px] ${msg.bad ? 'text-red' : 'text-pitch'}`}>{msg.t}</div>}
 
     {(tab === 'shop' || tab === 'mine') && L && <Preview />}
