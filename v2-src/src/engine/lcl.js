@@ -791,10 +791,20 @@ const LCL = (() => {
     out.sort((a, b) => (a.m.date || '').localeCompare(b.m.date || ''));
     return out;
   }
-  // career milestone clubs from STUMPS totals
+  // the player page's Career totals (STUMPS totals + every scorecard since): runs, wkts, potm, matches — used everywhere a career number is shown
+  function careerNow(model, p) {
+    const c = p.career; if (!c) return null;
+    const memo = model._careerNow || (model._careerNow = new Map()); if (memo.has(p)) return memo.get(p);
+    const v = careerNow0(model, p, c); memo.set(p, v); return v;
+  }
+  function careerNow0(model, p, c) {
+    const s = (playerScopes(model, p).find(o => o.kind === 'career') || {}).s;
+    return s ? { runs: s.r, wkts: s.w, potm: s.potm != null ? s.potm : n(c.potm), m: s.m, pot: n(c.pot) } : { runs: n(c.runs), wkts: n(c.wkts), potm: n(c.potm), m: n(c.matches), pot: n(c.pot) };
+  }
+  // career milestone clubs (same up-to-date career totals as the player page)
   function clubs(model) {
     const C = [['runs', [10000, 5000, 2500, 1000], 'runs'], ['wkts', [500, 250, 100], 'wickets'], ['potm', [50, 25, 10], 'Player of the Match awards']];
-    return C.flatMap(([k, ts, lbl]) => ts.map((t, i) => ({ label: `${t.toLocaleString()} ${lbl}`, players: [...model.players.values()].filter(p => p.career && +p.career[k] >= t && (i === 0 || +p.career[k] < ts[i - 1])).sort((a, b) => +b.career[k] - +a.career[k]) }))).filter(c => c.players.length);
+    return C.flatMap(([k, ts, lbl]) => ts.map((t, i) => ({ label: `${t.toLocaleString()} ${lbl}`, players: [...model.players.values()].filter(p => p.career && +careerNow(model, p)[k] >= t && (i === 0 || +careerNow(model, p)[k] < ts[i - 1])).sort((a, b) => +careerNow(model, b)[k] - +careerNow(model, a)[k]) }))).filter(c => c.players.length);
   }
 
   // ---------- awards ----------
@@ -981,7 +991,7 @@ const LCL = (() => {
         if (w) { impact += w.rating / 1000 * w.inns * fw; peak = Math.max(peak, w.rating); }
         const s = p.fmt[fm]; n += Math.max(s.bat ? s.bat.mat : 0, s.bowl ? s.bowl.mat : 0);
       });
-      const honours = (p.career ? (+p.career.potm || 0) * 10 + (+p.career.pot || 0) * 30 : 0);
+      const cn = p.career ? careerNow(model, p) : null, honours = (cn ? cn.potm * 10 + cn.pot * 30 : 0);
       rows.push({ p, impact, peak, honours, longevity: Math.log(1 + n), n });
     });
     const pctl = k => { const v = rows.map(r => r[k]).sort((a, b) => a - b); rows.forEach(r => r[k + 'P'] = v.length > 1 ? 100 * v.filter(x => x < r[k]).length / (v.length - 1) : 100); };
@@ -1384,8 +1394,8 @@ const LCL = (() => {
     // Inside each role: Skill (the role's own ratings) + Impact (match awards) + Experience (matches).
     const W = { ...DEFAULT_WEIGHTS, ...(model.cfg.ratingWeights || {}) }, wsum = (W.skill + W.impact + W.exp) || 1;
     rows.forEach(r => {
-      const c = r.p.career || {};
-      r.potm = n(c.potm); r.pot = n(c.pot);
+      const cn = r.p.career ? careerNow(model, r.p) : null;
+      r.potm = cn ? cn.potm : 0; r.pot = cn ? cn.pot : 0;
       r.impactRaw = r.m ? r.potm / r.m + 0.03 * r.pot : 0;
       r.batScore = r.bat > 0 ? Math.round(100 * r.batPct) : 0; r.bowlScore = r.bowl > 0 ? Math.round(100 * r.bowlPct) : 0;
       r.skillRaw = r.role === 'Batter' ? r.bat : r.role === 'Bowler' ? r.bowl : (r.bat + r.bowl) / 2;
@@ -2568,7 +2578,7 @@ const LCL = (() => {
   scorecardProfile = memo('scorecardProfile', scorecardProfile); playerInsights = memo('playerInsights', playerInsights);
   dataChecks = memo('dataChecks', dataChecks); milestoneLog = memo('milestoneLog', milestoneLog); posterFeed = memo('posterFeed', posterFeed); ballLog = memo('ballLog', ballLog); weekAwards = memo('weekAwards', weekAwards); weekList = memo('weekList', weekList); matchPreview = memo('matchPreview', matchPreview); careerRecords = memo('careerRecords', careerRecords); tourLeaders = memo('tourLeaders', tourLeaders); timeline = memo('timeline', timeline); playerCabinet = memo('playerCabinet', playerCabinet); teamRankings = memo('teamRankings', teamRankings); playerWinRecord = memo('playerWinRecord', playerWinRecord); recordWatch = memo('recordWatch', recordWatch); matchups = memo('matchups', matchups); seriesTrophies = memo('seriesTrophies', seriesTrophies); ducks = memo('ducks', ducks); playerStreaks = memo('playerStreaks', playerStreaks); teamStreaks = memo('teamStreaks', teamStreaks); headToHead = memo('headToHead', headToHead); threatIndex = memo('threatIndex', threatIndex);
 
-  return { rankWeek, ballLog, RANK_MIN, MISS_PCT, formTables, formRank, fmtLabel, leagueOf, DEFAULT_LEAGUES, domLeagues, posterFeed, PSTEP, crossed, seriesTrophies, SERIES_NAMES, TEAM_INACTIVE, TEAM_RANK_FROM, matchups, ducks, playerStreaks, teamStreaks, headToHead, threatIndex, squadOf, THREAT_W, PSTREAKS, teamRankings, teamMatchPoints, TEAM_PTS, playerCabinet, playerWinRecord, legacy, timeline, recordWatch, hofTier, HOF_TIERS, HOF_MIN_MATCHES, tourLeaders, closeMatch, milestoneLog, weekAwards, weekList, featuredWeek, weekStart, matchPreview, dataChecks, impactW, IMPACT_K, playerInsights, combinedRankings, tourRankings, tableHistory, recencyW, DEFAULT_RANKW, impactRatings, scorecardProfile, IMPACT_W, rankSnapshot, rankMove, innsFor, playerCards, LEVELS, DEFAULT_MARKET, DEFAULT_WEIGHTS, playerScopes, careerMilestones, allScopes, scopeBoard, milestoneBoard, FMT_NAME, DEFAULT_FMAP, DEFAULT_STEPS, STAT_LABEL, scopeTitle, hatTricks, ballLabel, build, clubs, teamHonours, aggregate, careerAgg, careerRankings, careerRecords, hasFmt, FMT_CAT, records, partnerships, pointsTable, awards, rankings, goat, streaks, mvpPoints, batMP, bowlMP, keyOf, slug, ballsToOvers, oversToBalls, teamInfo, tourInfo, PARTNERSHIP_FORMATS, TIER };
+  return { careerNow, rankWeek, ballLog, RANK_MIN, MISS_PCT, formTables, formRank, fmtLabel, leagueOf, DEFAULT_LEAGUES, domLeagues, posterFeed, PSTEP, crossed, seriesTrophies, SERIES_NAMES, TEAM_INACTIVE, TEAM_RANK_FROM, matchups, ducks, playerStreaks, teamStreaks, headToHead, threatIndex, squadOf, THREAT_W, PSTREAKS, teamRankings, teamMatchPoints, TEAM_PTS, playerCabinet, playerWinRecord, legacy, timeline, recordWatch, hofTier, HOF_TIERS, HOF_MIN_MATCHES, tourLeaders, closeMatch, milestoneLog, weekAwards, weekList, featuredWeek, weekStart, matchPreview, dataChecks, impactW, IMPACT_K, playerInsights, combinedRankings, tourRankings, tableHistory, recencyW, DEFAULT_RANKW, impactRatings, scorecardProfile, IMPACT_W, rankSnapshot, rankMove, innsFor, playerCards, LEVELS, DEFAULT_MARKET, DEFAULT_WEIGHTS, playerScopes, careerMilestones, allScopes, scopeBoard, milestoneBoard, FMT_NAME, DEFAULT_FMAP, DEFAULT_STEPS, STAT_LABEL, scopeTitle, hatTricks, ballLabel, build, clubs, teamHonours, aggregate, careerAgg, careerRankings, careerRecords, hasFmt, FMT_CAT, records, partnerships, pointsTable, awards, rankings, goat, streaks, mvpPoints, batMP, bowlMP, keyOf, slug, ballsToOvers, oversToBalls, teamInfo, tourInfo, PARTNERSHIP_FORMATS, TIER };
 })();
 
 export { LCL, LCLParser };

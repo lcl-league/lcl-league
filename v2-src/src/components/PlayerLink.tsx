@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BellRing, CheckCircle2, Clock, Loader2, Search, Link2, X } from 'lucide-react';
 import { api, type AdminLink, type PlayerLink } from '../lib/supabase';
-import { useData, type Model, type Player } from '../lib/data';
+import { LCL, useData, type Model, type Player } from '../lib/data';
 import { dfmt, titleCase } from '../lib/format';
 import { Avatar, Section } from './ui';
 
@@ -69,7 +69,7 @@ export function PlayerLinkCard() {
             {hits.length > 0 && <div className="divide-y divide-line/70 rounded-2xl border border-line">{hits.map((p: any) => {
               const t = teamFor(M, s09, p), isTaken = taken.has(p.key);
               return <div key={p.key} className="flex items-center gap-3 px-3 py-2.5">
-                <Avatar p={p} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{p.name}</div><div className="text-[12px] leading-snug text-mute">{teamLine(t, intlFor(p))} · {p.matches.length} matches</div></div>
+                <Avatar p={p} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{p.name}</div><div className="text-[12px] leading-snug text-mute">{teamLine(t, intlFor(p))} · {(M && LCL.careerNow(M, p)?.m) ?? p.matches.length} matches</div></div>
                 {isTaken ? <span className="text-[12px] text-mute">Already linked</span>
                   : <button className="btn-gold btn-sm" disabled={!!busy} onClick={() => run(p.key, () => requestLink(M, s09, p))}>{busy === p.key ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}This is me</button>}
               </div>;
@@ -127,7 +127,7 @@ function Check({ r, all }: { r: AdminLink; all: AdminLink[] }) {
           <Link to={`/players/${p.slug}`} className="link text-[14px] font-semibold">{p.name}</Link>
           {prof.full && <div className="text-sub">Full name: {titleCase(prof.full)}</div>}
           <div className="text-sub">LCL: {team ? titleCase(team) : '—'} · International: {intlFor(p) || prof.natTeam || '—'}{prof.district ? ` · ${prof.district}` : ''}</div>
-          <div className="text-mute">{p.matches.length} matches{last ? ` · last played ${dfmt(last)}` : ''}</div>
+          <div className="text-mute">{(M && LCL.careerNow(M, p)?.m) ?? p.matches.length} matches{last ? ` · last played ${dfmt(last)}` : ''}</div>
         </div></div> : <div className="text-gold">Player not found in the stats ({r.player_name}).</div>}
       </div>
     </div>

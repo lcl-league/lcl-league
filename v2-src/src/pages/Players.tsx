@@ -41,7 +41,7 @@ export default function Players() {
     const ql = q.toLowerCase().trim();
     return [...M.players.values()].filter((p: any) => p.matches.length || p.career).map((p: any) => ({ p, c: cm.get(p) as any, prof: profileOf(M, p) }))
       .filter(x => (!ql || [x.p.name, x.prof?.full, x.prof?.short].some(s => s && String(s).toLowerCase().includes(ql))) && (role === 'all' || x.c?.role === role))
-      .sort((a, b) => sort === 'name' ? a.p.name.localeCompare(b.p.name) : sort === 'm' ? b.p.matches.length - a.p.matches.length : (b.c?.ovr || 0) - (a.c?.ovr || 0) || b.p.matches.length - a.p.matches.length);
+      .sort((a, b) => sort === 'name' ? a.p.name.localeCompare(b.p.name) : sort === 'm' ? (LCL.careerNow(M, b.p)?.m ?? b.p.matches.length) - (LCL.careerNow(M, a.p)?.m ?? a.p.matches.length) : (b.c?.ovr || 0) - (a.c?.ovr || 0) || b.p.matches.length - a.p.matches.length);
   }, [M, cards, q, role, sort]);
   if (!M) return <Loading />;
   return (
@@ -60,7 +60,7 @@ export default function Players() {
             {(p.dom || p.intl) && <span className="absolute right-2 top-2"><TeamBadge t={p.dom || p.intl} size={26} /></span>}
           </div>
           <div className="p-3"><div className="truncate font-semibold group-hover:text-gold">{p.name}</div>
-            <div className="truncate text-[12px] text-mute">{c?.role || 'Player'} · {p.matches.length} matches</div>
+            <div className="truncate text-[12px] text-mute">{c?.role || 'Player'} · {LCL.careerNow(M, p)?.m ?? p.matches.length} matches</div>
             {prof?.district && <div className="mt-0.5 truncate text-[11px] text-mute">{prof.district}</div>}
           </div>
         </Link>)}
