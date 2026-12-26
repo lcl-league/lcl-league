@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+const FixturePosts = lazy(() => import('../components/FixturePosts'));
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -20,6 +22,7 @@ export default function MatchRoom() {
   if (!isAdmin) return <Empty title="Page not found" icon="🧭">Use the menu to find your way.</Empty>;
   if (id === 'practice') return <div className="space-y-4"><Link to="/match-room" className="text-[12.5px] text-gold">‹ Match Room</Link>
     <PageHead eyebrow="Admins only · testing" title="🎓 Practice room" sub="Try one over against the computer before your first match. Nothing is saved." /><Practice /></div>;
+  if (id === 'posts') return <Suspense fallback={<Loading />}><FixturePosts /></Suspense>;
   return id ? <Room id={+id} /> : <RoomList />;
 }
 
@@ -42,6 +45,8 @@ function RoomList() {
   return <div className="space-y-4">
     <PageHead eyebrow="Admins only · testing" title="🏏 Match Room" sub="Test LCL 8-over matches on the website. The umpire is automatic: toss, time calls, penalties, Free Hits and holds are all handled by the website. Only admins can see this page." />
     <Link to="/match-room/practice" className="card flex items-center gap-3 border-gold/40 p-3.5 hover:bg-card2"><span className="text-[26px]">🎓</span><span className="min-w-0 flex-1"><b className="block">Practice room</b><span className="text-[12.5px] text-mute">One over against the computer, with tips — the best first step for new players.</span></span><span className="text-gold">›</span></Link>
+    <Link to="/match-room/posts" className="card flex items-center gap-3 p-3.5 hover:bg-card2"><span className="text-[26px]">📣</span><span className="min-w-0 flex-1"><b className="block">Fixture posts for WhatsApp</b><span className="text-[12.5px] text-mute">Today's match posts from the fixtures — pick the umpires, then copy.</span></span><span className="text-gold">›</span></Link>
+    <LiveStrip />
     <Section title="🧑‍⚖️ Umpire dashboard"><UmpireBoard /><p className="mt-1 text-[11.5px] text-mute">Matches that are on, with holds, reports, timeouts and check-ins. Nothing to watch right now if this is empty.</p></Section>
     <Section title="Start a test match"><div className="card card-pad space-y-3">
       <div className="grid gap-2">{MODES.map((o, n) => <button key={o.id} onClick={() => setMode(o.id)} className={`flex items-start gap-3 rounded-xl border p-3 text-left ${mode === o.id ? 'border-gold bg-gold/10' : 'border-line'}`}>
@@ -82,10 +87,11 @@ function Room({ id }: { id: number }) {
   const x = s.match, nm = (k: string | null) => s.xi.find(p => p.key === k)?.name || nice(k), T = mtr;
   const inn = s.innings.find(i => i.inns === x.inns), cap = s.role.captain_of, adm = s.role.admin && !x.test;
   const left = s.now ? Math.max(0, Math.round((Date.parse(s.now.deadline) - (Date.now() + off.current)) / 1000)) : 0;
-  const lim = (s.format.call_mins || [1, 1, 1]).reduce((a: number, b: number) => a + b, 0) * 60, call = lim - left < 60 ? '1st call' : lim - left < 120 ? '2nd call' : 'Final call';
+  const lim = (s.format.call_mins || [1, 1, 1]).reduce((a: number, b: number) => a + b, 0) * 60;
   const P = { s, id, act, busy, nm, inn, cap, adm };
   return <div className="space-y-4">
     <Link to="/match-room" className="text-[12.5px] text-gold">‹ All portal matches</Link>
+    <LiveStrip current={id} />
     <div className="card overflow-hidden"><div className="hero-navy p-4">
       <div className="flex items-center justify-between text-[11.5px] text-white/70"><span>{x.test ? '🧪 Test · ' + (MODES.find(o => o.id === x.mode)?.title || '') : x.title} · LCL 8 overs</span><span className={`rounded-full px-2 py-0.5 font-bold ${x.status === 'live' ? 'bg-red text-white' : x.status === 'hold' ? 'bg-gold text-deep' : 'bg-white/15'}`}>{T(STATUS[x.status])}</span></div>
       <div className="mt-3 grid grid-cols-2 gap-3">{[x.team_a, x.team_b].map((t: string) => { const i = s.innings.find(z => z.bat_team === t);
@@ -95,9 +101,7 @@ function Room({ id }: { id: number }) {
     </div></div>
     {x.test && ['scheduled', 'toss', 'xi'].includes(x.status) && (x.mode === 'squad' ? <Sides s={s} id={id} act={act} busy={busy} /> : <WhoPlays s={s} id={id} act={act} busy={busy} />)}
     {x.status === 'hold' && <div className="card border-gold/60 p-3 text-[13.5px]">⏸️ <b>Match on hold</b>{x.hold?.name ? ` by ${nice(x.hold.name)}` : ''}: {x.hold?.reason || 'no reason given'}. {x.test ? 'The automatic umpire checks it and resumes play in 30 seconds.' : 'An admin will sort it out and resume.'}</div>}
-    {s.now && x.status === 'live' && <div className="card p-3 text-center"><div className="text-[12px] text-mute">Over {s.now.over}{s.now.powerplay ? ' · ⚡ Powerplay' : ''} · {s.now.fh_extra ? 'extra ball after a no-ball over' : 'ball ' + Math.min(6, s.now.ball_next)}{s.now.free_hit ? ' · 🟢 FREE HIT' : ''}</div>
-      <div className={`score text-[34px] ${left < 60 ? 'text-red' : 'text-gold'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div><div className="text-[11.5px] text-mute">{call} · {({ name_bowler: 'bowling captain names the bowler', bowl: `${nm(s.now.bowler)} to bowl`, name_batter: 'batting captain names the batter', bat: `${nm(s.now.batter)} to bat` } as any)[s.now.status]}</div>
-      <OverBalls fh={s.now.fh_extra} balls={s.balls.filter(b => b.i === x.inns && b.o === s.now!.over && b.b > 0)} /></div>}
+    {s.now && x.status === 'live' && inn && <LiveBox s={s} inn={inn} left={left} lim={lim} nm={nm} act={act} busy={busy} id={id} />}
     <ReadyCard s={s} id={id} act={act} busy={busy} />
     <PotmCard s={s} id={id} act={act} busy={busy} />
     {s.role.can_take && <TakeCap s={s} id={id} act={act} busy={busy} />}
@@ -186,6 +190,47 @@ function XiPicker({ team, s, s09, busy, onSave }: any) {
     <div className="grid grid-cols-2 gap-1.5">{squad.filter((p: any) => !pick.some(x => x.key === p.key)).map((p: any) => <button key={p.key} className="btn-ghost btn-sm justify-start" disabled={pick.length >= n} onClick={() => setPick([...pick, p])}>+ {readyMark(s, p.key)}{p.name}</button>)}</div>
     {s.extra && <p className="text-[11px] text-mute">✅ checked in · ⏳ not yet</p>}
     <button className="btn-gold w-full" disabled={busy || pick.length !== n} onClick={() => onSave(pick)}>Submit Playing VI</button></div>;
+}
+
+// every match that is on right now — each in its own room
+function LiveStrip({ current }: { current?: number }) {
+  const [L, setL] = useState<any[]>([]);
+  useEffect(() => { const f = () => mp.liveNow().then(r => setL(r || [])).catch(() => { }); f(); const t = setInterval(f, 15000); return () => clearInterval(t); }, []);
+  const show = L.filter(z => z.id !== current);
+  if (!show.length) return null;
+  return <div className="flex gap-2 overflow-x-auto pb-1">{!current && <span className="self-center whitespace-nowrap text-[12px] font-bold text-red">🔴 Now</span>}{show.map(z => <Link key={z.id} to={`/match-room/${z.id}`} className="card shrink-0 px-3 py-2 hover:bg-card2">
+    <b className="block whitespace-nowrap text-[12.5px]">{z.test ? '🧪 ' : ''}{nice(z.team_a)} v {nice(z.team_b)}</b><span className="whitespace-nowrap text-[11.5px] text-gold">{z.score || STATUS[z.status]}</span></Link>)}</div>;
+}
+
+// the live box: the clock with its 1st / 2nd / final call, the ball counter, who is at the crease, and the captain's net-issue claim
+function LiveBox({ s, inn, left, lim, nm, act, busy, id }: { s: MPState; inn: MPState['innings'][number]; left: number; lim: number; nm: (k: string | null) => string; act: (f: () => Promise<any>) => void; busy: boolean; id: number }) {
+  const now = s.now!, x = s.match, net = s.extra?.net, T = mtr;
+  const extraTime = left > lim, stage = extraTime ? -1 : left > lim - 60 ? 0 : left > lim - 120 ? 1 : 2;
+  const over = s.balls.filter(b => b.i === x.inns && b.o === now.over && b.b > 0), counted = over.filter(b => b.b <= 6).length;
+  const noball = over.some(b => b.k === 'noball'), ballNo = now.fh_extra ? null : Math.min(6, now.ball_next);
+  const fhNext = !now.fh_extra && (now.free_hit || inn.free_hit);
+  const bat = inn.batter ? s.balls.filter(b => b.i === x.inns && b.bat === inn.batter && b.b > 0 && b.k !== 'penalty') : [];
+  const br = bat.reduce((a, b) => a + b.r, 0);
+  const what = ({ name_bowler: 'bowling captain names the bowler', bowl: `${nm(now.bowler)} to bowl`, name_batter: 'batting captain names the batter', bat: `${nm(now.batter)} to bat` } as any)[now.status];
+  return <div className="card p-3 text-center">
+    <div className="flex flex-wrap items-center justify-center gap-1.5 text-[12px]">
+      <span className="rounded-full bg-card2 px-2.5 py-0.5 font-bold">{T('Over')} {now.over}{ballNo ? ` · ${T('Ball')} ${ballNo} ${T('of')} 6` : ''}</span>
+      {now.powerplay && <span className="rounded-full bg-gold/15 px-2.5 py-0.5 font-bold text-gold">⚡ Powerplay</span>}
+      {noball && <span className="rounded-full bg-red/15 px-2.5 py-0.5 font-bold text-red">🚫 {T('No-ball over')}</span>}
+      {now.fh_extra && <span className="rounded-full bg-pitch/15 px-2.5 py-0.5 font-bold text-pitch">🟢 {T('Free Hit ball (extra)')}</span>}
+      {fhNext && <span className="rounded-full bg-pitch/15 px-2.5 py-0.5 font-bold text-pitch">🟢 {T('Free Hit next ball')}</span>}
+    </div>
+    <div className="mt-2 flex justify-center gap-1.5">{[1, 2, 3, 4, 5, 6].map(n => <span key={n} className={`h-2.5 w-7 rounded-full ${n <= counted ? 'bg-gold' : n === ballNo ? 'bg-gold/40 animate-pulse' : 'bg-card2'}`} />)}</div>
+    <div className={`score mt-2 text-[34px] ${extraTime ? 'text-pitch' : left < 60 ? 'text-red' : 'text-gold'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
+    <div className="mt-1 flex justify-center gap-1.5 text-[11.5px] font-bold">{extraTime ? <span className="rounded-full bg-pitch/15 px-2.5 py-0.5 text-pitch">📶 {T('Net-issue extra time')}</span>
+      : ['1st call', '2nd call', 'Final call'].map((c, n) => <span key={c} className={`rounded-full px-2.5 py-0.5 ${n === stage ? (n === 2 ? 'bg-red text-white' : 'bg-gold text-deep') : n < stage ? 'bg-card2 text-mute line-through' : 'bg-card2 text-mute'}`}>{T(c)}</span>)}</div>
+    <div className="mt-1.5 text-[12px] text-mute">{T(what)}</div>
+    {inn.batter && <div className="mt-1 text-[13px]">🏏 {T('At the crease')}: <b>{nm(inn.batter)} {br}({bat.length})*</b></div>}
+    <OverBalls fh={now.fh_extra} balls={over} />
+    {net?.can && <div className="mt-2 border-t border-line pt-2">{net.used ? <p className="text-[12px] text-pitch">📶 {T('Net issue claimed for this turn — 60 seconds added.')}</p>
+      : <button className="btn-ghost btn-sm" disabled={busy} onClick={() => act(() => mp.net(id))}>📶 {T('Net issue? Add 60 seconds')}</button>}
+      <p className="mt-1 text-[11px] text-mute">{T('Captain only, once per turn. Admins can see every claim.')}</p></div>}
+  </div>;
 }
 
 function Scorecards({ s, nm }: { s: MPState; nm: (k: string | null) => string }) {

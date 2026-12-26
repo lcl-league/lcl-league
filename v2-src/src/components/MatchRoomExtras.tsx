@@ -106,6 +106,7 @@ export function UmpireBoard() {
       {x.reports > 0 && <span className="rounded-full bg-red px-2 py-0.5 font-bold text-white">🚩 {x.reports} report{x.reports > 1 ? 's' : ''}</span>}
       {x.timeouts > 0 && <span className="rounded-full bg-card2 px-2 py-0.5">⏱️ {x.timeouts} timeout{x.timeouts > 1 ? 's' : ''}</span>}
       {x.noballs > 0 && <span className="rounded-full bg-card2 px-2 py-0.5">🚫 {x.noballs} no-ball over{x.noballs > 1 ? 's' : ''}</span>}
+      {x.nets > 0 && <span className="rounded-full bg-card2 px-2 py-0.5">📶 {x.nets} net-issue claim{x.nets > 1 ? 's' : ''}</span>}
       {x.people > 0 && <span className="rounded-full bg-card2 px-2 py-0.5">✅ {x.ready}/{x.people} ready</span>}
       {x.status === 'done' && !x.test && <span className="rounded-full bg-card2 px-2 py-0.5">{x.to_stats ? '📊 in the stats' : '📊 waiting for approval'}</span>}
     </div></Link>)}</div>;

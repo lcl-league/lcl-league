@@ -2,6 +2,11 @@ import { getLang, useLangSetting } from './lang';
 
 // Match Room in Malayalam. Player and team names, numbers and the ball-by-ball commentary stay in English.
 const ML: Record<string, string> = {
+  // live box (round 3)
+  'Over': 'ഓവർ', 'Ball': 'ബോൾ', 'of': '/', 'No-ball over': 'നോ-ബോൾ ഓവർ', 'Free Hit ball (extra)': 'ഫ്രീ ഹിറ്റ് ബോൾ (അധികം)', 'Free Hit next ball': 'അടുത്ത ബോൾ ഫ്രീ ഹിറ്റ്',
+  'Net-issue extra time': 'നെറ്റ് പ്രശ്നം — അധിക സമയം', 'At the crease': 'ക്രീസിൽ', 'Net issue claimed for this turn — 60 seconds added.': 'ഈ ഊഴത്തിന് നെറ്റ് പ്രശ്നം അറിയിച്ചു — 60 സെക്കൻഡ് കൂട്ടി.',
+  'Net issue? Add 60 seconds': 'നെറ്റ് പ്രശ്നമുണ്ടോ? 60 സെക്കൻഡ് കൂട്ടുക', 'Captain only, once per turn. Admins can see every claim.': 'ക്യാപ്റ്റന് മാത്രം, ഒരു ഊഴത്തിൽ ഒരിക്കൽ. എല്ലാം അഡ്മിന്മാർ കാണും.',
+  'bowling captain names the bowler': 'ബൗളിംഗ് ക്യാപ്റ്റൻ ബൗളറെ തിരഞ്ഞെടുക്കുന്നു', 'batting captain names the batter': 'ബാറ്റിംഗ് ക്യാപ്റ്റൻ ബാറ്ററെ തിരഞ്ഞെടുക്കുന്നു',
   // tabs, quick bar
   '🎙️ Live': '🎙️ ലൈവ്', '📋 Score': '📋 സ്കോർ', '💬 Chat': '💬 ചാറ്റ്', '🧢 Captain': '🧢 ക്യാപ്റ്റൻ', '🧑‍⚖️ Umpire': '🧑‍⚖️ അമ്പയർ', '👥 Teams': '👥 ടീമുകൾ', '📘 Rules': '📘 നിയമങ്ങൾ',
   '🔔 Phone alerts': '🔔 ഫോൺ അലർട്ട്', '"your turn" pop-ups': '"നിങ്ങളുടെ ഊഴം" പോപ്പ്-അപ്പ്', '📲 Live score pop-up': '📲 ലൈവ് സ്കോർ പോപ്പ്-അപ്പ്', 'on my phone': 'എന്റെ ഫോണിൽ',
