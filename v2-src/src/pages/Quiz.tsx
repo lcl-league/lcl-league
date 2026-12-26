@@ -54,7 +54,7 @@ export default function Quiz() {
       <div className="pointer-events-none absolute -right-4 -top-6 text-[120px] opacity-[.07]">🧠</div>
       <div className="eyebrow">{over ? 'Finished' : live ? 'Starting now' : 'Next quiz'}{ev.audience === 'admins' ? ' · admins-only test' : ''}</div>
       <h2 className="mt-1 font-disp text-[30px] font-extrabold uppercase leading-tight">{ev.title}</h2>
-      <p className="mt-1 text-[14px] text-sub">{when(ev.starts)} · about {Math.round((ev.ends - ev.starts) / 60e3)} minutes · <button className="font-semibold text-gold underline" onClick={() => document.getElementById('quiz-rules')?.scrollIntoView({ behavior: 'smooth' })}>Rules & points</button></p>
+      <p className="mt-1 text-[14px] text-sub">{when(ev.at ?? ev.starts)} · about {Math.round((ev.ends - ev.starts) / 60e3)} minutes · <button className="font-semibold text-gold underline" onClick={() => document.getElementById('quiz-rules')?.scrollIntoView({ behavior: 'smooth' })}>Rules & points</button></p>
       {ev.prizes?.some(Boolean) && <div className="mt-3 inline-flex flex-wrap justify-center gap-2 text-[13.5px] font-bold">{['🥇', '🥈', '🥉', '🙌 Everyone else'].map((m, i) => ev.prizes[i] ? <span key={m} className="rounded-full bg-gold/15 px-3 py-1 text-gold">{m} {ev.prizes[i]} Gold</span> : null)}</div>}
       {!over && <div className="score mt-4 text-[44px] text-gold">{now < ev.starts ? left(ev.starts - now) : 'LIVE'}</div>}
       {lv && !over && <div className="mt-1 text-[14px] font-semibold text-pitch">👥 {lv.online} online {now < ev.starts ? 'in the lobby' : 'playing now'}</div>}
@@ -63,7 +63,7 @@ export default function Quiz() {
         : live ? <button className="btn-gold h-12 px-8 text-[16px]" onClick={() => { try { document.documentElement.requestFullscreen?.(); } catch { /* */ } setPlay(true); }}>Join the quiz</button>
         : <p className="text-[13.5px] text-sub">The <b className="text-ink">Join</b> button appears 10 minutes before the start.</p>}</div>
       {!!a?.more?.length && <div className="mt-5 border-t border-line pt-4"><div className="eyebrow">Also today</div>
-        <div className="mt-2 flex flex-wrap justify-center gap-2">{a.more.map(x => <span key={x.id} className="rounded-full bg-gold/15 px-3 py-1.5 text-[13.5px] font-bold text-gold">{x.title} · {new Date(x.starts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>)}</div></div>}
+        <div className="mt-2 flex flex-wrap justify-center gap-2">{a.more.map(x => <span key={x.id} className="rounded-full bg-gold/15 px-3 py-1.5 text-[13.5px] font-bold text-gold">{x.title} · {new Date(x.at ?? x.starts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>)}</div></div>}
     </div>}
 
     <div className="card card-pad flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
