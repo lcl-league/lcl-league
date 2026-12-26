@@ -7,6 +7,7 @@ import { Keypad, OnlineLine, Practice, PotmCard, ReadyCard, RulesCard, UmpireBoa
 import { isMl, mtr, useMt } from '../lib/portali18n';
 import { Pause, Play, Send } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import { sb, SB_URL } from '../lib/supabase';
 import { push } from '../lib/manage';
 import { useData } from '../lib/data';
 import { Empty, Loading, PageHead, Section, TeamBadge } from '../components/ui';
@@ -69,6 +70,7 @@ function RoomList() {
       <div className="card divide-y divide-line">{L.map(x => <Link key={x.id} to={`/match-room/${x.id}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-card2">
         <span className="min-w-0 flex-1"><b className="block truncate">{nice(x.team_a)} v {nice(x.team_b)}</b><span className="text-[12px] text-mute">{MODES.find(o => o.id === x.mode)?.title || x.title} · {new Date(x.start_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span>
         <span className="text-[12px] font-semibold text-gold">{x.result?.text ? resultText(x.result.text) : STATUS[x.status]}</span></Link>)}</div>}</Section>
+    {L && L.length > 0 && <MatchRehearsal list={L} />}
   </div>;
 }
 
@@ -76,8 +78,25 @@ function RoomList() {
 function Room({ id }: { id: number }) {
   const [s, setS] = useState<MPState | null | undefined>(undefined), [err, setErr] = useState(''), [busy, setBusy] = useState(false); const off = useRef(0), auto = useRef(false); const [net, setNet] = useState(false);
   if (s?.match?.test && s.role.admin) auto.current = true;
-  const load = () => (mp.here(id).catch(() => null), auto.current ? mp.auto(id).catch(() => null) : Promise.resolve(null)).then(() => Promise.all([mp.get(id), mp.extra(id).catch(() => null)])).then(([g, e]) => { if (g) (g as any).extra = e; return g; }).then(x => { if (x) off.current = Date.parse(x.server_time) - Date.now(); setS(x); }).then(() => setNet(false)).catch(e => { if (/fetch|network|load failed/i.test(e.message)) setNet(true); else { setErr(e.message); setS(x => x === undefined ? null : x); } });
-  useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [id]);
+  const playing = useRef(true); playing.current = !s || !!(s.role.team || s.role.admin || s.role.captain_of);
+  const load = () => (playing.current ? mp.here(id).catch(() => null) : null, auto.current ? mp.auto(id).catch(() => null) : Promise.resolve(null)).then(() => Promise.all([mp.get(id), mp.extra(id).catch(() => null)])).then(([g, e]) => { if (g) (g as any).extra = e; return g; }).then(x => { if (x) off.current = Date.parse(x.server_time) - Date.now(); setS(x); }).then(() => setNet(false)).catch(e => { if (/fetch|network|load failed/i.test(e.message)) setNet(true); else { setErr(e.message); setS(x => x === undefined ? null : x); } });
+  // live signal: the server says "something changed in this match" and every phone fetches once (spread over 0.4 s);
+  // otherwise phones only check slowly — players every 8 s, watchers every 20 s (3 s / 6 s if the live signal is down)
+  const pushOk = useRef(false), lastPull = useRef(0), [, bumpP] = useState(0);
+  useEffect(() => {
+    if (import.meta.env.VITE_TEST_AUTH === '1') return;
+    let tm = 0; const ch = sb.channel('mp-' + id).on('broadcast' as any, { event: 'chg' }, (p: any) => {
+      if (!pushOk.current) { pushOk.current = true; bumpP(x => x + 1); }
+      const t = p?.payload?.t; window.dispatchEvent(new CustomEvent('mp-chg', { detail: t }));
+      if (t === 'mp_chat' || t === 'mp_reports') return;
+      clearTimeout(tm); tm = window.setTimeout(() => { lastPull.current = Date.now(); load(); }, 150 + Math.random() * (playing.current ? 150 : 400));
+    }).subscribe();
+    return () => { clearTimeout(tm); sb.removeChannel(ch); pushOk.current = false; };
+  }, [id]);
+  useEffect(() => { load(); let stop = false, t = 0;
+    const loop = () => { const gap = pushOk.current ? (playing.current ? 8000 : 20000) : (playing.current ? 3000 : 6000);
+      t = window.setTimeout(() => { if (stop) return; if (Date.now() - lastPull.current > gap - 500) { lastPull.current = Date.now(); load(); } loop(); }, gap); };
+    loop(); return () => { stop = true; clearTimeout(t); }; }, [id]);
   useEffect(() => { if (import.meta.env.VITE_TEST_AUTH !== '1') return; const f = () => load(); window.addEventListener('mp-demo', f); return () => window.removeEventListener('mp-demo', f); }, [id]);
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
   const [tab, setTab] = useState<RTab>('live');
@@ -300,7 +319,7 @@ function Chat({ id, s }: { id: number; s: MPState }) {
   const rooms = ['public', ...(s.role.chat_team ? [s.role.chat_team] : [])];      // a team room is only for that team's own players
   const [room, setRoom] = useState('public'), [L, setL] = useState<any[]>([]), [txt, setTxt] = useState(''), [st, setSt] = useState<any>(null), [err, setErr] = useState('');
   const load = () => { mp.chat(id, room).then(r => setL(r || [])).catch(() => { }); mp.chatState(id).then(setSt).catch(() => { }); };
-  useEffect(() => { load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [room, id]);
+  useEffect(() => { load(); const t = setInterval(load, 15000); const h = (e: any) => { if (e.detail === 'mp_chat') setTimeout(load, Math.random() * 500); }; window.addEventListener('mp-chg', h); return () => { clearInterval(t); window.removeEventListener('mp-chg', h); }; }, [room, id]);
   const closed = room === 'public' && st && !st.public;
   const send = async () => { setErr(''); try { await mp.say(id, room, txt); setTxt(''); load(); } catch (e: any) { setErr(e.message); } };
   return <div><div className="card p-3 space-y-2">
@@ -490,7 +509,7 @@ function TurnBar({ s, cap, nm, left }: any) {
 function Umpire({ s, id, act, busy }: any) {
   const [L, setL] = useState<any[]>([]), [txt, setTxt] = useState(''), [dec, setDec] = useState<Record<number, string>>({}), adm = s.role.admin;
   const load = () => mp.reports(id).then(r => setL(r || [])).catch(() => { });
-  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [id]);
+  useEffect(() => { load(); const t = setInterval(load, 20000); const h = (e: any) => { if (e.detail === 'mp_reports') setTimeout(load, Math.random() * 500); }; window.addEventListener('mp-chg', h); return () => { clearInterval(t); window.removeEventListener('mp-chg', h); }; }, [id]);
   return <div className="space-y-3"><div className="card card-pad space-y-2">
     <b className="block text-[14px]">🧑‍⚖️ Report a problem to the umpire</b>
     <p className="text-[12px] text-mute">Network trouble, a wrong result, a rule question — the admins get an alert, check it and post their decision here and in the commentary. The captain can also ⏸️ Hold the match in the Captain tab.</p>
@@ -507,7 +526,7 @@ function Umpire({ s, id, act, busy }: any) {
 // admin teams: who is on each side, join buttons, and which players each admin plays
 function Sides({ s, id, act, busy }: any) {
   const x = s.match; const [S, setS] = useState<any>({});
-  useEffect(() => { const f = () => mp.sides(id).then(setS).catch(() => { }); f(); const t = setInterval(f, 5000); return () => clearInterval(t); }, [id, x.status]);
+  useEffect(() => { const f = () => mp.sides(id).then(setS).catch(() => { }); f(); const t = setInterval(f, 15000); const h = (e: any) => { if (e.detail === 'mp_xi' || e.detail === 'mp_matches' || e.detail === 'mp_ready') setTimeout(f, Math.random() * 500); }; window.addEventListener('mp-chg', h); return () => { clearInterval(t); window.removeEventListener('mp-chg', h); }; }, [id, x.status]);
   if (x.mode !== 'squad') return <WhoPlays s={s} id={id} act={act} busy={busy} />;
   const inMatch = Object.values(S).some((v: any) => v.people.some((p: any) => p.me)), open = ['scheduled', 'toss', 'xi'].includes(x.status);
   return <div className="card p-3 space-y-3 text-[13px]">{[x.team_a, x.team_b].map((t: string) => { const v = S[t] || { size: 0, people: [] }; const free = v.size - v.people.length;
@@ -515,4 +534,32 @@ function Sides({ s, id, act, busy }: any) {
       {v.people.map((p: any, n: number) => <div key={n} className="flex justify-between gap-2 text-[12.5px]"><span>{p.captain ? '🧢 ' : '🏏 '}{p.me ? 'You' : p.name}</span><span className="truncate text-right text-mute">{p.players.length ? p.players.join(', ') : '—'}</span></div>)}
       {open && !inMatch && free > 0 && <button className="btn-gold btn-sm mt-1 w-full" disabled={busy} onClick={() => act(() => mp.joinSide(id, t))}>🤝 Join {nice(t)} ({free} place{free > 1 ? 's' : ''} left)</button>}</div>; })}
     <p className="text-[11.5px] text-mute">The first admin of a side is its captain. The Playing VI is shared out: player 1 → admin 1, player 2 → admin 2, and so on.</p></div>;
+}
+
+// admins: can the server take N people watching a match at once? (reads only — nothing changes)
+function MatchRehearsal({ list }: { list: any[] }) {
+  const [n, setN] = useState(150), [r, setR] = useState<{ done: number; err: number; lat: number[]; rps: number; run: boolean } | null>(null), [e, setE] = useState('');
+  const liveNow = list.some(x => ['toss', 'xi', 'live', 'hold', 'break'].includes(x.status)), target = list.find(x => x.status === 'done') || list[0];
+  const go = async () => { setE(''); try { await rehearseMatch(target.id, n, setR); } catch (x: any) { setE(x.message); } };
+  const pc = (L: number[], p: number) => { if (!L.length) return 0; const z = L.slice().sort((a, b) => a - b); return Math.round(z[Math.min(z.length - 1, Math.floor(z.length * p))]); };
+  return <div className="card card-pad"><div className="eyebrow">🧪 Admins · Match Room rehearsal</div>
+    <p className="mt-1 text-[12.5px] text-sub">Simulates many people watching a match for 60 seconds from this device — the same requests their phones make (score, calls, chat). Nothing changes. Never during a live match.</p>
+    <div className="mt-2 flex flex-wrap items-center gap-2"><select className="select" value={n} onChange={x => setN(+x.target.value)} disabled={r?.run}>{[50, 100, 150, 200].map(x => <option key={x} value={x}>{x} watchers</option>)}</select>
+      <button className="btn-ghost" disabled={r?.run || liveNow} onClick={go}>{r?.run ? 'Running…' : liveNow ? 'Not during a live match' : 'Start rehearsal'}</button></div>
+    {e && <p className="mt-2 text-[13px] text-red">{e}</p>}
+    {r && <div className="mt-2 grid grid-cols-2 gap-2 text-[13px] sm:grid-cols-5">{([['Requests', r.done], ['Per second', r.rps], ['Errors', r.err], ['Typical', pc(r.lat, 0.5) + ' ms'], ['Slowest 5%', pc(r.lat, 0.95) + ' ms']] as const).map(([l, v]) => <div key={l} className="rounded-xl bg-card2 p-2 text-center"><div className="text-[11px] uppercase text-mute">{l}</div><b className={l === 'Errors' && r.err ? 'text-red' : ''}>{v}</b></div>)}</div>}
+    {r && !r.run && <p className={`mt-2 text-[13px] font-semibold ${r.err === 0 && pc(r.lat, 0.95) < 2000 ? 'text-pitch' : 'text-red'}`}>{r.err === 0 && pc(r.lat, 0.95) < 2000 ? `✓ ${n} watchers: fine — 95% of requests answered within ${pc(r.lat, 0.95)} ms.` : `⚠ ${n} watchers: ${r.err} errors, slowest 5% took ${pc(r.lat, 0.95)} ms.`}</p>}
+  </div>;
+}
+async function rehearseMatch(m: number, n: number, onUpdate: (r: { done: number; err: number; lat: number[]; rps: number; run: boolean }) => void) {
+  const k = Object.keys(localStorage).find(x => /^sb-.*-auth-token$/.test(x)); const tok = k ? JSON.parse(localStorage.getItem(k) || '{}').access_token : '';
+  if (!tok) throw new Error('Sign in again first.');
+  const H = { apikey: 'sb_publishable_hy_BLGeyceUp1kid2i-sJA_kuqEPirp', Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' };
+  const st = { done: 0, err: 0, lat: [] as number[], rps: 0, run: true }, t0 = Date.now(), end = t0 + 60000;
+  const call = async (fn: string, body: any) => { const a = performance.now(); try { const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: H, body: JSON.stringify(body) }); await r.text(); if (!r.ok) st.err++; } catch { st.err++; } st.done++; st.lat.push(performance.now() - a); };
+  // a watcher: score + extras on every "something changed" (about every 6 s in a live match), chat every 15 s
+  const one = async () => { await new Promise(z => setTimeout(z, Math.random() * 6000)); let q = 0; while (Date.now() < end) { await call('mp_get', { m }); await call('mp_extra', { m }); if (q % 2 === 0) await call('mp_chat_get', { m, p_room: 'public', p_after: 0 }); q++; await new Promise(z => setTimeout(z, 6000 + Math.random() * 2000)); } };
+  const tk = setInterval(() => onUpdate({ ...st, lat: st.lat.slice(), rps: Math.round(st.done / ((Date.now() - t0) / 1000)) }), 1000);
+  await Promise.all(Array.from({ length: n }, one)); clearInterval(tk);
+  onUpdate({ ...st, run: false, lat: st.lat.slice(), rps: Math.round(st.done / ((Date.now() - t0) / 1000)) });
 }

@@ -108,7 +108,7 @@ export function PotmCard({ s, id, act, busy }: any) {
 // ───────── 🧑‍⚖️ umpire dashboard (admins) ─────────
 export function UmpireBoard() {
   const [L, setL] = useState<any[] | null>(null);
-  useEffect(() => { const f = () => mp.board().then(x => setL(x || [])).catch(() => setL([])); f(); const t = setInterval(f, 8000); return () => clearInterval(t); }, []);
+  useEffect(() => { const f = () => mp.board().then(x => setL(x || [])).catch(() => setL([])); f(); const t = setInterval(f, 20000); return () => clearInterval(t); }, []);
   if (L === null || !L.length) return null;
   const st: Record<string, string> = { scheduled: '🗓️', toss: '🪙', xi: '📝', live: '🔴', hold: '⏸️', break: '☕', done: '🏁' };
   return <div className="card divide-y divide-line">{L.map(x => <Link key={x.id} to={`/match-room/${x.id}`} className={`block px-3 py-2.5 hover:bg-card2 ${x.status === 'hold' || x.reports ? 'bg-red/5' : ''}`}>
