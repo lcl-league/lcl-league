@@ -27,11 +27,11 @@ def to_match(q):
          'dateText': start.strftime('%d %b %Y %I:%M %p'), 'date': start.strftime('%Y-%m-%dT%H:%M'),
          'tossText': (q.get('toss_winner') or '') + ' Opted To ' + ('Bat' if q.get('toss_choice') == 'bat' else 'Bowl'),
          'toss': {'team': q.get('toss_winner'), 'decision': q.get('toss_choice')}, 'scorer': 'LCL Match Room',
-         'teams': [i['bat_team'] for i in q.get('innings') or []] or [q['team_a'], q['team_b']],
+         'teams': [i['bat_team'] for i in q.get('innings') or [] if i['inns'] <= 2] or [q['team_a'], q['team_b']],
          'resultText': res_text, 'potm': q.get('potm') or '', 'result': result_of(res_text),
          'importedAt': q.get('stats_at'), 'approvedAt': q.get('stats_at'), 'revision': '1', 'innings': []}
     balls = q.get('balls') or []
-    for inn in q.get('innings') or []:
+    for inn in [i for i in (q.get('innings') or []) if i['inns'] <= 2]:   # a Super Over decides the result but doesn't count in the stats
         B = [b for b in balls if b['i'] == inn['inns']]
         team, cap = inn['bat_team'], caps.get(inn['bat_team'])
         order, bat = [], {}

@@ -94,9 +94,11 @@ function Room({ id }: { id: number }) {
     <LiveStrip current={id} />
     <div className="card overflow-hidden"><div className="hero-navy p-4">
       <div className="flex items-center justify-between text-[11.5px] text-white/70"><span>{x.test ? '🧪 Test · ' + (MODES.find(o => o.id === x.mode)?.title || '') : x.title} · LCL 8 overs</span><span className={`rounded-full px-2 py-0.5 font-bold ${x.status === 'live' ? 'bg-red text-white' : x.status === 'hold' ? 'bg-gold text-deep' : 'bg-white/15'}`}>{T(STATUS[x.status])}</span></div>
-      <div className="mt-3 grid grid-cols-2 gap-3">{[x.team_a, x.team_b].map((t: string) => { const i = s.innings.find(z => z.bat_team === t);
+      <div className="mt-3 grid grid-cols-2 gap-3">{[x.team_a, x.team_b].map((t: string) => { const i = s.innings.find(z => z.bat_team === t && z.inns <= 2);
         return <div key={t} className="text-center"><b className="block truncate text-[14px] text-white">{nice(t)}</b><div className="score text-[30px] text-gold">{i ? `${i.runs}/${i.wkts}` : '—'}</div><div className="text-[11px] text-white/60">{i ? `${overs(i.balls)} ov` : ''}{x.toss_winner === t ? ' · won toss' : ''}</div></div>; })}</div>
-      {x.target && x.inns === 2 && x.status !== 'done' && inn && <p className="mt-2 text-center text-[13px] text-white">Target {x.target} · need <b>{Math.max(0, x.target - inn.runs)}</b> from {Math.max(0, s.format.overs * 6 - inn.balls)} balls</p>}
+      {s.innings.some(z => z.inns > 2) && <div className="mt-3 rounded-xl bg-white/10 p-2 text-center text-[12.5px] text-white"><b className="text-gold">⚡ SUPER OVER</b>{[...new Set(s.innings.filter(z => z.inns > 2).map(z => Math.floor((z.inns - 1) / 2)))].map(k => <div key={k}>{s.innings.filter(z => z.inns > 2 && Math.floor((z.inns - 1) / 2) === k).map(z => `${nice(z.bat_team)} ${z.runs}/${z.wkts} (${overs(z.balls)})`).join('  ·  ')}</div>)}</div>}
+      {x.status === 'break' && !x.target && <p className="mt-2 text-center text-[13px] font-bold text-gold">🤝 Tied! Super Over next — 1 over, 2 wickets, one bowler, Powerplay bowling rule.</p>}
+      {x.target && x.inns % 2 === 0 && x.status !== 'done' && inn && <p className="mt-2 text-center text-[13px] text-white">{x.inns > 2 ? 'Super Over · ' : ''}Target {x.target} · need <b>{Math.max(0, x.target - inn.runs)}</b> from {Math.max(0, (x.inns > 2 ? 6 : s.format.overs * 6) - inn.balls)} balls</p>}
       {x.result && <p className="mt-2 text-center text-[14px] font-bold text-gold">🏆 {resultText(x.result.text)}</p>}
     </div></div>
     {x.test && ['scheduled', 'toss', 'xi'].includes(x.status) && (x.mode === 'squad' ? <Sides s={s} id={id} act={act} busy={busy} /> : <WhoPlays s={s} id={id} act={act} busy={busy} />)}
@@ -257,7 +259,7 @@ function LiveBox({ s, inn, left, lim, nm, act, busy, id }: { s: MPState; inn: MP
   const what = ({ name_bowler: 'bowling captain names the bowler', bowl: `${nm(now.bowler)} to bowl`, name_batter: 'batting captain names the batter', bat: `${nm(now.batter)} to bat` } as any)[now.status];
   return <div className="card p-3 text-center">
     <div className="flex flex-wrap items-center justify-center gap-1.5 text-[12px]">
-      <span className="rounded-full bg-card2 px-2.5 py-0.5 font-bold">{T('Over')} {now.over}{ballNo ? ` · ${T('Ball')} ${ballNo} ${T('of')} 6` : ''}</span>
+      <span className="rounded-full bg-card2 px-2.5 py-0.5 font-bold">{x.inns > 2 ? '⚡ SUPER OVER' : `${T('Over')} ${now.over}`}{ballNo ? ` · ${T('Ball')} ${ballNo} ${T('of')} 6` : ''}{x.inns > 2 ? ` · ${2 - inn.wkts} wkt${2 - inn.wkts === 1 ? '' : 's'} left` : ''}</span>
       {now.powerplay && <span className="rounded-full bg-gold/15 px-2.5 py-0.5 font-bold text-gold">⚡ Powerplay</span>}
       {noball && <span className="rounded-full bg-red/15 px-2.5 py-0.5 font-bold text-red">🚫 {T('No-ball over')}</span>}
       {now.fh_extra && <span className="rounded-full bg-pitch/15 px-2.5 py-0.5 font-bold text-pitch">🟢 {T('Free Hit ball (extra)')}</span>}
@@ -287,7 +289,7 @@ function Scorecards({ s, nm }: { s: MPState; nm: (k: string | null) => string })
     const bat = new Map<string, { r: number; b: number; f: number; s: number; out: boolean }>(), bowl = new Map<string, { b: number; r: number; w: number }>();
     B.forEach(b => { if (b.bat && b.k !== 'penalty') { const z = bat.get(b.bat) || { r: 0, b: 0, f: 0, s: 0, out: false }; z.r += b.r; z.b++; if (b.r === 4) z.f++; if (b.r === 6) z.s++; if (b.w) z.out = true; bat.set(b.bat, z); }
       if (b.bowl) { const z = bowl.get(b.bowl) || { b: 0, r: 0, w: 0 }; z.b += b.b > 6 ? 0 : b.k === 'penalty' ? 6 : 1; z.r += b.r + b.x; if (b.w && b.k !== 'hitwicket') z.w++; bowl.set(b.bowl, z); } });
-    return <div key={i.inns} className="card p-3 text-[12.5px]"><b className="block text-[14px]">{nice(i.bat_team)} {i.runs}/{i.wkts} ({overs(i.balls)})</b>
+    return <div key={i.inns} className="card p-3 text-[12.5px]"><b className="block text-[14px]">{i.inns > 2 ? '⚡ Super Over · ' : ''}{nice(i.bat_team)} {i.runs}/{i.wkts} ({overs(i.balls)})</b>
       <table className="mt-2 w-full"><thead className="text-mute"><tr><th className="text-left font-normal">Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody>{[...bat].map(([k, z]) => <tr key={k}><td>{nm(k)}{z.out ? '' : '*'}</td><td className="text-center font-bold">{z.r}</td><td className="text-center">{z.b}</td><td className="text-center">{z.f}</td><td className="text-center">{z.s}</td></tr>)}</tbody></table>
       <table className="mt-2 w-full"><thead className="text-mute"><tr><th className="text-left font-normal">Bowler</th><th>O</th><th>R</th><th>W</th></tr></thead><tbody>{[...bowl].map(([k, z]) => <tr key={k}><td>{nm(k)}</td><td className="text-center">{overs(z.b)}</td><td className="text-center">{z.r}</td><td className="text-center font-bold">{z.w}</td></tr>)}</tbody></table>
       {i.extras > 0 && <p className="mt-1 text-mute">Extras / awarded: {i.extras}</p>}</div>; })}</div></div>;

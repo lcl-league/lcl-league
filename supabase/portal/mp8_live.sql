@@ -61,7 +61,7 @@ begin
     elsif new.balls <> old.balls and new.balls % 6 = 0 then ev := 'End of over ' || new.balls / 6 || ' — ' || new.runs || '/' || new.wkts; end if;
     if ev is not null then perform public.mp_live_push(new.match_id, ev); end if;
   elsif new.status is distinct from old.status and new.status in ('live', 'break', 'done', 'abandoned') then
-    perform public.mp_live_push(new.id, case new.status when 'live' then '▶️ Play has started' when 'break' then '☕ Innings break — target ' || new.target
+    perform public.mp_live_push(new.id, case new.status when 'live' then '▶️ Play has started' when 'break' then case when new.target is null then '🤝 TIED — Super Over next!' else '☕ Innings break — target ' || new.target end
       when 'done' then '🏆 ' || coalesce(new.result ->> 'text', 'Match over') else 'Match abandoned' end);
   end if;
   return null;

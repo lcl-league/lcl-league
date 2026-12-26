@@ -75,11 +75,18 @@ begin
   insert into public.mp_overs (match_id, inns, over_no, status, called_at) values (m, i, ov, 'name_bowler', now()) on conflict do nothing;
   update public.mp_innings set over_no = ov where match_id = m and inns = i;
 end $$;
+-- innings 3 and on are Super Overs: 1 over, 2 wickets, one bowler, Powerplay bowling rule (over 1 is a Powerplay over)
+create or replace function public.mp_ov(m bigint, i int) returns int language sql stable security definer set search_path = public as $$ select case when i > 2 then 1 else (public.mp_fmt(m)).overs end $$;
+create or replace function public.mp_wk(m bigint, i int) returns int language sql stable security definer set search_path = public as $$ select case when i > 2 then 2 else (public.mp_fmt(m)).wickets end $$;
+revoke all on function public.mp_ov(bigint, int) from public, anon, authenticated; revoke all on function public.mp_wk(bigint, int) from public, anon, authenticated;
+
 create or replace function public.mp_start_inns(m bigint, i int) returns void language plpgsql security definer set search_path = public as $$
-declare x public.mp_matches; bat text;
+declare x public.mp_matches; bat text; prev text;
 begin
   select * into x from public.mp_matches where id = m;
-  bat := case when i = 1 then x.bat_first else case when x.bat_first = x.team_a then x.team_b else x.team_a end end;
+  select bat_team into prev from public.mp_innings where match_id = m and inns = i - 1;
+  -- innings 1: the toss decides; a Super Over is opened by the team that batted second (in the match / the last Super Over)
+  bat := case when i = 1 then x.bat_first when i % 2 = 1 then prev else case when prev = x.team_a then x.team_b else x.team_a end end;
   insert into public.mp_innings (match_id, inns, bat_team, bowl_team) values (m, i, bat, case when bat = x.team_a then x.team_b else x.team_a end) on conflict do nothing;
   update public.mp_matches set status = 'live', inns = i, updated_at = now() where id = m;
   perform public.mp_new_over(m, i, 1);
@@ -91,16 +98,22 @@ create or replace function public.mp_check_end(m bigint) returns void language p
 declare x public.mp_matches; f public.mp_formats := public.mp_fmt(m); r public.mp_innings; a public.mp_innings; res jsonb;
 begin
   select * into x from public.mp_matches where id = m; select * into r from public.mp_innings where match_id = m and inns = x.inns;
-  if not (r.wkts >= f.wickets or r.over_no > f.overs or (x.inns = 2 and r.runs >= x.target)) then return; end if;
+  if not (r.wkts >= public.mp_wk(m, x.inns) or r.over_no > public.mp_ov(m, x.inns) or (x.inns % 2 = 0 and r.runs >= x.target)) then return; end if;
   update public.mp_innings set done = true where match_id = m and inns = x.inns;
-  if x.inns = 1 then
+  if x.inns % 2 = 1 then
     update public.mp_matches set status = 'break', target = r.runs + 1, updated_at = now() where id = m;
     return;
   end if;
-  select * into a from public.mp_innings where match_id = m and inns = 1;
-  res := case when r.runs >= x.target then jsonb_build_object('winner', r.bat_team, 'text', r.bat_team || ' won by ' || (f.wickets - r.wkts) || ' wicket' || case when f.wickets - r.wkts = 1 then '' else 's' end, 'type', 'wickets')
-              when r.runs = a.runs then jsonb_build_object('winner', null, 'text', 'Match tied — Super Over to be arranged by the admins', 'type', 'tie')
-              else jsonb_build_object('winner', a.bat_team, 'text', a.bat_team || ' won by ' || (a.runs - r.runs) || ' run' || case when a.runs - r.runs = 1 then '' else 's' end, 'type', 'runs') end;
+  select * into a from public.mp_innings where match_id = m and inns = x.inns - 1;
+  if r.runs = a.runs and r.runs < x.target and x.inns < 12 then    -- a tie: Super Over (and again, until there is a winner — up to 5 Super Overs)
+    update public.mp_matches set status = 'break', target = null, updated_at = now() where id = m;
+    insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, coalesce(r.over_no, 1), 0, 'note',
+      case when x.inns = 2 then '🤝 TIED! ' else '🤝 The Super Over is tied too! ' end || 'SUPER OVER next: 1 over, 2 wickets, one bowler, Powerplay bowling rule. ' || initcap(r.bat_team) || ' bat first.');
+    return;
+  end if;
+  res := case when r.runs >= x.target then jsonb_build_object('winner', r.bat_team, 'text', r.bat_team || case when x.inns > 2 then ' won the Super Over' else ' won by ' || (public.mp_wk(m, x.inns) - r.wkts) || ' wicket' || case when public.mp_wk(m, x.inns) - r.wkts = 1 then '' else 's' end end, 'type', case when x.inns > 2 then 'superover' else 'wickets' end)
+              when r.runs = a.runs then jsonb_build_object('winner', null, 'text', 'Match tied (after ' || ((x.inns - 2) / 2) || ' Super Overs)', 'type', 'tie')
+              else jsonb_build_object('winner', a.bat_team, 'text', a.bat_team || case when x.inns > 2 then ' won the Super Over' else ' won by ' || (a.runs - r.runs) || ' run' || case when a.runs - r.runs = 1 then '' else 's' end end, 'type', case when x.inns > 2 then 'superover' else 'runs' end) end;
   update public.mp_matches set status = 'done', result = res, done_at = now(), updated_at = now() where id = m;
 end $$;
 revoke all on function public.mp_check_end(bigint) from public, anon, authenticated;
@@ -133,7 +146,7 @@ declare x public.mp_matches; r public.mp_innings; o public.mp_overs; f public.mp
 begin
   select * into x from public.mp_matches where id = m; select * into r from public.mp_innings where match_id = m and inns = x.inns;
   select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
-  if r.wkts >= f.wickets or (x.inns = 2 and r.runs >= x.target) then
+  if r.wkts >= public.mp_wk(m, x.inns) or (x.inns % 2 = 0 and r.runs >= x.target) then
     update public.mp_overs set status = 'done' where match_id = m and inns = x.inns and over_no = r.over_no;
     perform public.mp_check_end(m); return;
   end if;
@@ -143,7 +156,7 @@ begin
   end if;
   if o.ball_next > 6 then
     update public.mp_overs set status = 'done' where match_id = m and inns = x.inns and over_no = r.over_no;
-    if r.over_no + 1 > f.overs then update public.mp_innings set over_no = r.over_no + 1 where match_id = m and inns = x.inns; perform public.mp_check_end(m);
+    if r.over_no + 1 > public.mp_ov(m, x.inns) then update public.mp_innings set over_no = r.over_no + 1 where match_id = m and inns = x.inns; perform public.mp_check_end(m);
     else perform public.mp_new_over(m, x.inns, r.over_no + 1); end if;
     return;
   end if;
@@ -308,7 +321,7 @@ begin
   end if;
   if o.noball and not exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and over_no = r.over_no and kind = 'nbextra') then
     perform public.mp_ball(m, x.inns, r.over_no, 0, r.batter, o.bowler, null, null, 0, 1, false, 'nbextra', false);   -- rule 4.4: No Ball + 1 run
-    if x.inns = 2 and (select runs from public.mp_innings where match_id = m and inns = 2) >= x.target then perform public.mp_advance(m); return jsonb_build_object('runs', 0, 'out', false); end if;
+    if x.inns % 2 = 0 and (select runs from public.mp_innings where match_id = m and inns = x.inns) >= x.target then perform public.mp_advance(m); return jsonb_build_object('runs', 0, 'out', false); end if;
   end if;
   for i in 0 .. n - 1 loop
     bw := substr(o.bowl_digits, o.ball_next + i, 1)::int; bt := substr(d, i + 1, 1)::int;
@@ -321,7 +334,7 @@ begin
       perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, 0, 0, true, 'wicket', false); out := true; exit;
     elsif bw = bt then perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, 0, 0, false, 'freehit', true);
     else perform public.mp_ball(m, x.inns, r.over_no, o.ball_next + i, r.batter, o.bowler, bw, bt, bt, 0, false, 'run', fh); got := got + bt; end if;
-    if x.inns = 2 and (select runs from public.mp_innings where match_id = m and inns = 2) >= x.target then exit; end if;
+    if x.inns % 2 = 0 and (select runs from public.mp_innings where match_id = m and inns = x.inns) >= x.target then exit; end if;
   end loop;
   perform public.mp_advance(m);
   return jsonb_build_object('runs', got, 'out', out);

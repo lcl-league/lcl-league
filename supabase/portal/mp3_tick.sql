@@ -22,7 +22,7 @@ begin
       update public.mp_matches set status = 'hold', hold = jsonb_build_object('by', null, 'reason', 'Playing XI not submitted in time', 'at', now(), 'prev', 'xi') where id = x.id;
       n := n + 1; continue;
     end if;
-    if x.status = 'break' and now() > x.updated_at + interval '5 minutes' then perform public.mp_start_inns(x.id, 2); n := n + 1; continue; end if;
+    if x.status = 'break' and now() > x.updated_at + (case when x.inns >= 2 then interval '2 minutes' else interval '5 minutes' end) then perform public.mp_start_inns(x.id, x.inns + 1); n := n + 1; continue; end if;   -- (2 minutes before a Super Over)
     if x.status <> 'live' then continue; end if;
     select * into r from public.mp_innings where match_id = x.id and inns = x.inns; select * into o from public.mp_overs where match_id = x.id and inns = x.inns and over_no = r.over_no;
     continue when o.called_at is null or now() < o.called_at + public.mp_stage_lim(x.id, o.status);

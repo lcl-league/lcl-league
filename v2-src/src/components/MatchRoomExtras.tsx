@@ -47,6 +47,8 @@ const RULES: [string, string, string, string][] = [
     'ബൗളറും ബാറ്ററും ഒരേ സമയം, ഒരേ ക്ലോക്കിൽ ടൈപ്പ് ചെയ്യുന്നു. ഓരോ ടീമും സ്വന്തം വിളികൾ കാണും. ബൗളർ വൈകിയാൽ: പെനാൽറ്റി റൺസ് + ഫ്രീ ഹിറ്റ്. ബാറ്റർ വൈകിയാൽ: ബാക്കി പന്തുകൾ ഡോട്ട്, അവസാന പന്തിൽ ഹിറ്റ് വിക്കറ്റ്. ഫ്രീ ഹിറ്റ് പന്ത് ബൗളർ വിട്ടാൽ = ബാറ്ററിന് 6 റൺസ്.'],
   ['🔀', 'Changes before the final call', 'Until the final call the captain can change the batter or bowler for another line-up player, or bring in a Substitute / Impact Player in his place. The clock starts again for both.',
     'അവസാന വിളിക്ക് മുമ്പ് ക്യാപ്റ്റന് ബാറ്ററെയോ ബൗളറെയോ ലൈനപ്പിലെ മറ്റൊരാളായി മാറ്റാം, അല്ലെങ്കിൽ പകരം സബ്സ്റ്റിറ്റ്യൂട്ട് / ഇംപാക്ട് പ്ലെയറെ കൊണ്ടുവരാം. രണ്ടുപേർക്കും ക്ലോക്ക് വീണ്ടും തുടങ്ങും.'],
+  ['⚡', 'Tie = Super Over', 'A tied match goes to a Super Over: 1 over, 2 wickets, one bowler, Powerplay bowling rule. The team that batted second bats first. Tied again? Another Super Over (up to 5).',
+    'ടൈ ആയാൽ സൂപ്പർ ഓവർ: 1 ഓവർ, 2 വിക്കറ്റ്, ഒരു ബൗളർ, പവർപ്ലേ ബൗളിംഗ് നിയമം. രണ്ടാമത് ബാറ്റ് ചെയ്ത ടീം ആദ്യം ബാറ്റ് ചെയ്യും. വീണ്ടും ടൈ ആയാൽ വീണ്ടും സൂപ്പർ ഓവർ (5 വരെ).'],
   ['🔄', 'Subs & Impact Player', '2 subs (only a player who hasn\'t batted or bowled) + 1 Impact Player (any player). A player who goes out can\'t come back. Max 2 overs per bowler.',
     '2 സബ് (ബാറ്റോ ബൗളോ ചെയ്യാത്ത കളിക്കാരനെ മാത്രം) + 1 ഇംപാക്ട് പ്ലെയർ (ഏത് കളിക്കാരനെയും). പുറത്തുപോയ കളിക്കാരന് തിരികെ വരാനാവില്ല. ഒരു ബൗളർക്ക് പരമാവധി 2 ഓവർ.'],
   ['🧑‍⚖️', 'Problems', 'The captain can ⏸️ Hold the match. Anyone can report to the umpire; the admins decide.', 'ക്യാപ്റ്റന് ⏸️ മത്സരം നിർത്തിവയ്ക്കാം. ആർക്കും അമ്പയറോട് പരാതിപ്പെടാം; അഡ്മിൻമാർ തീരുമാനിക്കും.'],

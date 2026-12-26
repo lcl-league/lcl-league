@@ -1,0 +1,6 @@
+exec(open('t23.py').read().split("i2bat=")[0])
+st=step(300, lambda st,i: st=='live' and i==4)
+r3=X("select runs from mp_innings where match_id=%s and inns=3",(m,))
+sql("update mp_innings set runs=%s, over_no=2 where match_id=%s and inns=4",(r3,m)); sql("select mp_check_end(%s)",(m,))
+print('tied super over →', X("select status||' target '||coalesce(target::text,'-') from mp_matches where id=%s",(m,)), '|', X("select comm from mp_balls where match_id=%s and kind='note' order by id desc limit 1",(m,)))
+print(step(100, lambda st,i: st=='live' and i==5), '| 2nd super over opened by', X("select bat_team from mp_innings where match_id=%s and inns=5",(m,)), '(batted 2nd in the last one:', X("select bat_team from mp_innings where match_id=%s and inns=4",(m,)),')')

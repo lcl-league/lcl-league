@@ -46,7 +46,7 @@ begin
     insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, coalesce(r.over_no, 1), 0, 'note', '🤖 Auto umpire: hold checked — play resumes.');
     did := 'resume';
   elsif x.status = 'break' and now() > x.updated_at + interval '20 seconds' then
-    perform public.mp_start_inns(m, 2); did := 'innings 2';
+    perform public.mp_start_inns(m, x.inns + 1); did := 'innings ' || (x.inns + 1);
   elsif x.status = 'live' then
     select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
     if o.match_id is not null and now() > coalesce(o.called_at, x.updated_at) + wait then
