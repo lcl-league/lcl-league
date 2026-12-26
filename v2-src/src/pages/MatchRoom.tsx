@@ -539,7 +539,7 @@ function Sides({ s, id, act, busy }: any) {
 // admins: can the server take N people watching a match at once? (reads only — nothing changes)
 function MatchRehearsal({ list }: { list: any[] }) {
   const [n, setN] = useState(150), [r, setR] = useState<{ done: number; err: number; lat: number[]; rps: number; run: boolean } | null>(null), [e, setE] = useState('');
-  const liveNow = list.some(x => ['toss', 'xi', 'live', 'hold', 'break'].includes(x.status)), target = list.find(x => x.status === 'done') || list[0];
+  const liveNow = list.some(x => ['toss', 'xi', 'live', 'hold', 'break'].includes(x.status) && Math.abs(Date.now() - Date.parse(x.start_at)) < 3 * 36e5), target = list.find(x => x.status === 'done') || list[0];
   const go = async () => { setE(''); try { await rehearseMatch(target.id, n, setR); } catch (x: any) { setE(x.message); } };
   const pc = (L: number[], p: number) => { if (!L.length) return 0; const z = L.slice().sort((a, b) => a - b); return Math.round(z[Math.min(z.length - 1, Math.floor(z.length * p))]); };
   return <div className="card card-pad"><div className="eyebrow">🧪 Admins · Match Room rehearsal</div>
