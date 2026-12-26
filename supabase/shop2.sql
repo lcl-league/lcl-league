@@ -258,3 +258,208 @@ create or replace function public.looks_of2(p_ids uuid[]) returns jsonb language
 revoke all on function public.looks_of2(uuid[]) from public, anon; grant execute on function public.looks_of2(uuid[]) to authenticated;
 
 select kind, count(*) filter (where not hidden) as for_sale, count(*) filter (where hidden) as in_packs from public.lcl_looks_catalog group by kind order by kind;
+
+-- ═════════ limited stock, requests when sold out, and 48-hour coin auctions ═════════
+alter table public.lcl_looks_catalog add column if not exists stock int;          -- copies the shop can sell (null = unlimited; pack parts have none)
+alter table public.lcl_looks_catalog add column if not exists sold int not null default 0;
+-- starting stock: cheap items 25, mid 15, premium 8, fan packs 12 (only set once; admins can change it)
+update public.lcl_looks_catalog set stock = case when kind = 'pack' then 12 when price <= 10 then 25 when price <= 20 then 15 else 8 end where stock is null and not hidden;
+-- copies already out there count as sold
+update public.lcl_looks_catalog c set sold = greatest(c.sold, (select count(distinct o.user_id) from public.lcl_looks_owned o
+  where o.item = case when c.kind = 'pack' then c.meta -> 'items' ->> 0 else c.item end)) where not c.hidden;
+create table if not exists public.lcl_shop_settings (id int primary key default 1 check (id = 1), requests_needed int not null default 5, copies int not null default 3, hours int not null default 48);
+insert into public.lcl_shop_settings (id) values (1) on conflict do nothing;
+alter table public.lcl_shop_settings enable row level security;
+create table if not exists public.lcl_looks_requests (item text not null references public.lcl_looks_catalog(item) on delete cascade, user_id uuid not null references public.profiles(id) on delete cascade,
+  at timestamptz not null default now(), primary key (item, user_id));
+alter table public.lcl_looks_requests enable row level security;
+create table if not exists public.lcl_looks_auctions (id bigint generated always as identity primary key, item text not null references public.lcl_looks_catalog(item), copies int not null,
+  min_bid numeric not null, starts timestamptz not null default now(), ends timestamptz not null, status text not null default 'open' check (status in ('open', 'done')), done_at timestamptz);
+alter table public.lcl_looks_auctions enable row level security;
+create table if not exists public.lcl_looks_bids (auction_id bigint not null references public.lcl_looks_auctions(id) on delete cascade, user_id uuid not null references public.profiles(id) on delete cascade,
+  amount numeric not null, at timestamptz not null default now(), won boolean, primary key (auction_id, user_id));
+alter table public.lcl_looks_bids enable row level security;
+
+create or replace function public.looks_left(p_item text) returns int language sql stable security definer set search_path = public as $$
+  select case when stock is null then null else greatest(0, stock - sold) end from public.lcl_looks_catalog where item = p_item $$;
+revoke all on function public.looks_left(text) from public, anon, authenticated;
+-- take one copy from the shop (refuses when sold out)
+create or replace function public.looks_take(p_item text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.lcl_looks_catalog set sold = sold + 1 where item = p_item and (stock is null or sold < stock);
+  if not found then raise exception 'Sold out — tap "Request" and it may come back in an auction.'; end if;
+end $$;
+revoke all on function public.looks_take(text) from public, anon, authenticated;
+
+create or replace function public.looks_buy(p_item text) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare c public.lcl_looks_catalog; left_ numeric;
+begin
+  if auth.uid() is null then raise exception 'Please sign in.'; end if;
+  select * into c from public.lcl_looks_catalog where item = p_item for update; if c.item is null or c.hidden then raise exception 'Item not found.'; end if;
+  if public.looks_has_all(auth.uid(), p_item) then raise exception 'You already have this.'; end if;
+  perform public.looks_take(p_item);
+  left_ := public.coin_move(auth.uid(), -c.price, 'shop', null);
+  perform public.looks_give(auth.uid(), p_item, 'bought');
+  if c.kind <> 'pack' then execute format('update public.lcl_looks_worn set %I = $1 where user_id = $2', c.kind) using p_item, auth.uid(); end if;
+  delete from public.lcl_looks_requests where item = p_item and user_id = auth.uid();
+  return left_;
+end $$;
+revoke all on function public.looks_buy(text) from public, anon; grant execute on function public.looks_buy(text) to authenticated;
+
+create or replace function public.looks_gift(p_item text, p_to uuid, p_note text default null) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare c public.lcl_looks_catalog; left_ numeric;
+begin
+  if auth.uid() is null then raise exception 'Please sign in.'; end if;
+  if p_to is null or p_to = auth.uid() then raise exception 'Pick a friend to send it to.'; end if;
+  if not exists (select 1 from public.profiles where id = p_to and not coalesce(blocked, false)) then raise exception 'Member not found.'; end if;
+  select * into c from public.lcl_looks_catalog where item = p_item for update; if c.item is null or c.hidden then raise exception 'Item not found.'; end if;
+  if public.looks_has_all(p_to, p_item) then raise exception '% already has this.', public.looks_name(p_to); end if;
+  if (select count(*) from public.lcl_looks_gifts where from_uid = auth.uid() and at > now() - interval '1 day') >= 10 then raise exception 'You can send up to 10 gifts a day.'; end if;
+  perform public.looks_take(p_item);
+  left_ := public.coin_move(auth.uid(), -c.price, 'shop', null);
+  perform public.looks_give(p_to, p_item, 'gift');
+  delete from public.lcl_looks_requests where item = p_item and user_id = p_to;
+  insert into public.lcl_looks_gifts (from_uid, to_uid, item, note) values (auth.uid(), p_to, p_item, left(nullif(trim(p_note), ''), 120));
+  perform public.lcl_notify(p_to, 'website', '🎁 ' || public.looks_name(auth.uid()) || ' sent you a gift!', c.name || coalesce(' — "' || left(nullif(trim(p_note), ''), 120) || '"', '') || '. It''s in your Gold shop → My items.',
+    '#/spend?tab=mine', 'gift:' || auth.uid() || ':' || p_item || ':' || extract(epoch from now())::bigint, 'normal', true, 'shop');
+  return left_;
+end $$;
+revoke all on function public.looks_gift(text, uuid, text) from public, anon; grant execute on function public.looks_gift(text, uuid, text) to authenticated;
+
+-- selling back puts the copy back in the shop (a pack part doesn't: packs are sold whole)
+create or replace function public.looks_sell(p_item text) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare c public.lcl_looks_catalog; v numeric; left_ numeric;
+begin
+  if auth.uid() is null then raise exception 'Please sign in.'; end if;
+  select * into c from public.lcl_looks_catalog where item = p_item;
+  if c.item is null or not exists (select 1 from public.lcl_looks_owned where user_id = auth.uid() and item = p_item) then raise exception 'You don''t have this.'; end if;
+  if exists (select 1 from public.lcl_looks_trades where status = 'open' and from_uid = auth.uid() and give = p_item) then raise exception 'This item is in an open trade offer — cancel the offer first.'; end if;
+  v := public.looks_value(p_item);
+  delete from public.lcl_looks_owned where user_id = auth.uid() and item = p_item;
+  execute format('update public.lcl_looks_worn set %I = null where user_id = $1 and %I = $2', c.kind, c.kind) using auth.uid(), p_item;
+  if not c.hidden then update public.lcl_looks_catalog set sold = greatest(0, sold - 1) where item = p_item; end if;
+  left_ := public.coin_move(auth.uid(), v, 'shop_sell', null);
+  return left_;
+end $$;
+revoke all on function public.looks_sell(text) from public, anon; grant execute on function public.looks_sell(text) to authenticated;
+
+-- ask for a sold-out item; enough requests start an auction
+create or replace function public.looks_request(p_item text, p_on boolean default true) returns int
+language plpgsql security definer set search_path = public as $$
+declare c public.lcl_looks_catalog;
+begin
+  if auth.uid() is null then raise exception 'Please sign in.'; end if;
+  select * into c from public.lcl_looks_catalog where item = p_item; if c.item is null or c.hidden then raise exception 'Item not found.'; end if;
+  if not p_on then delete from public.lcl_looks_requests where item = p_item and user_id = auth.uid(); return (select count(*) from public.lcl_looks_requests where item = p_item); end if;
+  if coalesce(public.looks_left(p_item), 1) > 0 then raise exception 'This item is still in stock — you can buy it.'; end if;
+  if public.looks_has_all(auth.uid(), p_item) then raise exception 'You already have this.'; end if;
+  if exists (select 1 from public.lcl_looks_auctions where item = p_item and status = 'open') then raise exception 'An auction for this item is on — place a bid.'; end if;
+  insert into public.lcl_looks_requests (item, user_id) values (p_item, auth.uid()) on conflict do nothing;
+  perform public.looks_auction_tick();
+  return (select count(*) from public.lcl_looks_requests where item = p_item);
+end $$;
+revoke all on function public.looks_request(text, boolean) from public, anon; grant execute on function public.looks_request(text, boolean) to authenticated;
+
+-- bid: the coins are held; raising a bid holds only the difference; losers get everything back when it ends
+create or replace function public.looks_bid(p_auction bigint, p_amount numeric) returns numeric
+language plpgsql security definer set search_path = public as $$
+declare a public.lcl_looks_auctions; old numeric; floor_ numeric; left_ numeric;
+begin
+  if auth.uid() is null then raise exception 'Please sign in.'; end if;
+  select * into a from public.lcl_looks_auctions where id = p_auction for update;
+  if a.id is null or a.status <> 'open' or now() >= a.ends then raise exception 'This auction has ended.'; end if;
+  if public.looks_has_all(auth.uid(), a.item) then raise exception 'You already have this item.'; end if;
+  p_amount := round(coalesce(p_amount, 0), 2);
+  select amount into old from public.lcl_looks_bids where auction_id = a.id and user_id = auth.uid();
+  -- to get in: at least the shop price, and more than the lowest winning bid when all copies are taken
+  floor_ := greatest(a.min_bid, coalesce((select min(amount) + 1 from (select amount from public.lcl_looks_bids where auction_id = a.id and user_id <> auth.uid() order by amount desc, at limit a.copies) z
+    having count(*) >= a.copies), 0));
+  if p_amount < floor_ then raise exception 'Bid at least 🪙%.', floor_; end if;
+  if old is not null and p_amount <= old then raise exception 'Your bid is already 🪙% — bid more to raise it.', old; end if;
+  left_ := public.coin_move(auth.uid(), -(p_amount - coalesce(old, 0)), 'shop_bid', null);
+  insert into public.lcl_looks_bids (auction_id, user_id, amount, at) values (a.id, auth.uid(), p_amount, now())
+  on conflict (auction_id, user_id) do update set amount = excluded.amount, at = now();
+  return left_;
+end $$;
+revoke all on function public.looks_bid(bigint, numeric) from public, anon; grant execute on function public.looks_bid(bigint, numeric) to authenticated;
+
+-- every few minutes: start auctions that have enough requests, finish auctions that have ended
+create or replace function public.looks_auction_tick() returns text language plpgsql security definer set search_path = public as $$
+declare s public.lcl_shop_settings; c record; a public.lcl_looks_auctions; b record; n int := 0; won int; v bigint; u uuid;
+begin
+  select * into s from public.lcl_shop_settings where id = 1;
+  for c in select k.*, (select count(*) from public.lcl_looks_requests r where r.item = k.item) req from public.lcl_looks_catalog k
+           where not k.hidden and k.stock is not null and k.sold >= k.stock and not exists (select 1 from public.lcl_looks_auctions x where x.item = k.item and x.status = 'open') loop
+    continue when c.req < s.requests_needed;
+    insert into public.lcl_looks_auctions (item, copies, min_bid, ends) values (c.item, s.copies, c.price, now() + make_interval(hours => s.hours)) returning id into v;
+    for u in select user_id from public.lcl_looks_requests where item = c.item loop
+      perform public.lcl_notify(u, 'website', '🔨 Auction open: ' || c.name, s.copies || ' new copies for ' || s.hours || ' hours. Bids start at 🪙' || c.price || ' — the top ' || s.copies || ' bids win.',
+        '#/spend?tab=auctions', 'auction:' || v, 'high', true, 'shop');
+    end loop;
+    delete from public.lcl_looks_requests where item = c.item; n := n + 1;
+  end loop;
+  for a in select * from public.lcl_looks_auctions where status = 'open' and now() >= ends for update skip locked loop
+    won := 0;
+    for b in select * from public.lcl_looks_bids where auction_id = a.id order by amount desc, at loop
+      if won < a.copies and not public.looks_has_all(b.user_id, a.item) then
+        perform public.looks_give(b.user_id, a.item, 'auction'); won := won + 1;
+        update public.lcl_looks_bids set won = true where auction_id = a.id and user_id = b.user_id;
+        perform public.lcl_notify(b.user_id, 'website', '🏆 You won the auction!', (select name from public.lcl_looks_catalog where item = a.item) || ' is yours for 🪙' || b.amount || '. It''s in My items.', '#/spend?tab=mine', 'auction-won:' || a.id, 'high', true, 'shop');
+      else
+        perform public.coin_move(b.user_id, b.amount, 'shop_bid', null);
+        update public.lcl_looks_bids set won = false where auction_id = a.id and user_id = b.user_id;
+        perform public.lcl_notify(b.user_id, 'website', 'Auction ended', 'Your bid for ' || (select name from public.lcl_looks_catalog where item = a.item) || ' didn''t win — 🪙' || b.amount || ' is back in your wallet.', '#/spend?tab=auctions', 'auction-lost:' || a.id, 'normal', false, 'shop');
+      end if;
+    end loop;
+    update public.lcl_looks_catalog set stock = stock + won, sold = sold + won where item = a.item;     -- the new copies are now out there
+    update public.lcl_looks_auctions set status = 'done', done_at = now() where id = a.id; n := n + 1;
+  end loop;
+  return n || ' auction step(s)';
+end $$;
+revoke all on function public.looks_auction_tick() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from cron.job where jobname = 'lcl-shop-auctions') then perform cron.unschedule('lcl-shop-auctions'); end if;
+  perform cron.schedule('lcl-shop-auctions', '*/5 * * * *', 'select public.looks_auction_tick()');
+end $$;
+
+-- the shop with stock, requests and auctions
+create or replace function public.my_looks() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'catalog', (select jsonb_agg(jsonb_build_object('item', item, 'kind', kind, 'name', name, 'price', price, 'meta', meta, 'hidden', hidden,
+        'stock', stock, 'left', case when stock is null then null else greatest(0, stock - sold) end,
+        'requests', (select count(*) from public.lcl_looks_requests r where r.item = k.item),
+        'my_request', exists (select 1 from public.lcl_looks_requests r where r.item = k.item and r.user_id = auth.uid())) order by kind, sort) from public.lcl_looks_catalog k),
+    'settings', (select to_jsonb(s) - 'id' from public.lcl_shop_settings s where id = 1),
+    'auctions', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'item', a.item, 'copies', a.copies, 'min_bid', a.min_bid, 'ends', a.ends, 'status', a.status,
+        'bids', (select count(*) from public.lcl_looks_bids b where b.auction_id = a.id),
+        'top', coalesce((select jsonb_agg(jsonb_build_object('name', public.looks_name(z.user_id), 'amount', z.amount, 'me', z.user_id = auth.uid(), 'won', z.won) order by z.amount desc, z.at)
+                 from (select * from public.lcl_looks_bids b where b.auction_id = a.id order by amount desc, at limit greatest(a.copies, 5)) z), '[]'),
+        'mine', (select amount from public.lcl_looks_bids b where b.auction_id = a.id and b.user_id = auth.uid()),
+        'my_won', (select won from public.lcl_looks_bids b where b.auction_id = a.id and b.user_id = auth.uid())) order by a.status, a.ends)
+      from public.lcl_looks_auctions a where a.status = 'open' or a.done_at > now() - interval '3 days'), '[]'),
+    'owned', coalesce((select jsonb_agg(item) from public.lcl_looks_owned where user_id = auth.uid()), '[]'),
+    'came', coalesce((select jsonb_object_agg(item, came) from public.lcl_looks_owned where user_id = auth.uid()), '{}'),
+    'worn', (select to_jsonb(w) - 'user_id' from public.lcl_looks_worn w where user_id = auth.uid()),
+    'trades', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'mine', t.from_uid = auth.uid(), 'who', public.looks_name(case when t.from_uid = auth.uid() then t.to_uid else t.from_uid end),
+        'give', t.give, 'want', t.want, 'note', t.note, 'status', t.status, 'at', t.at) order by t.at desc)
+      from public.lcl_looks_trades t where (t.from_uid = auth.uid() or t.to_uid = auth.uid()) and (t.status = 'open' or t.done_at > now() - interval '14 days')), '[]'),
+    'gifts', coalesce((select jsonb_agg(jsonb_build_object('from', public.looks_name(g.from_uid), 'item', g.item, 'note', g.note, 'at', g.at) order by g.at desc)
+      from (select * from public.lcl_looks_gifts where to_uid = auth.uid() order by at desc limit 10) g), '[]'))
+  where auth.uid() is not null;
+$$;
+revoke all on function public.my_looks() from public, anon; grant execute on function public.my_looks() to authenticated;
+
+-- admins: change an item's stock or the auction settings
+create or replace function public.admin_shop_set(p jsonb) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Admins only.'; end if;
+  if p ? 'item' then update public.lcl_looks_catalog set stock = nullif((p ->> 'stock'), '')::int where item = p ->> 'item'; end if;
+  update public.lcl_shop_settings set requests_needed = coalesce((p ->> 'requests_needed')::int, requests_needed), copies = coalesce((p ->> 'copies')::int, copies), hours = coalesce((p ->> 'hours')::int, hours) where id = 1;
+end $$;
+revoke all on function public.admin_shop_set(jsonb) from public, anon; grant execute on function public.admin_shop_set(jsonb) to authenticated;
+
+select kind, count(*) filter (where not hidden) as for_sale, sum(stock) filter (where not hidden) as copies_in_stock from public.lcl_looks_catalog group by kind order by kind;

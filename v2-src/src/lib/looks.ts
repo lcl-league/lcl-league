@@ -5,10 +5,11 @@ import { sb } from './supabase';
 // gifts, selling back, trades and a showcase on player pages. Looks only — never an advantage in a game.
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 export type Kind = 'frame' | 'title' | 'color' | 'badge' | 'banner' | 'bubble' | 'pack';
-export type Item = { item: string; kind: Kind; name: string; price: number; meta: any; hidden: boolean };
+export type Item = { item: string; kind: Kind; name: string; price: number; meta: any; hidden: boolean; stock?: number | null; left?: number | null; requests?: number; my_request?: boolean };
+export type Auction = { id: number; item: string; copies: number; min_bid: number; ends: string; status: 'open' | 'done'; bids: number; top: { name: string; amount: number; me: boolean; won: boolean | null }[]; mine: number | null; my_won: boolean | null };
 export type Worn = Partial<Record<Exclude<Kind, 'pack'>, string | null>> & { showcase?: boolean };
 export type Trade = { id: number; mine: boolean; who: string; give: string; want: string; note: string | null; status: string; at: string };
-export type Mine = { catalog: Item[]; owned: string[]; came: Record<string, string>; worn: Worn | null; trades: Trade[]; gifts: { from: string; item: string; note: string | null; at: string }[] };
+export type Mine = { auctions?: Auction[]; settings?: { requests_needed: number; copies: number; hours: number }; catalog: Item[]; owned: string[]; came: Record<string, string>; worn: Worn | null; trades: Trade[]; gifts: { from: string; item: string; note: string | null; at: string }[] };
 export type Showcase = { user: string; name: string; me: boolean; show: boolean; worn: Worn; items: string[] } | null;
 export const KINDS: { k: Kind; label: string; icon: string; hint: string }[] = [
   { k: 'pack', label: 'Team fan packs', icon: '🛡️', hint: 'Frame + fan title + name colour in your team\'s colours — cheaper together' },
@@ -38,8 +39,9 @@ const T_CAT: Item[] = [
   ['badge_fire', 'badge', 'On Fire', 6, { emoji: '🔥' }], ['badge_crown', 'badge', 'Crown', 15, { emoji: '👑' }], ['badge_elephant', 'badge', 'Kerala Tusker', 12, { emoji: '🐘' }],
   ['banner_stadium', 'banner', 'Stadium Night', 12, { bg: 'linear-gradient(135deg,#0b1a3d,#1d3f8f 55%,#0b1a3d)' }], ['banner_sunset', 'banner', 'Sunset', 12, { bg: 'linear-gradient(135deg,#ff7a45,#ff3d77 50%,#6a2c91)' }], ['banner_galaxy', 'banner', 'Galaxy', 18, { bg: 'radial-gradient(circle at 30% 30%,#7b2ff7,#1b1035 60%,#05030f)' }],
   ['bubble_gold', 'bubble', 'Gold bubble', 8, { bg: 'rgba(245,185,66,.22)', ring: '#f5b942' }], ['bubble_neon', 'bubble', 'Neon bubble', 10, { bg: 'rgba(196,91,255,.2)', ring: '#c45bff' }],
-].map(([item, kind, name, price, meta, hidden]) => ({ item, kind, name, price, meta, hidden: !!hidden } as Item));
-const tget = (): Mine => { try { return JSON.parse(localStorage.getItem('lcl.test.mine') || 'null') || { catalog: T_CAT, owned: [], came: {}, worn: {}, trades: [], gifts: [] }; } catch { return { catalog: T_CAT, owned: [], came: {}, worn: {}, trades: [], gifts: [] }; } };
+].map(([item, kind, name, price, meta, hidden]) => ({ item, kind, name, price, meta, hidden: !!hidden, stock: hidden ? null : 15, left: item === 'badge_crown' ? 0 : item === 'title_goat' ? 0 : item === 'banner_galaxy' ? 2 : hidden ? null : 9, requests: item === 'title_goat' ? 3 : 0, my_request: false } as Item));
+const T_AUC: Auction[] = [{ id: 1, item: 'badge_crown', copies: 3, min_bid: 15, ends: new Date(Date.now() + 31 * 36e5).toISOString(), status: 'open', bids: 4, top: [{ name: 'Vipin', amount: 32, me: false, won: null }, { name: 'Ajmal', amount: 25, me: false, won: null }, { name: 'Shafi', amount: 18, me: false, won: null }, { name: 'Subi', amount: 16, me: false, won: null }], mine: null, my_won: null }];
+const tget = (): Mine => { try { return JSON.parse(localStorage.getItem('lcl.test.mine') || 'null') || { catalog: T_CAT, owned: [], came: {}, worn: {}, trades: [], gifts: [], auctions: T_AUC, settings: { requests_needed: 5, copies: 3, hours: 48 } }; } catch { return { catalog: T_CAT, owned: [], came: {}, worn: {}, trades: [], gifts: [] }; } };
 const tset = (m: Mine) => localStorage.setItem('lcl.test.mine', JSON.stringify(m));
 const rpc = async <T,>(fn: string, a: any = {}) => ok<T>(await sb.rpc(fn, a));
 
@@ -58,6 +60,8 @@ export const looks = {
   async gift(item: string, to: string, note: string) { if (TEST) return; await rpc('looks_gift', { p_item: item, p_to: to, p_note: note || null }); cache = null; },
   async offer(to: string, give: string, want: string, note: string) { if (TEST) { const m = tget(); m.trades.unshift({ id: Date.now(), mine: true, who: 'Test member', give, want, note, status: 'open', at: new Date().toISOString() }); tset(m); return; } await rpc('looks_trade_offer', { p_to: to, p_give: give, p_want: want, p_note: note || null }); cache = null; },
   async answer(id: number, accept: boolean) { if (TEST) { const m = tget(); m.trades = m.trades.map(t => t.id === id ? { ...t, status: accept ? 'accepted' : t.mine ? 'cancelled' : 'declined' } : t); tset(m); return; } await rpc('looks_trade_answer', { p_id: id, p_accept: accept }); cache = null; },
+  async request(item: string, on = true) { if (TEST) { const m = tget(); m.catalog = m.catalog.map(c => c.item === item ? { ...c, my_request: on, requests: (c.requests || 0) + (on ? 1 : -1) } : c); tset(m); return; } await rpc('looks_request', { p_item: item, p_on: on }); cache = null; },
+  async bid(id: number, amount: number) { if (TEST) { const m = tget(); m.auctions = (m.auctions || []).map(a => a.id === id ? { ...a, mine: amount, bids: a.bids + (a.mine ? 0 : 1), top: [...a.top.filter(t => !t.me), { name: 'You', amount, me: true, won: null }].sort((x, y) => y.amount - x.amount) } : a); tset(m); return; } await rpc('looks_bid', { p_auction: id, p_amount: amount }); cache = null; },
   async members(q: string): Promise<{ id: string; name: string; player: string | null }[]> { if (TEST) return q.length < 2 ? [] : [{ id: 't1', name: 'Test member', player: 'Vipin' }, { id: 't2', name: 'Another fan', player: null }]; return (await rpc<any[]>('looks_members', { p_q: q })) || []; },
   async itemsOf(u: string): Promise<string[]> { if (TEST) return ['badge_crown', 'banner_sunset']; return (await rpc<string[]>('looks_items_of', { p_user: u })) || []; },
   async showcase(key: string): Promise<Showcase> { if (TEST) { const m = tget(); return m.owned.length ? { user: 'me', name: 'You', me: true, show: m.worn?.showcase !== false, worn: m.worn || {}, items: m.owned } : null; } const r = await sb.rpc('looks_showcase', { p_key: key }); return r.error ? null : r.data as Showcase; },

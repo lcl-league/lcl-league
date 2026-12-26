@@ -9,9 +9,9 @@ import { Avatar, Empty, Loading, PageHead, Section, TeamBadge } from '../compone
 
 // Spend Gold: the shop (frames, titles, name colours, badges, banners, chat bubbles, team fan packs), my items (wear, sell back),
 // gifts to friends, trades with other members, and the team support meter. Looks only — never an advantage in a game.
-type Tab = 'shop' | 'mine' | 'trades' | 'support';
-const TABS: [Tab, string][] = [['shop', '🛍️ Shop'], ['mine', '🎒 My items'], ['trades', '🔁 Trades'], ['support', '📣 Support meter']];
-const CAME: Record<string, string> = { gift: '🎁 gift', trade: '🔁 traded', pack: '🛡️ from a pack' };
+type Tab = 'shop' | 'auctions' | 'mine' | 'trades' | 'support';
+const TABS: [Tab, string][] = [['shop', '🛍️ Shop'], ['auctions', '🔨 Auctions'], ['mine', '🎒 My items'], ['trades', '🔁 Trades'], ['support', '📣 Support meter']];
+const CAME: Record<string, string> = { auction: '🔨 won at auction', gift: '🎁 gift', trade: '🔁 traded', pack: '🛡️ from a pack' };
 
 export default function Spend() {
   const { M, s09 } = useData(); const { profile, photo } = useAuth();
@@ -29,9 +29,10 @@ export default function Spend() {
   const it = (k?: string | null) => C.find(c => c.item === k);
   const hasAll = (c: Item) => c.kind === 'pack' ? (c.meta.items || []).every((i: string) => owned.has(i)) : owned.has(c.item);
   const openIn = (L?.trades || []).filter(t => t.status === 'open' && !t.mine).length;
+  const AU = L?.auctions || [], live = AU.filter(a => a.status === 'open'), auOf = (k: string) => live.find(a => a.item === k), need = L?.settings?.requests_needed || 5;
   const me = profile?.full_name || 'You', max = Math.max(1, ...(B?.teams || []).map(t => t.total));
   const Preview = () => <div className="card overflow-hidden"><div className="relative h-24" style={bannerStyle(it(worn.banner)?.meta) || { background: 'linear-gradient(135deg,rgb(var(--card2)),rgb(var(--card)))' }} />
-    <div className="flex gap-4 px-4 pb-4"><span className="-mt-10 shrink-0 self-start rounded-full" style={frameStyle(it(worn.frame)?.meta)}><Avatar src={photo} name={me} size={84} /></span>
+    <div className="flex gap-4 px-4 pb-4"><span className="relative z-10 -mt-10 shrink-0 self-start rounded-full" style={frameStyle(it(worn.frame)?.meta)}><Avatar src={photo} name={me} size={84} /></span>
       <div className="min-w-0 pt-2"><b className="block truncate text-[21px]" style={nameStyle(it(worn.color)?.meta)}>{me} {it(worn.badge)?.meta?.emoji || ''}</b>
         {worn.title && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-gold">{it(worn.title)?.name}</span>}
         <div className="mt-1.5 inline-block rounded-2xl rounded-bl-md bg-card2 px-3 py-1 text-[12.5px]" style={bubbleStyle(it(worn.bubble)?.meta)}>Hi! This is how my chat messages look 👋</div></div></div></div>;
@@ -44,7 +45,7 @@ export default function Spend() {
 
   return <div className="space-y-5">
     <PageHead eyebrow="Gold" title="Gold shop" sub="Dress up your profile, send gifts to friends, trade items and back your team. Everything here is just for fun: it never gives an advantage in predictions, fantasy or battles, and Gold has no cash value." />
-    <div className="flex gap-1.5 overflow-x-auto pb-1">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{l}{k === 'trades' && openIn ? ` (${openIn})` : ''}</button>)}</div>
+    <div className="flex gap-1.5 overflow-x-auto pb-1">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{l}{k === 'trades' && openIn ? ` (${openIn})` : k === 'auctions' && live.length ? ` (${live.length})` : ''}</button>)}</div>
     {msg && <div className={`card card-pad text-[13.5px] ${msg.bad ? 'text-red' : 'text-pitch'}`}>{msg.t}</div>}
 
     {(tab === 'shop' || tab === 'mine') && L && <Preview />}
@@ -57,11 +58,20 @@ export default function Spend() {
             <div className="grid h-14 w-full place-items-center"><Look c={c} /></div>
             <span className="text-[12.5px] font-semibold leading-tight">{c.name}</span>
             {c.kind === 'pack' && <span className="text-[10.5px] text-mute">frame + "{c.meta.code} Ultra" + name colour</span>}
-            {own ? (c.kind === 'pack' ? <span className="text-[12px] font-bold text-pitch">✓ You have it</span>
+            {c.left != null && !own && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${c.left === 0 ? 'bg-red/15 text-red' : c.left <= 3 ? 'bg-gold/20 text-gold' : 'bg-card2 text-mute'}`}>{c.left === 0 ? 'Sold out' : c.left <= 3 ? `Only ${c.left} left!` : `📦 ${c.left} left`}</span>}
+            {!own && c.left === 0 ? (auOf(c.item) ? <button className="btn-gold btn-sm w-full" onClick={() => setTab('auctions')}>🔨 In auction — bid</button>
+              : <button className={`btn-sm w-full ${c.my_request ? 'btn-ghost' : 'btn-gold'}`} disabled={!!busy} onClick={() => run('rq' + c.item, () => looks.request(c.item, !c.my_request), c.my_request ? 'Request taken back.' : `Requested! When ${need} members ask, a ${L.settings?.hours || 48}-hour auction starts — you'll get a notification.`)}>{c.my_request ? `✓ Requested (${c.requests}/${need})` : `🙋 Request (${c.requests || 0}/${need})`}</button>)
+            : own ? (c.kind === 'pack' ? <span className="text-[12px] font-bold text-pitch">✓ You have it</span>
               : <button className={`btn-sm w-full ${on ? 'btn-gold' : 'btn-ghost'}`} disabled={!!busy} onClick={() => run(c.item, () => looks.wear(wearKind(c), on ? null : c.item), on ? 'Taken off.' : 'Now wearing ' + c.name + '.')}>{on ? <><Check size={14} />Wearing</> : 'Wear'}</button>)
               : <button className="btn-gold btn-sm w-full" disabled={!!busy} onClick={() => { if (confirm(`Buy ${c.name} for 🪙${c.price}?`)) run(c.item, () => looks.buy(c.item), `You bought ${c.name}!`); }}>{busy === c.item ? <Loader2 size={14} className="animate-spin" /> : `Buy 🪙${c.price}`}</button>}
-            <button className="text-[11.5px] font-semibold text-gold" onClick={() => setGift(c)}><Gift size={12} className="mr-1 inline" />Gift to a friend</button>
+            {c.left !== 0 && <button className="text-[11.5px] font-semibold text-gold" onClick={() => setGift(c)}><Gift size={12} className="mr-1 inline" />Gift to a friend</button>}
           </div>; })}</div></Section>; })}
+    </>}
+
+    {tab === 'auctions' && L && <>
+      <div className="card card-pad text-[13px] text-sub"><b className="block text-[15px] text-ink">🔨 How auctions work</b>Every item has limited stock. When one sells out, tap <b>🙋 Request</b>. Once {need} members have asked, a <b>{L.settings?.hours || 48}-hour auction</b> opens with {L.settings?.copies || 3} new copies. Bids start at the shop price; the top {L.settings?.copies || 3} bids win and pay what they bid. Your coins are held while you bid and come back if you don't win.</div>
+      {!AU.length && <Empty title="No auctions right now" icon="🔨">They start when enough members request a sold-out item.</Empty>}
+      {AU.map(a => <AuctionCard key={a.id} a={a} c={it(a.item)} run={run} busy={busy} owned={hasAll(it(a.item) || ({ kind: 'x', meta: {}, item: a.item } as any))} Look={Look} />)}
     </>}
 
     {tab === 'mine' && L && <>
@@ -115,7 +125,27 @@ export default function Spend() {
 
     {gift && L && <GiftBox c={gift} onClose={() => setGift(null)} run={run} busy={busy} />}
     {offer && L && <OfferBox L={L} onClose={() => setOffer(false)} run={run} busy={busy} />}
-    <p className="text-center text-[11.5px] text-mute">Selling back returns half the price (an item from a fan pack: half of a third of the pack). Up to 10 gifts a day and 5 open trade offers.</p>
+    <p className="text-center text-[11.5px] text-mute">Every item has limited stock — sold out? Request it, and enough requests start a 48-hour auction. Selling back returns half the price (an item from a fan pack: half of a third of the pack) and puts the copy back in the shop. Up to 10 gifts a day and 5 open trade offers.</p>
+  </div>;
+}
+
+function AuctionCard({ a, c, run, busy, owned, Look }: any) {
+  const [now, setNow] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  const full = a.top.length >= a.copies, lowWin = full ? a.top[a.copies - 1].amount : null, floor = Math.max(a.min_bid, a.mine != null && a.top.slice(0, a.copies).some((t: any) => t.me) ? a.mine + 1 : lowWin != null ? lowWin + 1 : a.min_bid);
+  const [amt, setAmt] = useState<number>(floor); useEffect(() => setAmt(floor), [floor]);
+  const ms = Date.parse(a.ends) - now, h = Math.max(0, Math.floor(ms / 36e5)), m = Math.max(0, Math.floor(ms % 36e5 / 6e4)), open = a.status === 'open' && ms > 0;
+  const winning = a.mine != null && a.top.slice(0, a.copies).some((t: any) => t.me);
+  if (!c) return null;
+  return <div className={`card p-4 ${open ? 'border-gold/50' : ''}`}><div className="flex items-center gap-3"><div className="grid h-14 w-20 shrink-0 place-items-center"><Look c={c} /></div>
+    <div className="min-w-0 flex-1"><b className="block text-[15px]">{c.name}</b><span className="text-[12px] text-mute">{a.copies} copies · {a.bids} bid{a.bids === 1 ? '' : 's'} · starts at 🪙{a.min_bid}</span></div>
+    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${open ? 'bg-red text-white' : 'bg-card2 text-mute'}`}>{open ? `⏱ ${h}h ${m}m` : 'Ended'}</span></div>
+    <div className="mt-3 divide-y divide-line/60 rounded-xl bg-card2/50 text-[13px]">{a.top.length ? a.top.map((t: any, i: number) => <div key={i} className={`flex justify-between px-3 py-1.5 ${t.me ? 'font-bold text-gold' : ''}`}><span>{i < a.copies ? '🏅' : '·'} {t.me ? 'You' : t.name}</span><span>🪙{Number(t.amount)}{!open && t.won != null ? (t.won ? ' · won' : '') : ''}</span></div>) : <p className="px-3 py-2 text-mute">No bids yet — be the first!</p>}</div>
+    {open && (owned ? <p className="mt-2 text-[12.5px] text-mute">You already have this item.</p> : <div className="mt-3">
+      {a.mine != null && <p className={`mb-2 text-[12.5px] font-semibold ${winning ? 'text-pitch' : 'text-red'}`}>{winning ? `✅ You're winning with 🪙${a.mine}` : `⚠️ Outbid — your 🪙${a.mine} is not in the top ${a.copies}. Raise your bid!`}</p>}
+      <div className="flex gap-2"><input type="number" className="input flex-1" min={floor} value={amt} onChange={e => setAmt(+e.target.value)} />
+        <button className="btn-gold" disabled={!!busy || !(amt >= floor)} onClick={() => run('bid' + a.id, () => looks.bid(a.id, amt), `Bid placed: 🪙${amt}. ${a.mine != null ? `Only 🪙${amt - a.mine} more was held.` : 'The coins are held until the auction ends.'}`)}>{a.mine != null ? 'Raise bid' : 'Bid'}</button></div>
+      <p className="mt-1 text-[11.5px] text-mute">Lowest bid that gets in now: 🪙{floor}. Coins are held now; you get them all back if you don't win.</p></div>)}
+    {!open && a.mine != null && <p className={`mt-2 text-[12.5px] font-semibold ${a.my_won ? 'text-pitch' : 'text-mute'}`}>{a.my_won ? '🏆 You won it — it\'s in My items.' : `Your bid didn't win — 🪙${a.mine} was returned.`}</p>}
   </div>;
 }
 

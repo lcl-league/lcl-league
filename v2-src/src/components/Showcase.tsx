@@ -12,7 +12,7 @@ export function PlayerShowcase({ p }: { p: any }) {
   const w = S.worn || {};
   return <div className="card overflow-hidden">
     <div className="h-16" style={bannerStyle(it(w.banner)?.meta) || { background: 'linear-gradient(135deg,rgb(var(--card2)),rgb(var(--card)))' }} />
-    <div className="flex gap-3 px-4"><span className="-mt-7 shrink-0 self-start rounded-full" style={frameStyle(it(w.frame)?.meta)}><Avatar p={p} size={58} /></span>
+    <div className="flex gap-3 px-4"><span className="relative z-10 -mt-7 shrink-0 self-start rounded-full" style={frameStyle(it(w.frame)?.meta)}><Avatar p={p} size={58} /></span>
       <div className="min-w-0 pt-2"><b className="block truncate text-[16px]" style={nameStyle(it(w.color)?.meta)}>{S.name} {it(w.badge)?.meta?.emoji || ''}</b>
         {w.title && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-gold">{it(w.title)?.name}</span>}</div></div>
     <div className="p-4 pt-3">
