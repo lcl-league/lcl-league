@@ -216,3 +216,23 @@ export async function myUid(): Promise<string | undefined> {
   try { for (const st of [localStorage, sessionStorage]) for (let i = 0; i < st.length; i++) { const k = st.key(i)!; if (/^sb-.*-auth-token$/.test(k)) { const v = JSON.parse(st.getItem(k) || 'null'); if (v?.user?.id) return v.user.id; } } } catch { /* */ }
   return undefined;
 }
+
+// Time-critical calls (live quiz): straight to the database with the saved sign-in, without waiting in the
+// sign-in library's queue (which can stall for many seconds when the phone wakes up). 6 s limit per try.
+// Falls back to the normal client if the saved sign-in is missing or expired.
+export async function fastRpc<T = any>(fn: string, args: Record<string, any>, ms = 6000): Promise<{ data: T | null; error: { message: string } | null }> {
+  let tok = '';
+  try { const k = Object.keys(localStorage).concat(Object.keys(sessionStorage)).find(x => /^sb-.*-auth-token$/.test(x));
+    const raw = k ? (localStorage.getItem(k) ?? sessionStorage.getItem(k)) : null; const s = raw ? JSON.parse(raw) : null;
+    if (s?.access_token && (!s.expires_at || s.expires_at * 1000 > Date.now() + 15000)) tok = s.access_token; } catch { /* */ }
+  if (!tok) return sb.rpc(fn, args) as any;
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', signal: c.signal, headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+    const txt = await r.text(); let body: any = null; try { body = txt ? JSON.parse(txt) : null; } catch { body = txt; }
+    if (r.status === 401) return sb.rpc(fn, args) as any;
+    if (!r.ok) return { data: null, error: { message: body?.message || `HTTP ${r.status}` } };
+    return { data: body, error: null };
+  } catch { return { data: null, error: { message: c.signal.aborted ? 'timeout' : 'network' } }; }
+  finally { clearTimeout(t); }
+}

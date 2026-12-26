@@ -1,4 +1,4 @@
-import { sb } from './supabase';
+import { sb, fastRpc } from './supabase';
 import { ANSWER, BREAK, REVEAL, type QQ } from './quizgen';
 
 // Quiz Night: talks to Supabase (or runs a local demo with the same timing). All times are in this phone's clock.
@@ -36,20 +36,14 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
     slots: (d.schedule || []).map((s: any) => ({ idx: s.idx, session: s.session, kind: s.kind, read: L(s.t_read), open: L(s.t_open), close: L(s.t_close) })),
     eligible: !!d.eligible,
     more: (d.more || []).map((x: any) => ({ id: x.id, title: x.title, starts: L(x.starts_at), ends: L(x.ends_at), at: Date.parse(x.starts_at) })),
-    question: async idx => {
-      // never hang: each try gives up after 5 s; a stale sign-in (phone was locked) is refreshed and tried again
-      const once = () => Promise.race([sb.rpc('quiz_question', { p_event: id, p_idx: idx }), new Promise<any>((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
-      let r: any = await once();
-      if (r.error && /jwt|token|auth|expired|permission|not found/i.test(r.error.message)) { try { await Promise.race([sb.auth.refreshSession(), new Promise(ok2 => setTimeout(ok2, 4000))]); } catch { /* */ } r = await once(); }
-      return ok<QView>(r);
-    },
-    answer: async (idx, c) => { ok(await sb.rpc('quiz_answer', { p_event: id, p_idx: idx, p_choice: c, p_device: DEVICE })); },
+    question: async idx => ok<QView>(await fastRpc('quiz_question', { p_event: id, p_idx: idx }, 5000)),
+    answer: async (idx, c) => { ok(await fastRpc('quiz_answer', { p_event: id, p_idx: idx, p_choice: c, p_device: DEVICE })); },
     away: async idx => { await sb.rpc('quiz_away', { p_event: id, p_idx: idx }); },
-    reveal: async idx => ok<Reveal>(await sb.rpc('quiz_reveal', { p_event: id, p_idx: idx })),
+    reveal: async idx => ok<Reveal>(await fastRpc('quiz_reveal', { p_event: id, p_idx: idx })),
     board: async () => ok<BoardRow[]>(await sb.rpc('quiz_board', { p_event: id })) || [],
     join: async (take = false) => { const r = await sb.rpc('quiz_join', { p_event: id, p_device: DEVICE, p_take: take }); return { mine: (r.data as any)?.mine !== false }; },
     review: async () => ok<ReviewQ[]>(await sb.rpc('quiz_review', { p_event: id })) || [],
-    live: async idx => { const r = await sb.rpc('quiz_live', { p_event: id, p_idx: idx }); return (r.data as any) || { online: 0, joined: 0, answered: 0, names: [] }; },
+    live: async idx => { const r = await fastRpc('quiz_live', { p_event: id, p_idx: idx }); return (r.data as any) || { online: 0, joined: 0, answered: 0, names: [] }; },
     // admins paused, resumed or cancelled: read the timetable again
     refresh: async () => { const a0 = Date.now(), r = await sb.rpc('quiz_schedule', { p_event: id }), a1 = Date.now(); if (r.error || !r.data) return null; const x: any = r.data;
       const o = Date.parse(x.server_now) - (a0 + a1) / 2, LL = (iso: string) => Date.parse(iso) - o;
