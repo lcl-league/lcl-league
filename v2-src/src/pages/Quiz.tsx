@@ -30,6 +30,9 @@ export default function Quiz() {
   // how many are in the lobby / playing right now
   const [lv, setLv] = useState<{ online: number } | null>(null);
   useEffect(() => { if (!a || play) return; const ev = a.ev; if (Date.now() < ev.starts - 15 * 60e3 || Date.now() > ev.ends) return; const f = () => a.live(null).then(setLv).catch(() => { }); f(); const t = setInterval(f, 5000); return () => clearInterval(t); }, [a, play]);
+  // several quizzes in one evening: when the next one's lobby opens, switch to it
+  const nx = a?.more?.[0], sw = !!(a && nx && !play && now > a.ev.ends && now >= nx.starts - 10 * 60e3);
+  useEffect(() => { if (sw) loadQuiz().then(setA).catch(() => { }); }, [sw]);
   // season leaderboard: points from every quiz night so far
   const [season, setSeason] = useState<Awaited<ReturnType<typeof quizPublic.season>>>([]);
   useEffect(() => { quizPublic.season().then(setSeason); }, [play]);
@@ -58,7 +61,9 @@ export default function Quiz() {
       <div className="mt-4">{over ? <button className="btn-gold" onClick={() => setPlay(true)}>See the results & answers</button>
         : st !== 'ok' ? <p className="text-[13.5px] text-sub">Link your player profile to take part.</p>
         : live ? <button className="btn-gold h-12 px-8 text-[16px]" onClick={() => { try { document.documentElement.requestFullscreen?.(); } catch { /* */ } setPlay(true); }}>Join the quiz</button>
-        : <p className="text-[13.5px] text-sub">The <b className="text-ink">Join</b> button appears 10 minutes before the start. You’ll get a notification.</p>}</div>
+        : <p className="text-[13.5px] text-sub">The <b className="text-ink">Join</b> button appears 10 minutes before the start.</p>}</div>
+      {!!a?.more?.length && <div className="mt-5 border-t border-line pt-4"><div className="eyebrow">Also today</div>
+        <div className="mt-2 flex flex-wrap justify-center gap-2">{a.more.map(x => <span key={x.id} className="rounded-full bg-gold/15 px-3 py-1.5 text-[13.5px] font-bold text-gold">{x.title} · {new Date(x.starts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>)}</div></div>}
     </div>}
 
     <div className="card card-pad flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

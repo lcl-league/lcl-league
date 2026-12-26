@@ -11,7 +11,7 @@ export type BoardRow = { name: string; player: string | null; points: number; co
 export type QuizEvent = { id: number; title: string; starts: number; ends: number; audience: string; sessions: { no: number; name: string }[]; prizes: number[]; rev?: number; paused?: boolean; cancelled?: boolean };
 export type ReviewQ = { idx: number; session: number; kind: string; q: string; q_ml?: string | null; reported?: boolean; image?: string | null; options: Opt[]; answer: string; mine: string | null; away: boolean; points: number; right: number; answered: number };
 export interface Adapter {
-  ev: QuizEvent; slots: Slot[]; eligible: boolean; demo?: boolean;
+  ev: QuizEvent; slots: Slot[]; eligible: boolean; demo?: boolean; more?: { id: number; title: string; starts: number; ends: number }[];
   question(idx: number): Promise<QView>; answer(idx: number, id: string): Promise<void>; away(idx: number): Promise<void>;
   reveal(idx: number): Promise<Reveal>; board(): Promise<BoardRow[]>;
   join(take?: boolean): Promise<{ mine: boolean }>; live(idx: number | null): Promise<Live>; review(): Promise<ReviewQ[]>;
@@ -35,6 +35,7 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
     ev: { id, title: d.event.title, starts: L(d.event.starts_at), ends: L(d.event.ends_at), audience: d.event.audience, sessions: d.event.sessions || [], prizes: (d.event.prizes || []).map(Number), rev: d.event.rev ?? 0, paused: !!d.event.paused, cancelled: !!d.event.cancelled },
     slots: (d.schedule || []).map((s: any) => ({ idx: s.idx, session: s.session, kind: s.kind, read: L(s.t_read), open: L(s.t_open), close: L(s.t_close) })),
     eligible: !!d.eligible,
+    more: (d.more || []).map((x: any) => ({ id: x.id, title: x.title, starts: L(x.starts_at), ends: L(x.ends_at) })),
     question: async idx => ok<QView>(await sb.rpc('quiz_question', { p_event: id, p_idx: idx })),
     answer: async (idx, c) => { ok(await sb.rpc('quiz_answer', { p_event: id, p_idx: idx, p_choice: c, p_device: DEVICE })); },
     away: async idx => { await sb.rpc('quiz_away', { p_event: id, p_idx: idx }); },
