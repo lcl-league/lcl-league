@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { sb } from './supabase';
+import { sb, fastRpc, SB_URL } from './supabase';
 import { voiceLang } from './auctioni18n';
 
 // LCL Auction Center: every price, countdown and rule is decided by Supabase; phones only show it.
@@ -32,10 +32,11 @@ export const money = (n: number | null | undefined, unit = 'points') => n == nul
 
 export const auctionApi = {
   async list(): Promise<AListItem[] | undefined> { if (TEST) return []; const r = await sb.rpc('auction_list'); if (r.error) return missing(r.error.message) ? undefined : []; return (r.data as any) || []; },
-  async state(id: number): Promise<AState> { return ok<AState>(await sb.rpc('auction_state', { p_auction: id })); },
-  async tick(id: number): Promise<AState> { return ok<AState>(await sb.rpc('auction_tick', { p_auction: id })); },
+  async state(id: number): Promise<AState> { return ok<AState>(await fastRpc('auction_state', { p_auction: id }, 8000)); },
+  async tick(id: number): Promise<AState> { return ok<AState>(await fastRpc('auction_tick', { p_auction: id }, 8000)); },
   async ping(id: number) { await sb.rpc('auction_ping', { p_auction: id }); },
-  async bid(id: number, lot: number, client: string) { return ok<any>(await sb.rpc('auction_bid', { p_auction: id, p_lot: lot, p_client: client })); },
+  // a bid goes straight to the database (no sign-in queue); the same tap id makes retries safe (never two bids)
+  async bid(id: number, lot: number, client: string) { let r: any = null; for (let i = 0; i < 4; i++) { r = await fastRpc('auction_bid', { p_auction: id, p_lot: lot, p_client: client }, 6000); if (!r.error || !/^(timeout|network)$/.test(r.error.message)) break; await new Promise(z => setTimeout(z, 300)); } return ok<any>(r); },
   async leave(id: number, lot: number) { return ok<any>(await sb.rpc('auction_leave', { p_auction: id, p_lot: lot })); },
   async rtm(id: number, lot: number, use: boolean) { return ok<any>(await sb.rpc('auction_rtm', { p_auction: id, p_lot: lot, p_use: use })); },
   async timeout(id: number) { return ok<any>(await sb.rpc('auction_timeout', { p_auction: id })); },
@@ -59,7 +60,7 @@ export const clientId = () => (crypto as any).randomUUID?.() || (Date.now().toSt
 // the live auction on this phone: state + server clock + presence + the countdown heartbeat
 export function useAuction(id: number) {
   const [st, setSt] = useState<AState | null>(null), [err, setErr] = useState(''), [rt, setRt] = useState(false);
-  const off = useRef(0), rev = useRef(-1), me = useRef<AState['me']>(undefined);
+  const off = useRef(0), rev = useRef(-1), me = useRef<AState['me']>(undefined), pushSeen = useRef(false), miss = useRef(0), [ms, setMs] = useState<number | null>(null), [, bump] = useState(0);
   const take = useCallback((s: AState | null, t0?: number, t1?: number) => {
     if (!s) return;
     if (s.me) me.current = s.me;
@@ -67,7 +68,10 @@ export function useAuction(id: number) {
     if (s.rev < rev.current) return;   // never go back to an older picture
     rev.current = s.rev; setSt({ ...s, me: s.me || me.current });
   }, []);
-  const load = useCallback(async () => { const t0 = Date.now(); try { const s = await auctionApi.state(id); take(s, t0, Date.now()); setErr(''); } catch (e: any) { setErr(nice(e.message)); } }, [id, take]);
+  const load = useCallback(async () => { const t0 = Date.now(); try { const s = await auctionApi.state(id); setMs(Date.now() - t0);
+    // asking found a newer picture than the live push gave us: the push is not working, ask more often
+    if (rev.current >= 0 && s.rev > rev.current && pushSeen.current) { miss.current++; if (miss.current >= 2) { pushSeen.current = false; bump(x => x + 1); } }
+    take(s, t0, Date.now()); setErr(''); } catch (e: any) { setErr(nice(e.message)); } }, [id, take]);
   useEffect(() => { rev.current = -1; setSt(null); load(); }, [id]);
   // instant updates (Realtime); polling keeps going slowly as a backup, faster if Realtime is down
   // emoji reactions travel over the same live channel (nothing is saved)
@@ -77,15 +81,16 @@ export function useAuction(id: number) {
   const react = useCallback((e: string) => { if (Date.now() - lastReact.current < 900) return; lastReact.current = Date.now(); addReact(e); try { chRef.current?.send({ type: 'broadcast', event: 'react', payload: { e } }); } catch { /* */ } }, [addReact]);
   useEffect(() => {
     if (TEST) return;
-    const ch = sb.channel('auction-' + id).on('postgres_changes' as any, { event: '*', schema: 'public', table: 'lcl_auction_live', filter: `auction_id=eq.${id}` }, (p: any) => { if (p?.new?.state) take(p.new.state); })
+    const ch = sb.channel('auction-' + id).on('broadcast' as any, { event: 'state' }, (p: any) => { const s = p?.payload; if (s && typeof s.rev === 'number') { if (!pushSeen.current) { pushSeen.current = true; miss.current = 0; bump(x => x + 1); } take(s); } })
       .on('broadcast' as any, { event: 'react' }, (p: any) => { const e = p?.payload?.e; if (typeof e === 'string' && REACTS.includes(e)) addReact(e); })
       .subscribe((s: string) => setRt(s === 'SUBSCRIBED'));
     chRef.current = ch;
     return () => { chRef.current = null; sb.removeChannel(ch); };
   }, [id, take]);
-  useEffect(() => { const t = setInterval(load, rt ? 6000 : 1500); const v = () => { if (document.visibilityState === 'visible') load(); }; document.addEventListener('visibilitychange', v); window.addEventListener('online', load);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', v); window.removeEventListener('online', load); }; }, [rt, load]);
-  useEffect(() => { if (TEST) return; auctionApi.ping(id).catch(() => { }); const t = setInterval(() => auctionApi.ping(id).catch(() => { }), 10000); return () => clearInterval(t); }, [id]);
+  const slow = rt && pushSeen.current;
+  useEffect(() => { const t = setInterval(load, slow ? 8000 + Math.floor(Math.random() * 2000) : rt ? 3000 : 2000); const v = () => { if (document.visibilityState === 'visible') load(); }; document.addEventListener('visibilitychange', v); window.addEventListener('online', load);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', v); window.removeEventListener('online', load); }; }, [rt, slow, load]);
+  useEffect(() => { if (TEST) return; auctionApi.ping(id).catch(() => { }); const t = setInterval(() => auctionApi.ping(id).catch(() => { }), 12000); return () => clearInterval(t); }, [id]);
   // the countdown: when time is up (or the next player is due) ask the server to move on
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 200); return () => clearInterval(t); }, []);
@@ -100,10 +105,10 @@ export function useAuction(id: number) {
     const end = (st.lot?.status === 'live' || st.lot?.status === 'rtm') && st.lot.ends_at ? Date.parse(st.lot.ends_at) : null;
     const nextDue = st.auction.auto_next && st.auction.lot_closed_at && st.lot?.status !== 'live' ? Date.parse(st.auction.lot_closed_at) + 7000 : null;
     const due = (end && serverNow >= end + 150) || (nextDue && serverNow >= nextDue + 150);
-    if (due && Date.now() - ticking.current > 1500) { ticking.current = Date.now(); setTimeout(() => { const t0 = Date.now(); auctionApi.tick(id).then(s => take(s, t0, Date.now())).catch(() => { }); }, Math.random() * 400); }
+    if (due && Date.now() - ticking.current > 1500) { ticking.current = Date.now(); const lead = !!(st.me?.admin || st.me?.team_id); setTimeout(() => { const t0 = Date.now(); auctionApi.tick(id).then(s => take(s, t0, Date.now())).catch(() => { }); }, lead ? Math.random() * 400 : 1500 + Math.random() * 2500); }
   }, [serverNow, st]);
   const left = st?.auction.paused ? (st.auction.paused_left_ms ?? 0) : (st?.lot?.status === 'live' || st?.lot?.status === 'rtm') && st.lot.ends_at ? Math.max(0, Date.parse(st.lot.ends_at) - serverNow) : 0;
-  return { st, err, live: rt, reload: load, take, left, serverNow, reacts, react };
+  return { st, err, live: rt, push: rt && pushSeen.current, ms, reload: load, take, left, serverNow, reacts, react };
 }
 
 // little sounds made in the browser: a bid "tick", a warning beep and the hammer (shared sound system: lib/sound.ts)
@@ -129,3 +134,17 @@ export function say(text: string) { try { const u = new SpeechSynthesisUtterance
 export function change(price: number | null | undefined, prev: number | null | undefined, unit: string, prevUnit?: string | null) {
   if (!price || !prev || (prevUnit && prevUnit !== unit)) return null; const p = Math.round(100 * (price - prev) / prev); return (p > 0 ? '+' : '') + p + '%';
 }
+
+// admins: simulate many watchers for 60 s (reads + "I'm here" + time checks — no bids, nothing changes)
+export async function rehearse(id: number, n: number, onUpdate: (r: { done: number; err: number; lat: number[]; rps: number; run: boolean }) => void) {
+  const k = Object.keys(localStorage).find(x => /^sb-.*-auth-token$/.test(x)); const tok = k ? JSON.parse(localStorage.getItem(k) || '{}').access_token : '';
+  if (!tok) throw new Error('Sign in again first.');
+  const H = { apikey: 'sb_publishable_hy_BLGeyceUp1kid2i-sJA_kuqEPirp', Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' };
+  const st = { done: 0, err: 0, lat: [] as number[], rps: 0, run: true }, t0 = Date.now(), end = t0 + 60000;
+  const call = async (fn: string) => { const a = performance.now(); try { const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: H, body: JSON.stringify({ p_auction: id }) }); await r.text(); if (!r.ok) st.err++; } catch { st.err++; } st.done++; st.lat.push(performance.now() - a); };
+  const one = async () => { await new Promise(z => setTimeout(z, Math.random() * 8000)); let q = 0; while (Date.now() < end) { await call('auction_state'); if (q % 3 === 0) await call('auction_tick'); if (q % 2 === 0) await call('auction_ping'); q++; await new Promise(z => setTimeout(z, 8000 + Math.random() * 2000)); } };
+  const tk = setInterval(() => onUpdate({ ...st, lat: st.lat.slice(), rps: Math.round(st.done / ((Date.now() - t0) / 1000)) }), 1000);
+  await Promise.all(Array.from({ length: n }, one)); clearInterval(tk);
+  onUpdate({ ...st, run: false, lat: st.lat.slice(), rps: Math.round(st.done / ((Date.now() - t0) / 1000)) });
+}
+export const pct = (L: number[], p: number) => { if (!L.length) return 0; const s = L.slice().sort((x, y) => x - y); return Math.round(s[Math.min(s.length - 1, Math.floor(s.length * p))]); };

@@ -360,7 +360,7 @@ export default function AuctionRoom() {
   const { id: sid = '' } = useParams(); const id = +sid;
   const [sp, setSp] = useSearchParams(); const tv = sp.get('tv') === '1';
   const { M } = useData(); const { session, isAdmin } = useAuth();
-  const { st: s, err, live, take, left, serverNow, reload, reacts, react } = useAuction(id);
+  const { st: s, err, live, push, ms, take, left, serverNow, reload, reacts, react } = useAuction(id);
   const [lang, setLang] = useLang();
   const langBtn = <button className="rounded-full border border-line px-2.5 py-1 text-[12px] font-bold text-sub" onClick={() => setLang(lang === 'en' ? 'ml' : 'en')} title="English / മലയാളം">{lang === 'en' ? 'മല' : 'EN'}</button>;
   // my guesses and private targets
@@ -397,6 +397,7 @@ export default function AuctionRoom() {
     <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-gold">{a.mode === 'mock' ? '🧪 Practice auction' : 'LCL Auction Center'}
       {a.status === 'live' && <span className={`rounded-full px-2 py-0.5 text-white ${a.paused ? 'bg-sub' : 'bg-red'}`}>{a.paused ? 'Paused' : '● Live'}</span>}</span>
       <b className="block truncate font-disp text-[24px] uppercase leading-tight">{a.name}</b></span>
+    {admin && <span title="Admins: people watching · live push · server speed" className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${ms && ms > 3000 ? 'bg-red/15 text-red' : 'bg-card2 text-sub'}`}>👥 {s.watching} · {push ? 'push ✓' : 'asking'} · {ms ?? '–'} ms</span>}
     <span title={live ? 'Live connection' : 'Reconnecting — updates every 1.5 s'} className={live ? 'text-pitch' : 'text-gold'}>{live ? <Wifi size={17} /> : <WifiOff size={17} />}</span>
     <button className="grid h-9 w-9 place-items-center rounded-full text-sub hover:bg-card2" aria-label={sound ? 'Sound off' : 'Sound on'} onClick={() => { const v = !sound; setSound(v); try { localStorage.setItem('lcl.auc.sound', v ? '1' : '0'); } catch { /* */ } }}>{sound ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
     {langBtn}<Link to={`/auction-center/${id}?tv=1`} className="btn-ghost btn-sm"><Tv size={14} /> TV</Link>

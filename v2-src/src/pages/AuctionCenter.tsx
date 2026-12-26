@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Gavel, Plus } from 'lucide-react';
 import { useAuth } from '../lib/auth';
-import { auctionApi, type AListItem } from '../lib/auction';
+import { pct, rehearse, auctionApi, type AListItem } from '../lib/auction';
 import { Empty, Loading, PageHead } from '../components/ui';
 import { AuctionEditor } from '../components/AuctionAdmin';
 
@@ -42,6 +42,7 @@ export default function AuctionCenter() {
       <span className="min-w-0 flex-1"><b className="block">Captain training</b><span className="block text-[12.5px] text-sub">Practise BID and LEAVE BID on your own phone against computer teams — any time, nothing is saved.</span></span><span className="btn-ghost btn-sm">Start</span></Link>
     {up.length > 0 && <section className="space-y-2"><div className="eyebrow">Upcoming</div>{up.map(x => <Row key={x.id} x={x} />)}</section>}
     {done.length > 0 && <section className="space-y-2"><div className="eyebrow">Results & history</div>{done.map(x => <Row key={x.id} x={x} />)}</section>}
+    {isAdmin && L.length > 0 && <AuctionRehearsal list={L} />}
     {!L.length && <Empty title="No auctions yet" icon="🔨">{isAdmin ? 'Create the first one with New auction. Try a practice auction first so captains learn BID and LEAVE BID.' : 'The next auction will appear here.'}</Empty>}
     <div className="card card-pad"><div className="eyebrow">How it works</div><ul className="mt-2 grid gap-1.5 text-[13.5px] text-sub sm:grid-cols-2">
       <li>📱 Captains chosen by the admins bid from their phones with two buttons: <b className="text-ink">BID</b> and <b className="text-ink">LEAVE BID</b>.</li>
@@ -51,5 +52,20 @@ export default function AuctionCenter() {
       <li>🧪 Practice auctions let captains learn — they never change official results.</li>
       <li>📜 Every bid and every admin action is recorded and can be exported.</li>
     </ul></div>
+  </div>;
+}
+
+// admins: can the server take N people watching an auction at once? (reads only — no bids, nothing changes)
+function AuctionRehearsal({ list }: { list: AListItem[] }) {
+  const [n, setN] = useState(150), [r, setR] = useState<{ done: number; err: number; lat: number[]; rps: number; run: boolean } | null>(null), [e, setE] = useState('');
+  const liveNow = list.some(x => x.status === 'live'), target = list.find(x => x.status === 'completed') || list[0];
+  const go = async () => { setE(''); try { await rehearse(target.id, n, setR); } catch (x: any) { setE(x.message); } };
+  return <div className="card card-pad"><div className="eyebrow">🧪 Admins · Auction rehearsal</div>
+    <p className="mt-1 text-[12.5px] text-sub">Simulates many people watching “{target.name}” for 60 seconds from this device — the same requests their phones make (picture, time checks, “I’m here”). No bids, nothing changes. Never during a live auction.</p>
+    <div className="mt-2 flex flex-wrap items-center gap-2"><select className="input !w-auto" value={n} onChange={x => setN(+x.target.value)} disabled={r?.run}>{[50, 100, 150, 200].map(x => <option key={x} value={x}>{x} watchers</option>)}</select>
+      <button className="btn-ghost" disabled={r?.run || liveNow} onClick={go}>{r?.run ? 'Running…' : liveNow ? 'Not during a live auction' : 'Start rehearsal'}</button></div>
+    {e && <p className="mt-2 text-[13px] text-red">{e}</p>}
+    {r && <div className="mt-2 grid grid-cols-2 gap-2 text-[13px] sm:grid-cols-5">{([['Requests', r.done], ['Per second', r.rps], ['Errors', r.err], ['Typical', pct(r.lat, 0.5) + ' ms'], ['Slowest 5%', pct(r.lat, 0.95) + ' ms']] as const).map(([l, v]) => <div key={l} className="rounded-xl bg-card2 p-2 text-center"><div className="text-[11px] uppercase text-mute">{l}</div><b className={l === 'Errors' && r.err ? 'text-red' : ''}>{v}</b></div>)}</div>}
+    {r && !r.run && <p className={`mt-2 text-[13px] font-semibold ${r.err === 0 && pct(r.lat, 0.95) < 2000 ? 'text-pitch' : 'text-red'}`}>{r.err === 0 && pct(r.lat, 0.95) < 2000 ? `✓ ${n} watchers: fine — 95% of requests answered within ${pct(r.lat, 0.95)} ms.` : `⚠ ${n} watchers: ${r.err} errors, slowest 5% took ${pct(r.lat, 0.95)} ms.`}</p>}
   </div>;
 }
