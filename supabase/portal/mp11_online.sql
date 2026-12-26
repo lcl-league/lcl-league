@@ -124,3 +124,16 @@ begin
     'count', coalesce((select jsonb_object_agg(team, n) from (select team, count(*) n from public.mp_net_log where match_id = m group by team) z), '{}'::jsonb));
 end $$;
 revoke all on function public.mp_net_state(bigint) from public, anon, authenticated;
+
+-- ───────── a match room that sees the time run out asks for the step at once (instead of waiting up to a minute for the clock) ─────────
+create or replace function public.mp_nudge(m bigint) returns text language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs;
+begin
+  if not public.mp_open() or auth.uid() is null then return null; end if;
+  select * into x from public.mp_matches where id = m;
+  if x.status <> 'live' then return null; end if;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if o.called_at is null or now() < o.called_at + public.mp_stage_lim(m, o.status) then return 'not yet'; end if;
+  return public.mp_tick();
+end $$;
+revoke all on function public.mp_nudge(bigint) from public, anon; grant execute on function public.mp_nudge(bigint) to authenticated;

@@ -101,6 +101,7 @@ function Room({ id }: { id: number }) {
     </div></div>
     {x.test && ['scheduled', 'toss', 'xi'].includes(x.status) && (x.mode === 'squad' ? <Sides s={s} id={id} act={act} busy={busy} /> : <WhoPlays s={s} id={id} act={act} busy={busy} />)}
     {x.status === 'hold' && <div className="card border-gold/60 p-3 text-[13.5px]">⏸️ <b>Match on hold</b>{x.hold?.name ? ` by ${nice(x.hold.name)}` : ''}: {x.hold?.reason || 'no reason given'}. {x.test ? 'The automatic umpire checks it and resumes play in 30 seconds.' : 'An admin will sort it out and resume.'}</div>}
+    {s.now && x.status === 'live' && <Nudge id={id} k={`${x.inns}:${s.now.over}:${s.now.status}:${s.now.deadline}`} due={left === 0} load={load} />}
     {s.now && x.status === 'live' && inn && <LiveBox s={s} inn={inn} left={left} lim={lim} nm={nm} act={act} busy={busy} id={id} />}
     <ReadyCard s={s} id={id} act={act} busy={busy} />
     <OnlineLine s={s} />
@@ -174,10 +175,30 @@ function Actions({ s, id, act, busy, nm, inn, cap, adm }: any) {
   else if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={now.fh_extra ? 1 : 6} busy={busy} label={now.fh_extra ? `🟢 ${nm(now.bowler)} — bowl the FREE HIT ball (1 digit)` : `🎯 ${nm(now.bowler)} — bowl over ${now.over}${now.powerplay ? ' ⚡ Powerplay' : ''}`} tip={now.fh_extra ? 'Your last over was a no-ball over, so you bowl one extra ball. It is a Free Hit: the batter can\'t be out on it.' : now.powerplay ? POWER_TIP : NORMAL_TIP} sendText="Bowl" onSend={d => act(() => mp.bowl(id, d))} />));
   if (['name_batter', 'bat'].includes(now.status) && mine(now.bowler) && now.my_over) out.push(box(<MyOver now={{ ...now, batter: inn.batter }} id={id} act={act} busy={busy} nm={nm} />));
   if (['bowl', 'bat'].includes(now.status) && inn.batter && mine(inn.batter)) out.push(box(<>{now.bat_in && now.my_bat && <p className="rounded-lg bg-pitch/15 px-3 py-2 text-[13px] font-semibold text-pitch">✅ Your digits are in: {now.my_bat.split('').join(' ')} — waiting for the bowler. You can still change them below.</p>}<Keypad n={now.fh_extra ? 1 : 7 - now.ball_next} busy={busy} label={now.fh_extra ? `🟢 ${nm(inn.batter)} — bat the FREE HIT ball (1 digit, you can't be out)` : `🏏 ${nm(inn.batter)} — bat ${7 - now.ball_next} ball${now.ball_next === 6 ? '' : 's'}${now.free_hit ? ' · first ball is a FREE HIT 🟢' : ''}`} keys={['0', '1', '2', '3', '4', '6']} tip="Same digit as the bowler on a ball = out. Any other digit = that many runs. 0 = a safe dot ball (no run)." sendText={now.bat_in ? 'Change' : 'Bat'} onSend={d => act(() => mp.bat(id, d))} /></>));
-  if (['bowl', 'bat'].includes(now.status) && bowlCap && beforeFinal && now.ball_next === 1 && !now.fh_extra && now.changes < s.format.mention_changes) out.push(box(<ChangeName label={`🔁 Bowler not online? Change the bowler before the final call (${s.format.mention_changes - now.changes} left this over) — or use a Substitute / Impact Player in the Captain tab`} options={active(inn.bowl_team).filter((p: any) => p.key !== now.bowler && !noBowl(p.key)).map((p: any) => p.key === now.last_bowler ? { ...p, name: p.name + ' (bowled last over → no-ball)' } : p)} onPick={(k: string) => act(() => mp.rename(id, 'bowler', k))} busy={busy} />));
-  if (['bowl', 'bat'].includes(now.status) && batCap && beforeFinal && now.bat_changes < s.format.mention_changes) out.push(box(<ChangeName label={`🔁 Batter not online? Change the batter before the final call (${s.format.mention_changes - now.bat_changes} left before the next wicket) — or use a Substitute / Impact Player in the Captain tab`} options={active(inn.bat_team).filter((p: any) => p.key !== inn.batter && !s.out.includes(p.key) && !(now.bat_blocked || []).includes(p.key))} onPick={(k: string) => act(() => mp.rename(id, 'batter', k))} busy={busy} />));
+  if (['bowl', 'bat'].includes(now.status) && bowlCap && beforeFinal && now.ball_next === 1 && !now.fh_extra) out.push(box(<ReplaceBox s={s} id={id} act={act} busy={busy} role="bowler" team={inn.bowl_team} cur={now.bowler} nm={nm}
+    mentionLeft={s.format.mention_changes - now.changes} options={active(inn.bowl_team).filter((p: any) => p.key !== now.bowler && !noBowl(p.key)).map((p: any) => p.key === now.last_bowler ? { ...p, name: p.name + ' (bowled last over → no-ball)' } : p)} />));
+  if (['bowl', 'bat'].includes(now.status) && batCap && beforeFinal && inn.batter) out.push(box(<ReplaceBox s={s} id={id} act={act} busy={busy} role="batter" team={inn.bat_team} cur={inn.batter} nm={nm}
+    mentionLeft={s.format.mention_changes - now.bat_changes} options={active(inn.bat_team).filter((p: any) => p.key !== inn.batter && !s.out.includes(p.key) && !(now.bat_blocked || []).includes(p.key))} />));
   if (!out.length) out.push(<div className="card p-3 text-center text-[13px] text-mute">{x.test ? '🤖 ' : ''}Waiting for {now.status === 'bowl' && s.extra?.online_team === inn.bat_team ? nm(inn.batter) + ' to bat' : now.status === 'bowl' && s.extra?.online_team === inn.bowl_team ? nm(now.bowler) + ' to bowl' : now.status === 'bowl' ? nm(now.bowler) + (now.rebowl ? (now.rebowl_why === 'wicket' ? ' to bowl the rest of the over' : ' to keep or change his digits for the new batter') : ' to bowl') + ' and ' + nm(inn.batter) + ' to bat' : now.status === 'bat' ? nm(inn.batter) + ' to bat' : now.status === 'name_bowler' ? 'the bowling captain (45 s)' : 'the batting captain (45 s)'}…</div>);
   return <div className="space-y-3">{out.map((c, i) => <div key={i}>{c}</div>)}</div>;
+}
+
+// the named bowler / batter isn't available: before the final call the captain can put in another line-up player,
+// or take him out of the line-up for a Substitute or the Impact Player, who bowls / bats straight away
+function ReplaceBox({ s, id, act, busy, role, team, cur, nm, mentionLeft, options }: any) {
+  const { s09 } = useData(); const [how, setHow] = useState<'line' | 'sub' | 'impact'>('line'), [k, setK] = useState('');
+  const squad = ((s09?.teams || []).find((t: any) => t.name.toUpperCase() === String(team).toUpperCase())?.players || []);
+  const bench = squad.filter((p: any) => !s.xi.some((q: any) => q.team === team && q.key === String(p.id)));
+  const lf = s.left?.[team] || { sub: 0, impact: 0 };
+  const played = s.balls.some((b: any) => b.b > 0 && (b.bat === cur || b.bowl === cur));
+  const ways: [typeof how, string, number, boolean][] = [['line', `👥 Line-up player (${mentionLeft} left)`, mentionLeft, mentionLeft > 0], ['sub', `🔄 Substitute (${lf.sub} left)`, lf.sub, lf.sub > 0 && !played], ['impact', `⚡ Impact Player (${lf.impact} left)`, lf.impact, lf.impact > 0]];
+  const list = how === 'line' ? options : bench.map((p: any) => ({ key: String(p.id), name: p.name }));
+  return <div className="space-y-2"><b className="text-[13.5px]">🔁 {nm(cur)} not available? Replace the {role} before the final call</b>
+    <div className="grid grid-cols-3 gap-1.5">{ways.map(([w, l, , ok]) => <button key={w} disabled={!ok} onClick={() => { setHow(w); setK(''); }} className={`rounded-lg px-1.5 py-2 text-[11.5px] font-semibold leading-tight ${how === w ? 'bg-gold text-deep' : 'bg-card2 text-sub'} disabled:opacity-40`}>{l}</button>)}</div>
+    <p className="text-[11.5px] text-mute">{how === 'line' ? `Another player from your Playing VI ${role === 'bowler' ? 'bowls' : 'bats'} instead.` : how === 'sub' ? `${nm(cur)} leaves the line-up and a bench player comes in and ${role === 'bowler' ? 'bowls' : 'bats'} at once. Only for a player who hasn't batted or bowled yet.` : `${nm(cur)} leaves the line-up and a bench player comes in as the Impact Player and ${role === 'bowler' ? 'bowls' : 'bats'} at once.`} {played && how !== 'impact' && how !== 'line' ? `(${nm(cur)} has already played — use the Impact Player.)` : ''} The clock starts again.</p>
+    <div className="flex gap-2"><select className="select flex-1" value={k} onChange={e => setK(e.target.value)}><option value="">{how === 'line' ? 'Pick a line-up player…' : 'Pick a bench player…'}</option>{list.map((p: any) => <option key={p.key} value={p.key}>{p.name}</option>)}</select>
+      <button className="btn-gold btn-sm" disabled={busy || !k} onClick={() => act(() => how === 'line' ? mp.rename(id, role, k) : mp.change(id, team, how, cur, k, list.find((p: any) => p.key === k)?.name || k))}>Replace</button></div>
+    {how !== 'line' && !bench.length && <p className="text-[11.5px] text-mute">No bench players in the squad.</p>}</div>;
 }
 
 function ChangeName({ label, options, onPick, busy }: any) {
@@ -205,6 +226,13 @@ function LiveStrip({ current }: { current?: number }) {
   if (!show.length) return null;
   return <div className="flex gap-2 overflow-x-auto pb-1">{!current && <span className="self-center whitespace-nowrap text-[12px] font-bold text-red">🔴 Now</span>}{show.map(z => <Link key={z.id} to={`/match-room/${z.id}`} className="card shrink-0 px-3 py-2 hover:bg-card2">
     <b className="block whitespace-nowrap text-[12.5px]">{z.test ? '🧪 ' : ''}{nice(z.team_a)} v {nice(z.team_b)}</b><span className="whitespace-nowrap text-[11.5px] text-gold">{z.score || STATUS[z.status]}</span></Link>)}</div>;
+}
+
+// time's up and the website hasn't moved on yet: ask for the next step now (captain's 45 s → next in the line-up; bowler/batter late → the time rule)
+function Nudge({ id, k, due, load }: { id: number; k: string; due: boolean; load: () => any }) {
+  const done = useRef('');
+  useEffect(() => { if (due && done.current !== k) { done.current = k; const t = setTimeout(() => mp.nudge(id).then(load).catch(() => { }), 1500); return () => clearTimeout(t); } }, [due, k]);
+  return null;
 }
 
 // the live box: the clock with its 1st / 2nd / final call, the ball counter, who is at the crease, and the captain's net-issue claim

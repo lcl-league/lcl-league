@@ -37,6 +37,7 @@ export const mp = {
   potm: (m: number, key: string) => rpc('mp_potm_vote', { m, p_key: key }),
   toStats: (m: number, on: boolean) => rpc('mp_to_stats', { m, p_on: on }),
   net: (m: number) => rpc('mp_net', { m }),
+  nudge: (m: number) => TEST ? Promise.resolve(null) : rpc('mp_nudge', { m }),
   here: (m: number) => TEST ? Promise.resolve(null) : rpc('mp_here', { m }),
   liveNow: () => TEST ? Promise.resolve((window as any).__mpLive || []) : rpc<{ id: number; test: boolean; team_a: string; team_b: string; status: string; start_at: string; score: string | null }[] | null>('mp_live_now'),
   umps: (ids: string[]) => TEST ? Promise.resolve(JSON.parse(localStorage.getItem('lcl.test.umps') || '{}')) : rpc<Record<string, { team: string | null; umps: { key: string; name: string }[] }>>('admin_fixture_umps', { p_ids: ids }),
