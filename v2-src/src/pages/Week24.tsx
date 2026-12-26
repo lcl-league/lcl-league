@@ -68,7 +68,7 @@ export function MilestoneWatch() {
   if (!M) return <Loading />;
   const kinds: [string, string][] = [['all', 'All'], ['runs', 'Runs'], ['wickets', 'Wickets'], ['matches', 'Matches'], ['Player of the Match awards', 'Player of the Match']];
   return <div className="space-y-5">
-    <PageHead eyebrow="Stats & history" title="Milestone watch" sub="Players close to a big number. Within reach: from the uploaded scorecards. Career milestones: from the STUMPS career totals (every format)." />
+    <PageHead eyebrow="Stats & history" title="Milestone watch" sub="Players close to a big number — counted from the same career totals as each player's page (STUMPS totals plus every scorecard uploaded since, all formats)." />
     {RW.length > 0 && <Section title="Within reach on the scorecards"><div className="card divide-y divide-line/70">{RW.map((r: any, i: number) => <Link key={i} to={`/players/${r.p.slug}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2"><Avatar p={r.p} size={32} /><span className="min-w-0 flex-1 truncate font-semibold">{r.p.name}</span>
       <span className="text-right text-[12.5px] text-sub">{r.kind === 'mark' ? <>needs <b className="text-gold">{r.need}</b> for {r.target.toLocaleString('en-IN')} {r.l}</> : <>is <b className="text-gold">{r.need}</b> {r.l} from the all-time lead ({r.leader.name})</>}</span></Link>)}</div></Section>}
     <Section title="Career milestones" action={<Seg label="Kind" value={k} onChange={setK} options={kinds} />}>

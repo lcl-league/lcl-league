@@ -77,7 +77,9 @@ export type Near = { p: any; what: string; have: number; target: number; need: n
 export function milestoneWatch(M: any): Near[] {
   const out: Near[] = [];
   M.players.forEach((p: any) => { const c = p.career; if (!c) return;
-    const v: Record<string, number> = { runs: +c.runs || 0, wkts: +c.wkts || 0, potm: +c.potm || 0, matches: careerMatches(c) };
+    // the same Career totals as the player page: STUMPS totals + every scorecard uploaded since
+    const k = LCL.playerScopes(M, p).find((o: any) => o.kind === 'career')?.s;
+    const v: Record<string, number> = k ? { runs: k.r || 0, wkts: k.w || 0, potm: k.potm || 0, matches: k.m || 0 } : { runs: +c.runs || 0, wkts: +c.wkts || 0, potm: +c.potm || 0, matches: careerMatches(c) };
     MS.forEach(([k, label, ts, gap]) => { const t = ts.find(x => x > v[k]); if (t && v[k] > 0 && t - v[k] <= gap(t)) out.push({ p, what: label, have: v[k], target: t, need: t - v[k] }); });
   });
   return out.sort((a, b) => a.need / a.target - b.need / b.target || b.target - a.target);

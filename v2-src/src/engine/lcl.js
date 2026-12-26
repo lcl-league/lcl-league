@@ -1079,7 +1079,8 @@ const LCL = (() => {
         if (FMT_CAT(fm) === 'Domestic') { addInto(dom, t); if (split.has(fm)) return; const L = lg.get(fm), nm = (x.m._tour && x.m._tour.league) || (L && L.size === 1 ? [...L][0] : FMT_NAME(fm)); comps.set(nm, addInto(comps.get(nm) || blank(), t)); }
         else { addInto(intl, t); fx[fm] = addInto(fx[fm] || blank(), t); }
       });
-      if (p.career) { car.potm = n(p.career.potm); }
+      // Player of the Match: the STUMPS count, plus every award on a scorecard from the collection day on (as for runs and wickets)
+      if (p.career) { car.potm = n(p.career.potm) + (cut ? p.matches.filter(x => !x.m.lite && x.potm && String(x.m.date).slice(0, 10) >= cut && !had.has(x.m.id)).length : 0); }
       push('career', 'career', 'Career', car, 'stumps');
       push('intl', 'intl', 'International', intl, 'stumps');
       [...new Set([...Object.keys(p.fmt), ...Object.keys(fx)])].filter(fm => FMT_CAT(fm) === 'International').sort((a, b) => (INTL_ORDER.indexOf(a) + 1 || 99) - (INTL_ORDER.indexOf(b) + 1 || 99))
@@ -1196,7 +1197,8 @@ const LCL = (() => {
       });
       if (!mat) return;
       // all formats: use the same up-to-date Career totals as the player page (STUMPS totals + every scorecard since)
-      if (allScope) { const c = playerScopes(model, p).find(o => o.kind === 'career'); if (c) { const s = c.s; mat = s.m;
+      let cpotm = null;
+      if (allScope) { const c = playerScopes(model, p).find(o => o.kind === 'career'); if (c) { const s = c.s; mat = s.m; cpotm = s.potm;
         Object.assign(bat, { inn: s.inn, no: s.no, r: s.r, b: s.b, f4: s.f4, s6: s.s6, f50: s.f50, f100: s.f100 }); if (s.hs > bat.hs || (s.hs === bat.hs && s.hsNo)) { bat.hs = s.hs; bat.hsNo = s.hsNo; }
         Object.assign(bowl, { inn: s.winn, balls: s.balls, r: s.rc, w: s.w, w5: s.w5 }); if (s.bw > bowl.bw || (s.bw === bowl.bw && s.br < bowl.br)) { bowl.bw = s.bw; bowl.br = s.br; } } }
       bat.m = mat;
@@ -1205,7 +1207,7 @@ const LCL = (() => {
       bowl.avg = bowl.w ? bowl.r / bowl.w : null;
       bowl.econ = bowl.balls ? bowl.r / (bowl.balls / 6) : null;
       bowl.sr = bowl.w ? bowl.balls / bowl.w : null;
-      rows.push({ p, m: mat, potm: p.career ? n(p.career.potm) : 0, bat, bowl, source: 'stumps' });
+      rows.push({ p, m: mat, potm: cpotm != null ? cpotm : p.career ? n(p.career.potm) : 0, bat, bowl, source: 'stumps' });
     });
     return rows;
   }
@@ -2182,10 +2184,13 @@ const LCL = (() => {
   }
   // record watch: players close to a round number or to the all-time lead (scorecard totals, active players only)
   function recordWatch(model, max = 12) {
+    // the same Career totals as the player page (STUMPS totals + every scorecard since), so a milestone never shows as "needed" after the profile has passed it
     const L = legacy(model), agg = aggregate(model, {}), out = [];
     const active = r => r.p.matches.some(x => (new Date(L.lastDate) - new Date(mDate(x.m))) / 864e5 <= 365);
+    const cs = new Map(); agg.forEach(r => { const c = playerScopes(model, r.p).find(o => o.kind === 'career'); cs.set(r.p, c ? c.s : null); });
     const potm = new Map(); model.players.forEach(p => potm.set(p, p.matches.filter(x => x.potm).length));
-    const stats = [{ k: 'r', l: 'runs', v: r => r.bat.r, step: 500 }, { k: 'w', l: 'wickets', v: r => r.bowl.w, step: 50 }, { k: 'm', l: 'matches', v: r => r.m, step: 50 }, { k: 'potm', l: 'Player of the Match awards', v: r => potm.get(r.p) || 0, step: 10 }];
+    const C = (r, k, f) => { const c = cs.get(r.p); return c && c[k] != null ? c[k] : f(r); };
+    const stats = [{ k: 'r', l: 'runs', v: r => C(r, 'r', r => r.bat.r), step: 500 }, { k: 'w', l: 'wickets', v: r => C(r, 'w', r => r.bowl.w), step: 50 }, { k: 'm', l: 'matches', v: r => C(r, 'm', r => r.m), step: 50 }, { k: 'potm', l: 'Player of the Match awards', v: r => C(r, 'potm', r => potm.get(r.p) || 0), step: 10 }];
     stats.forEach(s => { const sorted = agg.slice().sort((a, b) => s.v(b) - s.v(a)); const lead = sorted[0];
       sorted.forEach((r, i) => { if (!active(r)) return; const v = s.v(r); if (!v) return; const next = (Math.floor(v / s.step) + 1) * s.step, need = next - v;
         if (need <= s.step * 0.1) out.push({ p: r.p, need, target: next, l: s.l, kind: 'mark', urg: need / s.step });
