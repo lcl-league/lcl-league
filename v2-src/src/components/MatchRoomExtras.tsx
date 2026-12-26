@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { mp, overs } from '../lib/portal';
-import { isMl, useMt } from '../lib/portali18n';
+import { isMl, mtr, useMt } from '../lib/portali18n';
 import { useLangSetting } from '../lib/lang';
 import { matchRoomPoster } from '../lib/rankposter';
 import { sharePng } from '../lib/quizposter';
@@ -67,7 +67,14 @@ export function ReadyCard({ s, id, act, busy }: any) {
         <div className="mt-2 flex items-center gap-2"><button className="btn-gold flex-1" disabled={busy} onClick={() => act(() => mp.ready(id, true))}>{T("✅ I'm ready")}</button><span className="text-[12px] text-mute">{e.ready_count}/{e.people_count} {T('ready')}</span></div></>}
   </div>;
 }
-export const readyMark = (s: any, key: string) => !s.extra ? '' : (s.extra.ready_keys || []).includes(key) ? '✅ ' : '⏳ ';
+export const readyMark = (s: any, key: string) => !s.extra ? '' : ((s.extra.online || []).includes(key) ? '🟢 ' : '') + ((s.extra.ready_keys || []).includes(key) ? '✅ ' : '⏳ ');
+// my own team's players who have the match room open right now (only that team's players see this)
+export function OnlineLine({ s }: { s: any }) {
+  const e = s.extra; if (!e?.online_team || !['scheduled', 'toss', 'xi', 'live', 'break', 'hold'].includes(s.match.status)) return null;
+  const T = mtr, on: string[] = e.online || [], nm = (k: string) => s.xi.find((p: any) => p.key === k)?.name || k.replace(/\b\w/g, (c: string) => c.toUpperCase());
+  return <div className="card px-3 py-2 text-[12.5px]"><b className="text-pitch">🟢 {T('Online in your team')} ({on.length})</b>{on.length ? ': ' + on.map(nm).join(', ') : ' — ' + T('nobody else right now')}
+    <span className="block text-[11px] text-mute">{T('Only your team sees this. 🟢 also shows next to names when the captain picks players.')}</span></div>;
+}
 
 // ───────── 🏅 Player of the Match + 📸 poster ─────────
 export function PotmCard({ s, id, act, busy }: any) {

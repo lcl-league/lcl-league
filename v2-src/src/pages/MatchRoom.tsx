@@ -3,7 +3,7 @@ const FixturePosts = lazy(() => import('../components/FixturePosts'));
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Keypad, Practice, PotmCard, ReadyCard, RulesCard, UmpireBoard, readyMark, resultText } from '../components/MatchRoomExtras';
+import { Keypad, OnlineLine, Practice, PotmCard, ReadyCard, RulesCard, UmpireBoard, readyMark, resultText } from '../components/MatchRoomExtras';
 import { isMl, mtr, useMt } from '../lib/portali18n';
 import { Pause, Play, Send } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -76,7 +76,7 @@ function RoomList() {
 function Room({ id }: { id: number }) {
   const [s, setS] = useState<MPState | null | undefined>(undefined), [err, setErr] = useState(''), [busy, setBusy] = useState(false); const off = useRef(0), auto = useRef(false); const [net, setNet] = useState(false);
   if (s?.match?.test && s.role.admin) auto.current = true;
-  const load = () => (auto.current ? mp.auto(id).catch(() => null) : Promise.resolve(null)).then(() => Promise.all([mp.get(id), mp.extra(id).catch(() => null)])).then(([g, e]) => { if (g) (g as any).extra = e; return g; }).then(x => { if (x) off.current = Date.parse(x.server_time) - Date.now(); setS(x); }).then(() => setNet(false)).catch(e => { if (/fetch|network|load failed/i.test(e.message)) setNet(true); else { setErr(e.message); setS(x => x === undefined ? null : x); } });
+  const load = () => (mp.here(id).catch(() => null), auto.current ? mp.auto(id).catch(() => null) : Promise.resolve(null)).then(() => Promise.all([mp.get(id), mp.extra(id).catch(() => null)])).then(([g, e]) => { if (g) (g as any).extra = e; return g; }).then(x => { if (x) off.current = Date.parse(x.server_time) - Date.now(); setS(x); }).then(() => setNet(false)).catch(e => { if (/fetch|network|load failed/i.test(e.message)) setNet(true); else { setErr(e.message); setS(x => x === undefined ? null : x); } });
   useEffect(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [id]);
   useEffect(() => { if (import.meta.env.VITE_TEST_AUTH !== '1') return; const f = () => load(); window.addEventListener('mp-demo', f); return () => window.removeEventListener('mp-demo', f); }, [id]);
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
@@ -103,6 +103,7 @@ function Room({ id }: { id: number }) {
     {x.status === 'hold' && <div className="card border-gold/60 p-3 text-[13.5px]">⏸️ <b>Match on hold</b>{x.hold?.name ? ` by ${nice(x.hold.name)}` : ''}: {x.hold?.reason || 'no reason given'}. {x.test ? 'The automatic umpire checks it and resumes play in 30 seconds.' : 'An admin will sort it out and resume.'}</div>}
     {s.now && x.status === 'live' && inn && <LiveBox s={s} inn={inn} left={left} lim={lim} nm={nm} act={act} busy={busy} id={id} />}
     <ReadyCard s={s} id={id} act={act} busy={busy} />
+    <OnlineLine s={s} />
     <PotmCard s={s} id={id} act={act} busy={busy} />
     {s.role.can_take && <TakeCap s={s} id={id} act={act} busy={busy} />}
     <div id="mr-act" className="scroll-mt-28"><Actions {...P} /></div>
@@ -227,9 +228,9 @@ function LiveBox({ s, inn, left, lim, nm, act, busy, id }: { s: MPState; inn: MP
     <div className="mt-1.5 text-[12px] text-mute">{T(what)}</div>
     {inn.batter && <div className="mt-1 text-[13px]">🏏 {T('At the crease')}: <b>{nm(inn.batter)} {br}({bat.length})*</b></div>}
     <OverBalls fh={now.fh_extra} balls={over} />
-    {net?.can && <div className="mt-2 border-t border-line pt-2">{net.used ? <p className="text-[12px] text-pitch">📶 {T('Net issue claimed for this turn — 60 seconds added.')}</p>
-      : <button className="btn-ghost btn-sm" disabled={busy} onClick={() => act(() => mp.net(id))}>📶 {T('Net issue? Add 60 seconds')}</button>}
-      <p className="mt-1 text-[11px] text-mute">{T('Captain only, once per turn. Admins can see every claim.')}</p></div>}
+    {net?.can && <div className="mt-2 border-t border-line pt-2">{net.used ? <p className="text-[12px] text-pitch">📶 {T('Net issue claimed for this turn.')}</p>
+      : <button className="btn-ghost btn-sm" disabled={busy} onClick={() => act(() => mp.net(id))}>📶 {T('Net issue? +30 seconds')}</button>}
+      <p className="mt-1 text-[11px] text-mute">{T('Captain only, once per turn. If the website saw that player lose connection in the last 5 minutes, 30 more seconds are added (60 in all).')}</p></div>}
   </div>;
 }
 

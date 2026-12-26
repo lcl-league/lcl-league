@@ -1,0 +1,13 @@
+exec(open('t18.py').read().split("now=s['now']")[0])
+turn=one("select mp_turn_team(%s)",(m,)); cap_u = A if turn=='TEAM X' else B; other = B if cap_u==A else A
+q2=lambda: one("select called_at from mp_overs where match_id=%s and inns=(select inns from mp_matches where id=%s) order by over_no desc limit 1",(m,m))
+as_(cap_u); sql("select mp_here(%s)",(m,)); as_(other); sql("select mp_here(%s)",(m,))
+as_(cap_u); e=one("select mp_extra(%s)",(m,)); print('my team', e['online_team'], 'online', e['online'])
+as_(other); e=one("select mp_extra(%s)",(m,)); print('other side sees', e['online_team'], e['online'])
+as_(cap_u); d0=q2(); sql("select mp_net(%s)",(m,)); print('online player, no drop → +', (q2()-d0).total_seconds(), '|', one("select comm from mp_balls where match_id=%s order by id desc limit 1",(m,)))
+sql("update mp_overs set net_for=null where match_id=%s",(m,)); sql("update mp_seen set at=now()-interval '40 s' where match_id=%s and user_id=%s",(m,cap_u))
+d0=q2(); sql("select mp_net(%s)",(m,)); print('dropped (silent 40 s) → +', (q2()-d0).total_seconds())
+sql("update mp_overs set net_for=null where match_id=%s",(m,)); sql("select mp_here(%s)",(m,)); print('back after drop: gaps', one("select gaps from mp_seen where match_id=%s and user_id=%s",(m,cap_u)))
+d0=q2(); sql("select mp_net(%s)",(m,)); print('reconnected within 5 min → +', (q2()-d0).total_seconds(), '|', one("select comm from mp_balls where match_id=%s order by id desc limit 1",(m,)))
+sql("update mp_overs set net_for=null where match_id=%s",(m,)); sql("update mp_seen set gap_at=now()-interval '6 min' where match_id=%s and user_id=%s",(m,cap_u))
+d0=q2(); sql("select mp_net(%s)",(m,)); print('drop 6 min ago → +', (q2()-d0).total_seconds())

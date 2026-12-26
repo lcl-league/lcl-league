@@ -37,6 +37,7 @@ export const mp = {
   potm: (m: number, key: string) => rpc('mp_potm_vote', { m, p_key: key }),
   toStats: (m: number, on: boolean) => rpc('mp_to_stats', { m, p_on: on }),
   net: (m: number) => rpc('mp_net', { m }),
+  here: (m: number) => TEST ? Promise.resolve(null) : rpc('mp_here', { m }),
   liveNow: () => TEST ? Promise.resolve((window as any).__mpLive || []) : rpc<{ id: number; test: boolean; team_a: string; team_b: string; status: string; start_at: string; score: string | null }[] | null>('mp_live_now'),
   umps: (ids: string[]) => TEST ? Promise.resolve(JSON.parse(localStorage.getItem('lcl.test.umps') || '{}')) : rpc<Record<string, { team: string | null; umps: { key: string; name: string }[] }>>('admin_fixture_umps', { p_ids: ids }),
   umpsSet: async (f: string, team: string, umps: { key: string; name: string }[]) => { if (TEST) { const o = JSON.parse(localStorage.getItem('lcl.test.umps') || '{}'); o[f] = { team, umps }; localStorage.setItem('lcl.test.umps', JSON.stringify(o)); return; } await rpc('admin_fixture_umps_set', { p_fixture: f, p_team: team, p_umps: umps }); },
