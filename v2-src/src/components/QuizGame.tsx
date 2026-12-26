@@ -85,7 +85,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
     setPaused(!!live.paused); if (live.cancelled) setCancelled(true);
     if (live.rev !== revRef.current) { revRef.current = live.rev; a.refresh().then(x => { if (!x) return; setS(x.slots); setPaused(x.paused); setCancelled(x.cancelled); }).catch(() => { }); }
   }, [live]);
-  const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] === id || awayAt.current[idx] || taken) return; setChosen(c => ({ ...c, [idx]: id })); if (sound) tone(660, 60, 'triangle', 0.08); a.answer(idx, id).then(() => setErr('')).catch(e => { if (/ANOTHER_PHONE/.test(e.message)) setTaken(true); else setErr(e.message); }); };
+  const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] === id || awayAt.current[idx] || taken) return; setChosen(c => ({ ...c, [idx]: id })); if (sound) tone(660, 60, 'triangle', 0.08); const my = idx, until = S[idx].close + 4000; const send = () => a.answer(my, id).then(() => setErr('')).catch(e => { if (/ANOTHER_PHONE/.test(e.message)) setTaken(true); else if (/timeout|network|fetch/i.test(e.message) && Date.now() < until) setTimeout(send, 500); else setErr(e.message); }); send(); };
 
   // sounds and vibration: tick in the last 3 seconds, chime or buzz when the answer shows
   const lastTick = useRef(''); useEffect(() => {
