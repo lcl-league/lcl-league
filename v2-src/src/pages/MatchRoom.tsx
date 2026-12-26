@@ -172,9 +172,9 @@ function Actions({ s, id, act, busy, nm, inn, cap, adm }: any) {
     <button key={p.key} className="btn-ghost" disabled={busy} onClick={() => act(() => mp.name(id, 'batter', p.key))}>{readyMark(s, p.key)}{p.name}{p.linked ? '' : ' ·⚠'}</button>)}</div>
     <p className="text-[11.5px] text-mute">⏱ 45 seconds — if you don't pick, the next player in the line-up after the batter who was out comes in.</p></>));
   if (now.status === 'bowl' && mine(now.bowler) && now.rebowl && now.my_over) out.push(box(<Rebowl now={{ ...now, batter: inn.batter }} id={id} act={act} busy={busy} nm={nm} />));
-  else if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={now.fh_extra ? 1 : 6} busy={busy} label={now.fh_extra ? `🟢 ${nm(now.bowler)} — bowl the FREE HIT ball (1 digit)` : `🎯 ${nm(now.bowler)} — bowl over ${now.over}${now.powerplay ? ' ⚡ Powerplay' : ''}`} tip={now.fh_extra ? 'Your last over was a no-ball over, so you bowl one extra ball. It is a Free Hit: the batter can\'t be out on it.' : now.powerplay ? POWER_TIP : NORMAL_TIP} sendText="Bowl" onSend={d => act(() => mp.bowl(id, d))} />));
+  else if (now.status === 'bowl' && mine(now.bowler)) out.push(box(<Keypad n={now.fh_extra ? 1 : 6} busy={busy} label={now.fh_extra ? `🟢 ${nm(now.bowler)} — bowl the FREE HIT ball (1 digit)` : `🎯 ${nm(now.bowler)} — bowl over ${now.over} to ${nm(inn.batter)}${now.powerplay ? ' ⚡ Powerplay' : ''}`} tip={now.fh_extra ? 'Your last over was a no-ball over, so you bowl one extra ball. It is a Free Hit: the batter can\'t be out on it.' : now.powerplay ? POWER_TIP : NORMAL_TIP} sendText="Bowl" onSend={d => act(() => mp.bowl(id, d))} />));
   if (['name_batter', 'bat'].includes(now.status) && mine(now.bowler) && now.my_over) out.push(box(<MyOver now={{ ...now, batter: inn.batter }} id={id} act={act} busy={busy} nm={nm} />));
-  if (['bowl', 'bat'].includes(now.status) && inn.batter && mine(inn.batter)) out.push(box(<>{now.bat_in && now.my_bat && <p className="rounded-lg bg-pitch/15 px-3 py-2 text-[13px] font-semibold text-pitch">✅ Your digits are in: {now.my_bat.split('').join(' ')} — waiting for the bowler. You can still change them below.</p>}<Keypad n={now.fh_extra ? 1 : 7 - now.ball_next} busy={busy} label={now.fh_extra ? `🟢 ${nm(inn.batter)} — bat the FREE HIT ball (1 digit, you can't be out)` : `🏏 ${nm(inn.batter)} — bat ${7 - now.ball_next} ball${now.ball_next === 6 ? '' : 's'}${now.free_hit ? ' · first ball is a FREE HIT 🟢' : ''}`} keys={['0', '1', '2', '3', '4', '6']} tip="Same digit as the bowler on a ball = out. Any other digit = that many runs. 0 = a safe dot ball (no run)." sendText={now.bat_in ? 'Change' : 'Bat'} onSend={d => act(() => mp.bat(id, d))} /></>));
+  if (['bowl', 'bat'].includes(now.status) && inn.batter && mine(inn.batter)) out.push(box(<>{now.bat_in && now.my_bat && <p className="rounded-lg bg-pitch/15 px-3 py-2 text-[13px] font-semibold text-pitch">✅ Your digits are in: {now.my_bat.split('').join(' ')} — waiting for the bowler. You can still change them below.</p>}<Keypad n={now.fh_extra ? 1 : 7 - now.ball_next} busy={busy} label={now.fh_extra ? `🟢 ${nm(inn.batter)} — bat the FREE HIT ball vs ${nm(now.bowler)} (1 digit, you can't be out)` : `🏏 ${nm(inn.batter)} — bat ${7 - now.ball_next} ball${now.ball_next === 6 ? '' : 's'} vs ${nm(now.bowler)}${now.free_hit ? ' · first ball is a FREE HIT 🟢' : ''}`} keys={['0', '1', '2', '3', '4', '6']} tip="Same digit as the bowler on a ball = out. Any other digit = that many runs. 0 = a safe dot ball (no run)." sendText={now.bat_in ? 'Change' : 'Bat'} onSend={d => act(() => mp.bat(id, d))} /></>));
   if (['bowl', 'bat'].includes(now.status) && bowlCap && beforeFinal && now.ball_next === 1 && !now.fh_extra) out.push(box(<ReplaceBox s={s} id={id} act={act} busy={busy} role="bowler" team={inn.bowl_team} cur={now.bowler} nm={nm}
     mentionLeft={s.format.mention_changes - now.changes} options={active(inn.bowl_team).filter((p: any) => p.key !== now.bowler && !noBowl(p.key)).map((p: any) => p.key === now.last_bowler ? { ...p, name: p.name + ' (bowled last over → no-ball)' } : p)} />));
   if (['bowl', 'bat'].includes(now.status) && batCap && beforeFinal && inn.batter) out.push(box(<ReplaceBox s={s} id={id} act={act} busy={busy} role="batter" team={inn.bat_team} cur={inn.batter} nm={nm}
@@ -251,6 +251,9 @@ function LiveBox({ s, inn, left, lim, nm, act, busy, id }: { s: MPState; inn: MP
   const fhNext = !now.fh_extra && (now.free_hit || inn.free_hit);
   const bat = inn.batter ? s.balls.filter(b => b.i === x.inns && b.bat === inn.batter && b.b > 0 && b.k !== 'penalty') : [];
   const br = bat.reduce((a, b) => a + b.r, 0);
+  // the bowler's figures this innings: overs-maidens-runs-wickets
+  const bb = now.bowler ? s.balls.filter(b => b.i === x.inns && b.bowl === now.bowler && b.b > 0) : [], bBalls = bb.filter(b => b.b <= 6 && b.k !== 'penalty').length;
+  const bowlFig = now.bowler ? `${Math.floor(bBalls / 6)}${bBalls % 6 ? '.' + (bBalls % 6) : ''}-${bb.reduce((a, b) => a + b.r + b.x, 0)}-${bb.filter(b => b.w && b.k !== 'hitwicket').length}` : '';
   const what = ({ name_bowler: 'bowling captain names the bowler', bowl: `${nm(now.bowler)} to bowl`, name_batter: 'batting captain names the batter', bat: `${nm(now.batter)} to bat` } as any)[now.status];
   return <div className="card p-3 text-center">
     <div className="flex flex-wrap items-center justify-center gap-1.5 text-[12px]">
@@ -263,12 +266,13 @@ function LiveBox({ s, inn, left, lim, nm, act, busy, id }: { s: MPState; inn: MP
     <div className="mt-2 flex justify-center gap-1.5">{[1, 2, 3, 4, 5, 6].map(n => <span key={n} className={`h-2.5 w-7 rounded-full ${n <= counted ? 'bg-gold' : n === ballNo ? 'bg-gold/40 animate-pulse' : 'bg-card2'}`} />)}</div>
     <div className={`score mt-2 text-[34px] ${extraTime ? 'text-pitch' : left < 60 ? 'text-red' : 'text-gold'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
     {naming ? <div className="mt-1 text-[12px] font-bold text-gold">🧢 {T(now.status === 'name_bowler' ? 'Bowling captain: 45 seconds to name the bowler' : 'Batting captain: 45 seconds to name the batter')}</div>
-      : <div className="mt-1 space-y-1 text-[12.5px]">
-        {showBowl && <div className="flex items-center justify-center gap-2"><span>🎯 {nm(now.bowler)}</span><b className="text-[11.5px]">{chip(bowlDone)}</b></div>}
-        {showBat && inn.batter && <div className="flex items-center justify-center gap-2"><span>🏏 {nm(inn.batter)}</span><b className="text-[11.5px]">{chip(batDone || false)}</b></div>}
-      </div>}
+      : null}
+    {/* both names for everyone; each side sees only its own call */}
+    <div className="mx-auto mt-2 max-w-[320px] space-y-1 text-left text-[13px]">
+      {now.bowler && <div className="flex items-center gap-2 rounded-lg bg-card2/60 px-2.5 py-1.5"><span className="shrink-0 whitespace-nowrap text-[11px] font-bold uppercase text-mute">🎯 {T('Bowling')}</span><b className="min-w-0 flex-1 truncate">{nm(now.bowler)} <span className="font-normal text-mute">{bowlFig}</span></b>{!naming && showBowl && <b className="text-[11px]">{chip(bowlDone)}</b>}</div>}
+      {inn.batter && <div className="flex items-center gap-2 rounded-lg bg-card2/60 px-2.5 py-1.5"><span className="shrink-0 whitespace-nowrap text-[11px] font-bold uppercase text-mute">🏏 {T('Batting')}</span><b className="min-w-0 flex-1 truncate">{nm(inn.batter)} {br}({bat.length})*</b>{!naming && showBat && <b className="text-[11px]">{chip(batDone || false)}</b>}</div>}
+    </div>
     {naming && <div className="mt-1.5 text-[12px] text-mute">{T(what)}</div>}
-    {inn.batter && <div className="mt-1 text-[13px]">🏏 {T('At the crease')}: <b>{nm(inn.batter)} {br}({bat.length})*</b></div>}
     <OverBalls fh={now.fh_extra} balls={over} />
     {net?.can && <div className="mt-2 border-t border-line pt-2">{net.used ? <p className="text-[12px] text-pitch">📶 {T('Net issue claimed for this turn.')}</p>
       : <button className="btn-ghost btn-sm" disabled={busy} onClick={() => act(() => mp.net(id))}>📶 {T('Net issue? +30 seconds')}</button>}
