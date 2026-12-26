@@ -74,7 +74,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
   useEffect(() => {
     if (phase.k === 'final') return;
     a.join(true).then(r => setTaken(!r.mine)).catch(() => { }); const j = setInterval(() => a.join(false).then(r => setTaken(!r.mine)).catch(() => { }), 20000);
-    const poll = () => a.live(idxRef.current >= 0 ? idxRef.current : null).then(setLive).catch(() => { }); poll(); const l = setInterval(poll, 5000);
+    const poll = () => a.live(idxRef.current >= 0 ? idxRef.current : null).then(setLive).catch(() => { }); poll(); const l = setInterval(poll, 7000 + Math.floor(Math.random() * 2000));
     return () => { clearInterval(j); clearInterval(l); };
   }, [a, phase.k === 'final']);
 
