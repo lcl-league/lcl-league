@@ -111,3 +111,7 @@ alter table public.mp_innings add column if not exists bat_blocked text[] not nu
 alter table public.mp_innings add column if not exists batter_from int not null default 0;
 alter table public.mp_overs add column if not exists changes int not null default 0;
 alter table public.mp_overs add column if not exists blocked text[] not null default '{}';
+
+-- (round 4) at most 5 bowlers in an innings; the batter's digits wait here (secret) until the bowler's are in
+alter table public.mp_formats add column if not exists max_bowlers int not null default 5;
+alter table public.mp_overs add column if not exists bat_pending text;

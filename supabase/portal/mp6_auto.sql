@@ -57,7 +57,7 @@ begin
       elsif o.status = 'name_bowler' and public.mp_botcap(m, r.bowl_team) then
         -- an admin playing one player bowls the 1st and 5th overs; otherwise the least-used bowler
         select player_key into k from public.mp_xi p where p.match_id = m and p.team = r.bowl_team and p.active
-          and (select count(*) from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.bowler = p.player_key and not v.penalty) < f.max_overs_bowler
+          and public.mp_can_bowl(m, x.inns, r.over_no, p.player_key) is null
           and p.player_key is distinct from (select bowler from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.over_no = r.over_no - 1)
           order by (p.user_id is not null and r.over_no in (1, 5)) desc, (select count(*) from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.bowler = p.player_key) , random() limit 1;
         if k is not null then perform public.mp_name(m, 'bowler', k); did := 'bowler ' || k; end if;

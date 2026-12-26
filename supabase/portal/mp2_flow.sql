@@ -5,6 +5,58 @@ create or replace function public.mp_fmt(m bigint) returns public.mp_formats lan
 create or replace function public.mp_limit(m bigint) returns interval language sql stable security definer set search_path = public as $$
   select make_interval(mins => (select sum(x) from unnest((public.mp_fmt(m)).call_mins) x)::int) $$;
 revoke all on function public.mp_fmt(bigint) from public, anon, authenticated; revoke all on function public.mp_limit(bigint) from public, anon, authenticated;
+-- time for one step: captains get 45 seconds to name a bowler / batter; bowler and batter share the 1 + 1 + 1 minute clock
+create or replace function public.mp_stage_lim(m bigint, st text) returns interval language sql stable security definer set search_path = public as $$
+  select case when st in ('name_bowler', 'name_batter') then interval '45 seconds' else public.mp_limit(m) end $$;
+revoke all on function public.mp_stage_lim(bigint, text) from public, anon, authenticated;
+-- before the final call (bowler/batter changes are allowed until then)
+create or replace function public.mp_before_final(m bigint, o public.mp_overs) returns boolean language sql stable security definer set search_path = public as $$
+  select o.status not in ('bowl', 'bat') or now() < o.called_at + make_interval(mins => ((public.mp_fmt(m)).call_mins[1] + (public.mp_fmt(m)).call_mins[2])) $$;
+revoke all on function public.mp_before_final(bigint, public.mp_overs) from public, anon, authenticated;
+-- can this player bowl this over? (overs left, and at most 5 different bowlers in an innings)
+create or replace function public.mp_can_bowl(m bigint, i int, ov int, k text) returns text language sql stable security definer set search_path = public as $$
+  select case when (select count(*) from public.mp_overs where match_id = m and inns = i and bowler = k and not penalty and over_no <> ov) >= (public.mp_fmt(m)).max_overs_bowler
+      then 'That bowler has bowled his ' || (public.mp_fmt(m)).max_overs_bowler || ' overs.'
+    when not exists (select 1 from public.mp_overs where match_id = m and inns = i and bowler = k and not penalty and over_no <> ov)
+      and (select count(distinct bowler) from public.mp_overs where match_id = m and inns = i and not penalty and over_no <> ov and bowler is not null) >= (public.mp_fmt(m)).max_bowlers
+      then 'Only ' || (public.mp_fmt(m)).max_bowlers || ' bowlers can bowl in an innings — pick one who has bowled already.' end $$;
+revoke all on function public.mp_can_bowl(bigint, int, int, text) from public, anon, authenticated;
+-- the captain didn't name a bowler in time: the next player in the line-up after the last over's bowler who may bowl (wrapping to the top)
+create or replace function public.mp_next_bowler(m bigint, i int, ov int) returns text language plpgsql stable security definer set search_path = public as $$
+declare r public.mp_innings; prev text; ps int; k text;
+begin
+  select * into r from public.mp_innings where match_id = m and inns = i;
+  select bowler into prev from public.mp_overs where match_id = m and inns = i and over_no = ov - 1;
+  select slot into ps from public.mp_xi where match_id = m and team = upper(r.bowl_team) and player_key = prev and active;
+  select p.player_key into k from public.mp_xi p where p.match_id = m and p.team = upper(r.bowl_team) and p.active and p.player_key is distinct from prev
+    and public.mp_can_bowl(m, i, ov, p.player_key) is null
+    order by (p.slot <= coalesce(ps, 0)), p.slot limit 1;
+  return k;
+end $$;
+revoke all on function public.mp_next_bowler(bigint, int, int) from public, anon, authenticated;
+-- the captain didn't name a batter in time: the next player in the line-up after the batter who was just out (wrapping to the top)
+create or replace function public.mp_next_batter(m bigint, i int) returns text language plpgsql stable security definer set search_path = public as $$
+declare r public.mp_innings; last_out text; ps int; k text;
+begin
+  select * into r from public.mp_innings where match_id = m and inns = i;
+  select batter into last_out from public.mp_balls where match_id = m and inns = i and wicket order by id desc limit 1;
+  select slot into ps from public.mp_xi where match_id = m and team = upper(r.bat_team) and player_key = last_out;
+  select p.player_key into k from public.mp_xi p where p.match_id = m and p.team = upper(r.bat_team) and p.active and p.player_key <> all (r.bat_blocked)
+    and not exists (select 1 from public.mp_balls b where b.match_id = m and b.inns = i and b.batter = p.player_key and b.wicket)
+    order by (p.slot <= coalesce(ps, 0)), p.slot limit 1;
+  return k;
+end $$;
+revoke all on function public.mp_next_batter(bigint, int) from public, anon, authenticated;
+-- both named: the bowler and the batter type at the same time, on one clock
+create or replace function public.mp_go(m bigint, why text default null) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs;
+begin
+  select * into x from public.mp_matches where id = m; select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  update public.mp_overs set status = 'bowl', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+  perform public.mp_ping(m, o.bowler, coalesce(why, case when o.fh_extra then 'bowl the Free Hit ball' when o.rebowl then 'bowl the last ' || (7 - o.ball_next) || ' ball(s)' else 'bowl over ' || r.over_no end));
+  if o.bat_pending is null then perform public.mp_ping(m, r.batter, case when o.fh_extra then 'bat the Free Hit ball' else 'bat' end); end if;
+end $$;
+revoke all on function public.mp_go(bigint, text) from public, anon, authenticated;
 
 -- tell a player it's his turn (push), once per stage
 create or replace function public.mp_ping(m bigint, k text, what text) returns void language plpgsql security definer set search_path = public as $$
@@ -86,8 +138,8 @@ begin
     perform public.mp_check_end(m); return;
   end if;
   if o.ball_next > 6 and o.noball and not o.fh_extra then
-    update public.mp_overs set fh_extra = true, bowl_digits = null, status = 'bowl', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-    perform public.mp_ping(m, o.bowler, 'bowl the Free Hit ball'); return;
+    update public.mp_overs set fh_extra = true, bowl_digits = null, bat_pending = null where match_id = m and inns = x.inns and over_no = r.over_no;
+    perform public.mp_go(m); return;
   end if;
   if o.ball_next > 6 then
     update public.mp_overs set status = 'done' where match_id = m and inns = x.inns and over_no = r.over_no;
@@ -96,7 +148,7 @@ begin
     return;
   end if;
   -- balls left in this over: the batter's turn (or name a new batter after a wicket)
-  update public.mp_overs set status = case when r.batter is null then 'name_batter' else 'bat' end, rebowl = r.batter is null, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+  update public.mp_overs set status = case when r.batter is null then 'name_batter' else 'bat' end, rebowl = r.batter is null, bat_pending = null, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
   if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat ' || (7 - o.ball_next) || ' ball' || case when o.ball_next = 6 then '' else 's' end); end if;
 end $$;
 revoke all on function public.mp_advance(bigint) from public, anon, authenticated;
@@ -162,9 +214,10 @@ begin
     if not public.mp_can_cap(m, r.bowl_team) then raise exception 'Only the bowling captain names the bowler.'; end if;
     if o.status <> 'name_bowler' then raise exception 'Not the time to name a bowler.'; end if;
     if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bowl_team) and player_key = k and active) then raise exception 'Pick a bowler from your Playing VI.'; end if;
-    if (select count(*) from public.mp_overs where match_id = m and inns = x.inns and bowler = k and not penalty and over_no <> r.over_no) >= f.max_overs_bowler then raise exception 'That bowler has bowled his % overs.', f.max_overs_bowler; end if;
-    update public.mp_overs set bowler = k, status = 'bowl', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-    perform public.mp_ping(m, k, 'bowl over ' || r.over_no);
+    if public.mp_can_bowl(m, x.inns, r.over_no, k) is not null then raise exception '%', public.mp_can_bowl(m, x.inns, r.over_no, k); end if;
+    update public.mp_overs set bowler = k where match_id = m and inns = x.inns and over_no = r.over_no;
+    if r.batter is null then update public.mp_overs set status = 'name_batter', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
+    else perform public.mp_go(m); end if;
   elsif p_role = 'batter' then
     if not public.mp_can_cap(m, r.bat_team) then raise exception 'Only the batting captain names the batter.'; end if;
     if r.batter is not null then raise exception 'There is already a batter in.'; end if;
@@ -172,8 +225,7 @@ begin
     if k = any (r.bat_blocked) then raise exception 'That batter was changed for this wicket — he can bat again after the next wicket.'; end if;
     if exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and batter = k and wicket) then raise exception 'That batter is already out.'; end if;
     update public.mp_innings set batter = k, batter_from = (select count(*) from public.mp_balls b where b.match_id = m and b.inns = x.inns and b.kind <> 'note' and b.ball > 0) where match_id = m and inns = x.inns;
-    if o.status = 'name_batter' then update public.mp_overs set status = case when o.rebowl then 'bowl' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-      if o.rebowl then perform public.mp_ping(m, o.bowler, 'bowl the last ' || (7 - o.ball_next) || ' ball(s) to the new batter'); else perform public.mp_ping(m, k, 'bat'); end if; end if;
+    if o.status = 'name_batter' then perform public.mp_go(m); end if;
   else raise exception 'Name a batter or a bowler.'; end if;
 end $$;
 grant execute on function public.mp_name(bigint, text, text) to authenticated;
@@ -191,8 +243,8 @@ begin
     if d !~ '^[0-9]$' or d::int <> all ((public.mp_fmt(m)).bowl_digits) then raise exception 'Bowl one digit: %.', array_to_string((public.mp_fmt(m)).bowl_digits, ', '); end if;
     if o.status = 'bat' and o.ball_next = 7 and o.bowl_digits is not null then update public.mp_overs set bowl_digits = d where match_id = m and inns = x.inns and over_no = r.over_no; return; end if;
     if o.status <> 'bowl' then raise exception 'It is not time to bowl.'; end if;
-    update public.mp_overs set bowl_digits = d, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-    if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat the Free Hit ball'); end if; return;
+    update public.mp_overs set bowl_digits = d, status = 'bat' where match_id = m and inns = x.inns and over_no = r.over_no;
+    if o.bat_pending is not null then perform public.mp_bat_run(m, o.bat_pending); end if; return;
   end if;
   if d !~ '^[0-9]{1,6}$' or exists (select 1 from regexp_split_to_table(d, '') z where z::int <> all ((public.mp_fmt(m)).bowl_digits)) then
     raise exception 'Use only the digits %.', array_to_string((public.mp_fmt(m)).bowl_digits, ', '); end if;
@@ -202,32 +254,49 @@ begin
     e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);          -- the new balls are checked on their own (Ball 5 / 4 / 3 rule)
     d := left(o.bowl_digits, o.ball_next - 1) || d;
     update public.mp_overs set bowl_digits = d, noball = e is not null or public.mp_consec(m, x.inns, r.over_no), rebowl = false,
-      status = case when o.status = 'bowl' then case when r.batter is null then 'name_batter' else 'bat' end else o.status end,
-      called_at = case when o.status = 'bowl' then now() else called_at end where match_id = m and inns = x.inns and over_no = r.over_no;
-    if o.status = 'bowl' and r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
+      status = case when o.status = 'bowl' then 'bat' else o.status end where match_id = m and inns = x.inns and over_no = r.over_no;
+    if o.status = 'bowl' and o.bat_pending is not null then perform public.mp_bat_run(m, o.bat_pending); end if;
     return;
   end if;
   if length(d) <> 6 then raise exception 'Enter 6 digits for your over.'; end if;
   e := public.mp_check_bowl(public.mp_fmt(m), d, r.over_no);      -- breaking the over's rule is allowed, but it is a no-ball over
   if o.status <> 'bowl' then raise exception 'It is not time to bowl (or the first ball of your over has been played).'; end if;
-  update public.mp_overs set bowl_digits = d, noball = e is not null or public.mp_consec(m, x.inns, r.over_no), status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-  if r.batter is not null then perform public.mp_ping(m, r.batter, 'bat'); end if;
+  update public.mp_overs set bowl_digits = d, noball = e is not null or public.mp_consec(m, x.inns, r.over_no), status = 'bat' where match_id = m and inns = x.inns and over_no = r.over_no;
+  if o.bat_pending is not null then perform public.mp_bat_run(m, o.bat_pending); end if;
 end $$;
 grant execute on function public.mp_bowl(bigint, text) to authenticated;
 
 -- the batter enters his digits for the balls left in the over (only he can)
+-- (the bowler and the batter type at the same time: the batter's digits wait, secret, until the bowler's are in)
 create or replace function public.mp_bat(m bigint, p_digits text) returns jsonb language plpgsql security definer set search_path = public as $$
-declare x public.mp_matches; r public.mp_innings; o public.mp_overs; e text; d text := regexp_replace(coalesce(p_digits, ''), '\s', '', 'g');
-  n int; i int; bw int; bt int; fh boolean; out boolean := false; got int := 0;
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; e text; d text := regexp_replace(coalesce(p_digits, ''), '\s', '', 'g'); n int;
 begin
   if not public.mp_open() then raise exception 'Not available.'; end if;
   select * into x from public.mp_matches where id = m for update;
   if x.status <> 'live' then raise exception 'The match is not in play.'; end if;
   select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
-  if o.status <> 'bat' then raise exception 'It is not time to bat.'; end if;
+  if r.batter is null or o.status not in ('bowl', 'bat') then raise exception 'It is not time to bat.'; end if;
   if not public.mp_uid_ok(m, r.batter) then raise exception 'Only % can bat now.', public.mp_pname(m, r.batter); end if;
   n := case when o.fh_extra then 1 else 7 - o.ball_next end;
   e := public.mp_check_bat(public.mp_fmt(m), d, n); if e is not null then raise exception '%', e; end if;
+  if o.status = 'bowl' then            -- the bowler is still typing: keep the digits (they can be changed until then)
+    update public.mp_overs set bat_pending = d where match_id = m and inns = x.inns and over_no = r.over_no;
+    return jsonb_build_object('waiting', true);
+  end if;
+  return public.mp_bat_run(m, d);
+end $$;
+grant execute on function public.mp_bat(bigint, text) to authenticated;
+
+-- play the balls (both sets of digits are in)
+create or replace function public.mp_bat_run(m bigint, d text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; n int; i int; bw int; bt int; fh boolean; out boolean := false; got int := 0;
+begin
+  select * into x from public.mp_matches where id = m for update;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if o.status <> 'bat' then raise exception 'It is not time to bat.'; end if;
+  update public.mp_overs set bat_pending = null where match_id = m and inns = x.inns and over_no = r.over_no;
+  n := case when o.fh_extra then 1 else 7 - o.ball_next end;
+  if length(d) <> n then return jsonb_build_object('runs', 0, 'out', false); end if;
   if o.fh_extra then                       -- the extra Free Hit ball: can't be out
     bw := o.bowl_digits::int; bt := d::int;
     update public.mp_overs set ball_next = 8 where match_id = m and inns = x.inns and over_no = r.over_no;
@@ -257,7 +326,7 @@ begin
   perform public.mp_advance(m);
   return jsonb_build_object('runs', got, 'out', out);
 end $$;
-grant execute on function public.mp_bat(bigint, text) to authenticated;
+revoke all on function public.mp_bat_run(bigint, text) from public, anon, authenticated;
 
 -- ───────── mention change (rule 2.13 / 3.6 / 3.7): the named player isn't online — captain names another, before the final call ─────────
 create or replace function public.mp_rename(m bigint, p_role text, p_key text) returns void language plpgsql security definer set search_path = public as $$
@@ -270,26 +339,27 @@ begin
   if p_role = 'bowler' then
     if not public.mp_can_cap(m, r.bowl_team) then raise exception 'Only the bowling captain can change the bowler.'; end if;
     if o.status not in ('bowl', 'name_batter', 'bat') or o.ball_next > 1 or o.fh_extra then raise exception 'The bowler can only be changed before the first ball of the over.'; end if;
+    if not public.mp_before_final(m, o) then raise exception 'Changes are only allowed before the final call.'; end if;
     if o.changes >= f.mention_changes then raise exception 'Only % bowler changes are allowed in one over.', f.mention_changes; end if;
     if k = o.bowler or k = any (o.blocked) then raise exception 'Pick a different bowler.'; end if;
     if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bowl_team) and player_key = k and active) then raise exception 'Pick a bowler from your Playing VI.'; end if;
-    if (select count(*) from public.mp_overs where match_id = m and inns = x.inns and bowler = k and not penalty and over_no <> r.over_no) >= f.max_overs_bowler then raise exception 'That bowler has bowled his % overs.', f.max_overs_bowler; end if;
-    update public.mp_overs set blocked = blocked || o.bowler, bowler = k, changes = changes + 1, bowl_digits = null, noball = false, rebowl = false, status = 'bowl', called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-    perform public.mp_ping(m, k, 'bowl over ' || r.over_no || ' (bowler change)');
+    if public.mp_can_bowl(m, x.inns, r.over_no, k) is not null then raise exception '%', public.mp_can_bowl(m, x.inns, r.over_no, k); end if;
+    update public.mp_overs set blocked = blocked || o.bowler, bowler = k, changes = changes + 1, bowl_digits = null, noball = false, rebowl = false where match_id = m and inns = x.inns and over_no = r.over_no;
+    if o.status = 'name_batter' then null; else perform public.mp_go(m, 'bowl over ' || r.over_no || ' (bowler change)'); end if;
   elsif p_role = 'batter' then
     if not public.mp_can_cap(m, r.bat_team) then raise exception 'Only the batting captain can change the batter.'; end if;
     if r.batter is null then raise exception 'Name a batter first.'; end if;
     faced := (select count(*) from public.mp_balls b where b.match_id = m and b.inns = x.inns and b.ball > 0 and b.kind <> 'note') - r.batter_from;
     if faced > 0 then raise exception 'The batter has already faced a ball — he can''t be changed now.'; end if;
+    if not public.mp_before_final(m, o) then raise exception 'Changes are only allowed before the final call.'; end if;
     if r.bat_changes >= f.mention_changes then raise exception 'Only % batter changes are allowed between wickets.', f.mention_changes; end if;
     if k = r.batter or k = any (r.bat_blocked) then raise exception 'Pick a different batter.'; end if;
     if not exists (select 1 from public.mp_xi where match_id = m and team = upper(r.bat_team) and player_key = k and active) then raise exception 'Pick a batter from your Playing VI.'; end if;
     if exists (select 1 from public.mp_balls where match_id = m and inns = x.inns and batter = k and wicket) then raise exception 'That batter is already out.'; end if;
     update public.mp_innings set bat_blocked = bat_blocked || r.batter, batter = k, bat_changes = bat_changes + 1 where match_id = m and inns = x.inns;
-    if o.status = 'bat' then         -- the bowler already typed: ask him to keep or change his digits for the new batter
-      update public.mp_overs set status = 'bowl', rebowl = true, called_at = now() where match_id = m and inns = x.inns and over_no = r.over_no;
-      perform public.mp_ping(m, o.bowler, 'new batter — keep or change your digits');
-    else perform public.mp_ping(m, k, 'bat (batter change)'); end if;
+    update public.mp_overs set bat_pending = null, rebowl = rebowl or o.status = 'bat' where match_id = m and inns = x.inns and over_no = r.over_no;
+    if o.status in ('bowl', 'bat') then        -- a fresh clock for both (the bowler can keep or change his digits for the new batter)
+      perform public.mp_go(m, case when o.status = 'bat' then 'new batter — keep or change your digits' end); end if;
   else raise exception 'Change a batter or a bowler.'; end if;
   insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, r.over_no, 0, 'note', '🔁 ' || initcap(p_role) || ' change: ' || public.mp_pname(m, k) || ' comes in');
 end $$;
@@ -317,12 +387,30 @@ begin
     select count(*) into used from public.mp_changes where match_id = m and team = tm and kind = p_kind and counted;
     if used >= (case when p_kind = 'sub' then f.subs else f.impacts end) then raise exception 'No % left for %.', case when p_kind = 'sub' then 'substitutes' else 'Impact Player' end, initcap(tm); end if;
     if p_kind = 'sub' and exists (select 1 from public.mp_balls where match_id = m and ball > 0 and (batter = ko or bowler = ko)) then raise exception 'A substitute only replaces a player who has not batted or bowled — use the Impact Player.'; end if;
-    if ko = r.batter or (ko = o.bowler and o.status in ('bowl', 'bat', 'name_batter')) then raise exception 'You can''t replace the batter at the crease or the bowler of this over.'; end if;
+  end if;
+  -- replacing the batter at the crease or this over's bowler: only before he has played a ball, and before the final call — the new man takes his place
+  if x.status = 'live' and ko = r.batter then
+    if (select count(*) from public.mp_balls b where b.match_id = m and b.inns = x.inns and b.ball > 0 and b.kind <> 'note') - r.batter_from > 0 then raise exception 'The batter has already faced a ball — he can''t be replaced now.'; end if;
+    if not public.mp_before_final(m, o) then raise exception 'Changes are only allowed before the final call.'; end if;
+  end if;
+  if x.status = 'live' and ko = o.bowler and o.status in ('bowl', 'bat', 'name_batter') then
+    if o.ball_next > 1 or o.fh_extra then raise exception 'The bowler can only be replaced before the first ball of his over.'; end if;
+    if not public.mp_before_final(m, o) then raise exception 'Changes are only allowed before the final call.'; end if;
+    if (select count(distinct bowler) from public.mp_overs where match_id = m and inns = x.inns and not penalty and over_no <> r.over_no and bowler is not null) >= f.max_bowlers then
+      raise exception 'Only % bowlers can bowl in an innings — the new player can''t bowl this over.', f.max_bowlers; end if;
   end if;
   update public.mp_xi set active = false where match_id = m and team = tm and player_key = ko;
   insert into public.mp_xi (match_id, team, slot, player_key, player_name, user_id, came_by) values (m, tm, sl, ki, coalesce(p_in_name, initcap(ki)),
     (select user_id from public.lcl_player_links where player_key = ki and status = 'approved' limit 1), p_kind);
   insert into public.mp_changes (match_id, team, kind, out_key, in_key, counted) values (m, tm, p_kind, ko, ki, started);
+  if x.status = 'live' and ko = r.batter then
+    update public.mp_innings set batter = ki where match_id = m and inns = x.inns;
+    update public.mp_overs set bat_pending = null, rebowl = rebowl or o.status = 'bat' where match_id = m and inns = x.inns and over_no = r.over_no;
+    if o.status in ('bowl', 'bat') then perform public.mp_go(m, case when o.status = 'bat' then 'new batter — keep or change your digits' end); end if;
+  elsif x.status = 'live' and ko = o.bowler and o.status in ('bowl', 'bat', 'name_batter') then
+    update public.mp_overs set bowler = ki, bowl_digits = null, noball = false, rebowl = false where match_id = m and inns = x.inns and over_no = r.over_no;
+    if o.status <> 'name_batter' then perform public.mp_go(m, 'bowl over ' || r.over_no || ' (came in as ' || case when p_kind = 'sub' then 'substitute' else 'Impact Player' end || ')'); end if;
+  end if;
   if started then
     insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, coalesce(r.over_no, 1), 0, 'note',
       case when p_kind = 'sub' then '🔄 Substitute' else '⚡ Impact Player' end || ' for ' || initcap(tm) || ': ' || coalesce(p_in_name, initcap(ki)) || ' in, ' || public.mp_pname(m, ko) || ' out');

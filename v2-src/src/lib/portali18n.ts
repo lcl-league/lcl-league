@@ -5,6 +5,7 @@ const ML: Record<string, string> = {
   'Net issue claimed for this turn.': 'ഈ ഊഴത്തിന് നെറ്റ് പ്രശ്നം അറിയിച്ചു.', 'Net issue? +30 seconds': 'നെറ്റ് പ്രശ്നമുണ്ടോ? +30 സെക്കൻഡ്',
   'Captain only, once per turn. If the website saw that player lose connection in the last 5 minutes, 30 more seconds are added (60 in all).': 'ക്യാപ്റ്റന് മാത്രം, ഒരു ഊഴത്തിൽ ഒരിക്കൽ. കഴിഞ്ഞ 5 മിനിറ്റിൽ ആ കളിക്കാരന്റെ കണക്ഷൻ പോയതായി വെബ്സൈറ്റ് കണ്ടാൽ 30 സെക്കൻഡ് കൂടി (ആകെ 60).',
   'Online in your team': 'നിങ്ങളുടെ ടീമിൽ ഓൺലൈൻ', 'nobody else right now': 'ഇപ്പോൾ ആരുമില്ല', 'Only your team sees this. 🟢 also shows next to names when the captain picks players.': 'നിങ്ങളുടെ ടീം മാത്രം കാണും. ക്യാപ്റ്റൻ കളിക്കാരെ തിരഞ്ഞെടുക്കുമ്പോൾ പേരിനടുത്തും 🟢 കാണാം.',
+  'digits in': 'അക്കങ്ങൾ നൽകി', 'Bowling captain: 45 seconds to name the bowler': 'ബൗളിംഗ് ക്യാപ്റ്റൻ: ബൗളറെ തിരഞ്ഞെടുക്കാൻ 45 സെക്കൻഡ്', 'Batting captain: 45 seconds to name the batter': 'ബാറ്റിംഗ് ക്യാപ്റ്റൻ: ബാറ്ററെ തിരഞ്ഞെടുക്കാൻ 45 സെക്കൻഡ്',
   // live box (round 3)
   'Over': 'ഓവർ', 'Ball': 'ബോൾ', 'of': '/', 'No-ball over': 'നോ-ബോൾ ഓവർ', 'Free Hit ball (extra)': 'ഫ്രീ ഹിറ്റ് ബോൾ (അധികം)', 'Free Hit next ball': 'അടുത്ത ബോൾ ഫ്രീ ഹിറ്റ്',
   'Net-issue extra time': 'നെറ്റ് പ്രശ്നം — അധിക സമയം', 'At the crease': 'ക്രീസിൽ', 'Net issue claimed for this turn — 60 seconds added.': 'ഈ ഊഴത്തിന് നെറ്റ് പ്രശ്നം അറിയിച്ചു — 60 സെക്കൻഡ് കൂട്ടി.',

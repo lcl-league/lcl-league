@@ -13,7 +13,7 @@ for i in range(300):
 now=s['now']; turn=one("select mp_turn_team(%s)",(m,)); print('turn team', turn, 'status', now['status'])
 cap_u = A if turn=='TEAM X' else B; other = B if cap_u==A else A
 d0=one("select called_at from mp_overs where match_id=%s and status='bowl'",(m,))
-as_(other); tryit('other team captain cannot claim', "select mp_net(%s)",(m,),False)
+as_(other); tryit('batting captain may also claim while his batter has not typed', "select mp_net(%s)",(m,),True)
 as_(cap_u); tryit('turn team captain claims net issue', "select mp_net(%s)",(m,),True)
 d1=one("select called_at from mp_overs where match_id=%s and status='bowl'",(m,)); print('deadline moved by', (d1-d0).total_seconds(),'s')
 tryit('second claim same turn refused', "select mp_net(%s)",(m,),False)

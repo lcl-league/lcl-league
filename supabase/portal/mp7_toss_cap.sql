@@ -40,7 +40,7 @@ begin
   if public.mp_cap(t) = auth.uid() then return true; end if;                  -- the real captain is back
   if public.mp_cap(t) is null then return true; end if;
   w := public.mp_cap_wait(m, t);
-  return w is not null and now() >= w + interval '1 minute';
+  return w is not null and now() >= w + case when x.status = 'live' then interval '30 seconds' else interval '1 minute' end;
 end $$;
 revoke all on function public.mp_cap_wait(bigint, text) from public, anon, authenticated; revoke all on function public.mp_can_take(bigint, text) from public, anon, authenticated;
 create or replace function public.mp_take_cap(m bigint, p_team text) returns void language plpgsql security definer set search_path = public as $$

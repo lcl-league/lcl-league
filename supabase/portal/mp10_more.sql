@@ -72,13 +72,13 @@ begin
     continue when o.called_at is null;
     c := (public.mp_fmt(x.id)).call_mins; el := extract(epoch from now() - o.called_at);
     st := case when el >= 60 * (c[1] + c[2]) then 'Final call' when el >= 60 * c[1] then '2nd call' end;
-    continue when st is null;
-    t := public.mp_turn_team(x.id);
-    u := case o.status when 'bowl' then public.mp_uid(x.id, o.bowler) when 'bat' then public.mp_uid(x.id, r.batter) else public.mp_capuid(x.id, t) end;
-    continue when u is null;
-    if public.lcl_notify(u, 'website', '⏰ ' || st || ': ' || case o.status when 'bowl' then 'bowl now' when 'bat' then 'bat now' when 'name_bowler' then 'name the bowler' else 'name the batter' end,
-        initcap(x.team_a) || ' v ' || initcap(x.team_b) || ' — tap to open the match room.', '#/match-room/' || x.id,
-        'mpcall:' || x.id || ':' || extract(epoch from o.called_at)::bigint || ':' || st, 'high', true, 'match') is not null then n := n + 1; end if;
+    continue when st is null or o.status not in ('bowl', 'bat');      -- (captains have 45 seconds: no extra calls)
+    -- the bowler (until he has typed) and the batter (until he has typed) — both on the same clock
+    for u, t in select z.u, z.t from (values (case when o.status = 'bowl' then public.mp_uid(x.id, o.bowler) end, 'bowl now'),
+                                             (case when o.bat_pending is null then public.mp_uid(x.id, r.batter) end, 'bat now')) z(u, t) where z.u is not null loop
+      if public.lcl_notify(u, 'website', '⏰ ' || st || ': ' || t, initcap(x.team_a) || ' v ' || initcap(x.team_b) || ' — tap to open the match room.', '#/match-room/' || x.id,
+          'mpcall:' || x.id || ':' || extract(epoch from o.called_at)::bigint || ':' || st || ':' || t, 'high', true, 'match') is not null then n := n + 1; end if;
+    end loop;
   end loop;
   if n > 0 then perform public.mp_push_now(); end if;
   return n || ' call alert(s)';

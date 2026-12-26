@@ -71,3 +71,56 @@ create or replace function public.mp_extra(m bigint) returns jsonb language sql 
     'online_team', public.mp_chat_team(m),
     'online', case when public.mp_chat_team(m) is not null then public.mp_online_keys(m, public.mp_chat_team(m)) end) end $$;
 revoke all on function public.mp_extra(bigint) from public, anon; grant execute on function public.mp_extra(bigint) to authenticated;
+
+-- ───────── (round 4) bowler and batter act at the same time: either captain may claim a net issue for his own man ─────────
+alter table public.mp_overs add column if not exists net_bat_for timestamptz;
+-- the team (of the two) that this captain may claim for now
+create or replace function public.mp_net_team(m bigint) returns text language plpgsql stable security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs;
+begin
+  select * into x from public.mp_matches where id = m; if x.status <> 'live' then return null; end if;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no;
+  if o.status in ('name_bowler', 'bowl') and coalesce(public.mp_can_cap(m, r.bowl_team), false) then return r.bowl_team; end if;
+  if (o.status in ('name_batter', 'bat') or (o.status = 'bowl' and o.bat_pending is null)) and coalesce(public.mp_can_cap(m, r.bat_team), false) then return r.bat_team; end if;
+  return null;
+end $$;
+revoke all on function public.mp_net_team(bigint) from public, anon, authenticated;
+
+create or replace function public.mp_net(m bigint) returns void language plpgsql security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; t text; who text; u uuid; ok boolean; add interval; bowling boolean;
+begin
+  if not public.mp_open() or auth.uid() is null then raise exception 'Not available.'; end if;
+  select * into x from public.mp_matches where id = m for update;
+  if x.status <> 'live' then raise exception 'A net issue can only be claimed during play.'; end if;
+  select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no for update;
+  t := public.mp_net_team(m);
+  if t is null then raise exception 'Only the captain of a team that must act now can claim a net issue.'; end if;
+  bowling := t = r.bowl_team;
+  if (bowling and o.net_for is not null and o.net_for = o.called_at) or (not bowling and o.net_bat_for is not null and o.net_bat_for = o.called_at) then
+    raise exception 'A net issue was already claimed for this turn.'; end if;
+  who := case when o.status = 'name_bowler' or o.status = 'name_batter' then 'the captain' when bowling then coalesce(public.mp_pname(m, o.bowler), 'the bowler') else coalesce(public.mp_pname(m, r.batter), 'the batter') end;
+  u := case when o.status in ('name_bowler', 'name_batter') then public.mp_capuid(m, t) when bowling then public.mp_uid(m, o.bowler) else public.mp_uid(m, r.batter) end;
+  ok := u is not null and public.mp_dropped(m, u);
+  add := case when ok then interval '60 seconds' else interval '30 seconds' end;
+  update public.mp_overs set called_at = called_at + add,
+    net_for = case when bowling then called_at + add when net_for = called_at then called_at + add else net_for end,
+    net_bat_for = case when not bowling then called_at + add when net_bat_for = called_at then called_at + add else net_bat_for end
+    where match_id = m and inns = x.inns and over_no = r.over_no;
+  insert into public.mp_net_log (match_id, inns, over_no, team, who, by_uid) values (m, x.inns, r.over_no, t, who || case when ok then ' (drop confirmed)' else '' end, auth.uid());
+  insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (m, x.inns, r.over_no, 0, 'note',
+    '📶 Net issue claimed by the ' || initcap(t) || ' captain for ' || who || case when ok then ' — connection drop confirmed: 60 seconds added'
+      else ' — 30 seconds added (no connection drop seen in the last 5 minutes)' end);
+end $$;
+revoke all on function public.mp_net(bigint) from public, anon; grant execute on function public.mp_net(bigint) to authenticated;
+
+create or replace function public.mp_net_state(m bigint) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare x public.mp_matches; r public.mp_innings; o public.mp_overs; t text;
+begin
+  select * into x from public.mp_matches where id = m;
+  t := public.mp_net_team(m);
+  if t is not null then select * into r from public.mp_innings where match_id = m and inns = x.inns; select * into o from public.mp_overs where match_id = m and inns = x.inns and over_no = r.over_no; end if;
+  return jsonb_build_object('team', t, 'can', t is not null,
+    'used', t is not null and case when t = r.bowl_team then o.net_for is not null and o.net_for = o.called_at else o.net_bat_for is not null and o.net_bat_for = o.called_at end,
+    'count', coalesce((select jsonb_object_agg(team, n) from (select team, count(*) n from public.mp_net_log where match_id = m group by team) z), '{}'::jsonb));
+end $$;
+revoke all on function public.mp_net_state(bigint) from public, anon, authenticated;

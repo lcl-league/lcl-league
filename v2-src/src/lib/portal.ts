@@ -14,7 +14,7 @@ export type MPState = {
   xi: { team: string; slot: number; key: string; name: string; linked: boolean; active: boolean; came_by: string | null }[];
   changes: any[]; left: Record<string, { sub: number; impact: number }>;
   innings: { inns: number; bat_team: string; bowl_team: string; runs: number; wkts: number; balls: number; extras: number; batter: string | null; free_hit: boolean; over_no: number; done: boolean }[];
-  now: null | { over: number; status: string; bowler: string | null; ball_next: number; called_at: string; deadline: string; bowled: boolean; powerplay: boolean; batter: string | null; free_hit: boolean; changes: number; bat_changes: number; bat_blocked: string[]; my_over?: string | null; fh_extra?: boolean; rebowl?: boolean; rebowl_why?: 'wicket' | 'batter'; last_bowler?: string | null };
+  now: null | { over: number; status: string; bowler: string | null; ball_next: number; called_at: string; deadline: string; bowled: boolean | null; powerplay: boolean; batter: string | null; free_hit: boolean; changes: number; bat_changes: number; bat_blocked: string[]; my_over?: string | null; fh_extra?: boolean; rebowl?: boolean; rebowl_why?: 'wicket' | 'batter'; last_bowler?: string | null; stage_secs?: number; bat_in?: boolean | null; my_bat?: string | null };
   bowler_overs: Record<string, number>; out: string[]; balls: MPBall[]; server_time: string; extra?: any;
 };
 export const mp = {

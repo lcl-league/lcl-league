@@ -25,7 +25,7 @@ begin
     if x.status = 'break' and now() > x.updated_at + interval '5 minutes' then perform public.mp_start_inns(x.id, 2); n := n + 1; continue; end if;
     if x.status <> 'live' then continue; end if;
     select * into r from public.mp_innings where match_id = x.id and inns = x.inns; select * into o from public.mp_overs where match_id = x.id and inns = x.inns and over_no = r.over_no;
-    continue when o.called_at is null or now() < o.called_at + lim;
+    continue when o.called_at is null or now() < o.called_at + public.mp_stage_lim(x.id, o.status);
     -- the time is up for this step
     if o.fh_extra and o.status in ('bowl', 'bat') then       -- the Free Hit ball: bowler missing → 6 runs; batter missing → dot ball (can't be out)
       update public.mp_overs set ball_next = 8 where match_id = x.id and inns = x.inns and over_no = r.over_no;
@@ -35,9 +35,15 @@ begin
         update public.mp_balls set comm = '🟢 FREE HIT ball — HIT WICKET: ' || public.mp_pname(x.id, r.batter) || ' did not bat in time' where id = (select max(id) from public.mp_balls where match_id = x.id); end if;
       perform public.mp_advance(x.id);
     elsif o.status = 'bowl' and o.bowl_digits is not null then       -- asked to type again but silent: his earlier digits stay
-      update public.mp_overs set rebowl = false, status = case when r.batter is null then 'name_batter' else 'bat' end, called_at = now() where match_id = x.id and inns = x.inns and over_no = r.over_no;
+      update public.mp_overs set rebowl = false, status = 'bat' where match_id = x.id and inns = x.inns and over_no = r.over_no;
       insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (x.id, x.inns, r.over_no, 0, 'note', '⏱ ' || public.mp_pname(x.id, o.bowler) || ' kept his digits for the rest of the over');
-      perform public.mp_ping(x.id, r.batter, 'bat');
+      if o.bat_pending is not null then perform public.mp_bat_run(x.id, o.bat_pending); end if;     -- (no digits from the batter either: his time is up next minute)
+    elsif o.status = 'name_bowler' and public.mp_next_bowler(x.id, x.inns, r.over_no) is not null then   -- captain silent for 45 s: next bowler in the line-up
+      nb := public.mp_next_bowler(x.id, x.inns, r.over_no);
+      update public.mp_overs set bowler = nb where match_id = x.id and inns = x.inns and over_no = r.over_no;
+      insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (x.id, x.inns, r.over_no, 0, 'note', '⏱ No bowler named in 45 seconds — ' || public.mp_pname(x.id, nb) || ' bowls (next in the line-up)');
+      if r.batter is null then update public.mp_overs set status = 'name_batter', called_at = now() where match_id = x.id and inns = x.inns and over_no = r.over_no;
+      else perform public.mp_go(x.id); end if;
     elsif o.status in ('name_bowler', 'bowl') then           -- rule 6.1: bowler missing → runs awarded under the captain's name, then a Free Hit
       cap := coalesce(public.mp_capkey(r.bowl_team), o.bowler, 'captain');
       pen := case when r.over_no = 1 or r.over_no = f.overs then 6 * 6
@@ -47,11 +53,10 @@ begin
       update public.mp_innings set free_hit = f.free_hit, balls = balls + 6 where match_id = x.id and inns = x.inns;
       perform public.mp_advance(x.id);
     elsif o.status = 'name_batter' then                   -- rule 3.1: captain silent → next name in the batting line-up
-      select player_key into nb from public.mp_xi p where p.match_id = x.id and p.team = upper(r.bat_team) and p.active and p.player_key <> all (r.bat_blocked)
-        and not exists (select 1 from public.mp_balls b where b.match_id = x.id and b.inns = x.inns and b.batter = p.player_key and b.wicket) order by slot limit 1;
-      update public.mp_innings set batter = nb where match_id = x.id and inns = x.inns;
-      update public.mp_overs set status = case when o.rebowl then 'bowl' else 'bat' end, called_at = now() where match_id = x.id and inns = x.inns and over_no = r.over_no;
-      perform public.mp_ping(x.id, case when o.rebowl then o.bowler else nb end, case when o.rebowl then 'bowl the rest of the over' else 'bat' end);
+      nb := public.mp_next_batter(x.id, x.inns);          -- captain silent for 45 s: the next player after the batter who was out
+      update public.mp_innings set batter = nb, batter_from = (select count(*) from public.mp_balls b where b.match_id = x.id and b.inns = x.inns and b.kind <> 'note' and b.ball > 0) where match_id = x.id and inns = x.inns;
+      insert into public.mp_balls (match_id, inns, over_no, ball, kind, comm) values (x.id, x.inns, r.over_no, 0, 'note', '⏱ No batter named in 45 seconds — ' || coalesce(public.mp_pname(x.id, nb), '?') || ' bats (next in the line-up)');
+      perform public.mp_go(x.id);
     elsif o.status = 'bat' then                           -- rule 3.2: batter missing → the balls left are dots and he is out (Hit Wicket) on the last ball
       for b in o.ball_next .. 5 loop
         perform public.mp_ball(x.id, x.inns, r.over_no, b, r.batter, o.bowler, substr(o.bowl_digits, b, 1)::int, null, 0, 0, false, 'dot', false);
@@ -171,7 +176,8 @@ begin
                                x.team_b, jsonb_build_object('sub', f.subs - (select count(*) from public.mp_changes where match_id = m and team = x.team_b and kind = 'sub' and counted), 'impact', f.impacts - (select count(*) from public.mp_changes where match_id = m and team = x.team_b and kind = 'impact' and counted))),
     'innings', coalesce((select jsonb_agg(to_jsonb(i) order by inns) from public.mp_innings i where match_id = m), '[]'),
     'now', case when o.match_id is not null then jsonb_build_object('over', o.over_no, 'status', o.status, 'bowler', o.bowler, 'ball_next', o.ball_next, 'called_at', o.called_at,
-       'deadline', o.called_at + public.mp_limit(m), 'bowled', o.bowl_digits is not null, 'changes', o.changes, 'bat_changes', r.bat_changes, 'bat_blocked', r.bat_blocked, 'powerplay', o.over_no = any (f.pp_overs), 'batter', r.batter, 'free_hit', r.free_hit or o.fh_extra, 'fh_extra', o.fh_extra, 'rebowl', o.status = 'bowl' and o.bowl_digits is not null and not o.fh_extra, 'rebowl_why', case when o.ball_next > 1 then 'wicket' else 'batter' end,
+       'deadline', o.called_at + public.mp_stage_lim(m, o.status), 'stage_secs', extract(epoch from public.mp_stage_lim(m, o.status))::int, 'bat_in', case when public.mp_chat_team(m) is not null and public.mp_chat_team(m) = r.bowl_team then null else o.bat_pending is not null end,
+       'my_bat', case when o.bat_pending is not null and public.mp_uid(m, r.batter) = auth.uid() then o.bat_pending end, 'bowled', case when public.mp_chat_team(m) is not distinct from r.bat_team and r.bat_team is not null and public.mp_chat_team(m) is not null then null else o.bowl_digits is not null end, 'changes', o.changes, 'bat_changes', r.bat_changes, 'bat_blocked', r.bat_blocked, 'powerplay', o.over_no = any (f.pp_overs), 'batter', r.batter, 'free_hit', r.free_hit or o.fh_extra, 'fh_extra', o.fh_extra, 'rebowl', o.status = 'bowl' and o.bowl_digits is not null and not o.fh_extra, 'rebowl_why', case when o.ball_next > 1 then 'wicket' else 'batter' end,
        'last_bowler', (select bowler from public.mp_overs v where v.match_id = m and v.inns = x.inns and v.over_no = o.over_no - 1),
        'my_over', case when o.bowl_digits is not null and public.mp_uid(m, o.bowler) = auth.uid() then o.bowl_digits end) end,
     'bowler_overs', coalesce((select jsonb_object_agg(bowler, n) from (select bowler, count(*) n from public.mp_overs where match_id = m and inns = x.inns and bowler is not null and not penalty and status = 'done' group by bowler) z), '{}'),

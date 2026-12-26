@@ -15,16 +15,17 @@ g=one("select mp_get(%s)",(m,)); bt='tx' if g['innings'][0]['bat_team']=='TEAM X
 as_(U(bo+'1')); tryit('change before start (not counted)', "select mp_change(%s,%s,'sub',%s,%s,%s)", (m,BO,bo+'6',bo+'7',bo.upper()+'7'), True)
 print('   subs left', one("select mp_get(%s)->'left'->%s->>'sub'",(m,BO)))
 # bowler mention changes
+as_(U(bt+'1')); q.execute("select mp_name(%s,'batter',%s)",(m,bt+'1')); as_(U(bo+'1'))
 q.execute("select mp_name(%s,'bowler',%s)",(m,bo+'2'))
 tryit('bowler change 1', "select mp_rename(%s,'bowler',%s)",(m,bo+'3'), True)
 tryit('bowler change 2', "select mp_rename(%s,'bowler',%s)",(m,bo+'4'), True)
 tryit('3rd bowler change refused', "select mp_rename(%s,'bowler',%s)",(m,bo+'5'), False)
-as_(U(bo+'4')); q.execute("select mp_bowl(%s,'662341')",(m,))
-as_(U(bt+'1')); q.execute("select mp_name(%s,'batter',%s)",(m,bt+'1'))
+as_(U(bt+'1'))
 tryit('batter change 1', "select mp_rename(%s,'batter',%s)",(m,bt+'2'), True)
 tryit('changed batter cannot come back this wicket', "select mp_rename(%s,'batter',%s)",(m,bt+'1'), False)
 tryit('batter change 2', "select mp_rename(%s,'batter',%s)",(m,bt+'3'), True)
 tryit('3rd batter change refused', "select mp_rename(%s,'batter',%s)",(m,bt+'4'), False)
+as_(U(bo+'4')); q.execute("select mp_bowl(%s,'662341')",(m,))
 as_(U(bt+'3')); q.execute("select mp_bat(%s,'111111')",(m,))   # plays; 662341 vs 111111 -> ball 5 is 4? no; 1 at pos 6 -> out on ball 6
 # after start: changes count
 as_(U(bo+'1'))
