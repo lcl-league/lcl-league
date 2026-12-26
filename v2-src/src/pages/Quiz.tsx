@@ -54,7 +54,7 @@ export default function Quiz() {
       <div className="pointer-events-none absolute -right-4 -top-6 text-[120px] opacity-[.07]">🧠</div>
       <div className="eyebrow">{over ? 'Finished' : live ? 'Starting now' : 'Next quiz'}{ev.audience === 'admins' ? ' · admins-only test' : ''}</div>
       <h2 className="mt-1 font-disp text-[30px] font-extrabold uppercase leading-tight">{ev.title}</h2>
-      <p className="mt-1 text-[14px] text-sub">{when(ev.starts)} · about {Math.round((ev.ends - ev.starts) / 60e3)} minutes</p>
+      <p className="mt-1 text-[14px] text-sub">{when(ev.starts)} · about {Math.round((ev.ends - ev.starts) / 60e3)} minutes · <button className="font-semibold text-gold underline" onClick={() => document.getElementById('quiz-rules')?.scrollIntoView({ behavior: 'smooth' })}>Rules & points</button></p>
       {ev.prizes?.some(Boolean) && <div className="mt-3 inline-flex flex-wrap justify-center gap-2 text-[13.5px] font-bold">{['🥇', '🥈', '🥉', '🙌 Everyone else'].map((m, i) => ev.prizes[i] ? <span key={m} className="rounded-full bg-gold/15 px-3 py-1 text-gold">{m} {ev.prizes[i]} Gold</span> : null)}</div>}
       {!over && <div className="score mt-4 text-[44px] text-gold">{now < ev.starts ? left(ev.starts - now) : 'LIVE'}</div>}
       {lv && !over && <div className="mt-1 text-[14px] font-semibold text-pitch">👥 {lv.online} online {now < ev.starts ? 'in the lobby' : 'playing now'}</div>}
@@ -75,6 +75,39 @@ export default function Quiz() {
       {st === 'ok' && <span className="shrink-0 rounded-xl bg-pitch/15 px-4 py-2.5 text-[14px] font-bold text-pitch">✓ You're ready{link?.player_name ? ` — ${link.player_name}` : ''}</span>}
     </div>
 
+    <div className="card overflow-hidden" id="quiz-rules">
+      <div className="border-b border-line bg-gold/10 px-5 py-3"><div className="eyebrow">📘 Quiz rules & points</div><p className="mt-0.5 text-[13px] text-sub">Please read before you join — it takes one minute.</p></div>
+      <div className="grid gap-5 p-5 lg:grid-cols-3">
+        <div><h3 className="font-disp text-[20px] font-bold uppercase">How it works</h3>
+          <ol className="mt-2 space-y-1.5 text-[13.5px] text-sub">
+            <li>1️⃣ Open this page and tap <b className="text-ink">Join</b> — it appears 10 minutes before the start.</li>
+            <li>2️⃣ Everyone gets the <b className="text-ink">same question at the same time</b>.</li>
+            <li>3️⃣ A few seconds to read, then <b className="text-ink">8 seconds to answer</b>. You can change your answer until the time is up.</li>
+            <li>4️⃣ Each question has 3 to 5 options — only one is right. The right answer is shown after every question.</li>
+            <li>5️⃣ Rounds (Cricket, Football, Kerala GK, India GK) with a short break between them. A quiz takes about 8–15 minutes.</li>
+          </ol></div>
+        <div><h3 className="font-disp text-[20px] font-bold uppercase">Points</h3>
+          <p className="mt-2 text-[13.5px] text-sub">A right answer scores <b className="text-ink">100 points</b> plus a <b className="text-ink">speed bonus of up to 100</b> — the faster you answer, the more you get.</p>
+          <div className="mt-2 overflow-hidden rounded-xl border border-line text-[13.5px]">
+            {[['✅ Right, answered at once', '200'], ['✅ Right, with 6 s left', '175'], ['✅ Right, with 4 s left', '150'], ['✅ Right, with 2 s left', '125'], ['✅ Right, at the last moment', '100'], ['❌ Wrong answer', '0'], ['⏳ No answer / left the quiz screen', '0']].map(([t, n], i) =>
+              <div key={t} className={`flex items-center justify-between px-3 py-1.5 ${i % 2 ? 'bg-card2/40' : ''}`}><span>{t}</span><b className={n === '0' ? 'text-mute' : 'text-gold'}>{n}</b></div>)}
+          </div>
+          <p className="mt-2 text-[12.5px] text-mute">No minus points — a wrong answer just scores 0, so always try. Points from every question are added up.</p></div>
+        <div><h3 className="font-disp text-[20px] font-bold uppercase">Winning & fair play</h3>
+          <ul className="mt-2 space-y-1.5 text-[13.5px] text-sub">
+            <li>🏆 Most points wins. <b className="text-ink">Same points?</b> The faster average answer time wins.</li>
+            <li>🪙 Each quiz has its own leaderboard and prizes{ev?.prizes?.some(Boolean) ? <> — 🥇 {ev.prizes[0]} · 🥈 {ev.prizes[1]} · 🥉 {ev.prizes[2]} Gold{ev.prizes[3] ? ', plus a little Gold for everyone who plays' : ''}</> : ''}. Gold is paid about 30 minutes after the quiz, after the fair-play check.</li>
+            <li>📊 Every quiz also adds up on the season leaderboard.</li>
+            <li>🔗 Only members with a <b className="text-ink">linked player profile</b> can play.</li>
+            <li>🚫 Switching to another app or tab scores 0 for that question.</li>
+            <li>📱 One phone per player — joining on a second phone stops the first.</li>
+            <li>🔒 Your name is printed across every question and the options are in a different order on every phone, so screenshots and sharing don't help.</li>
+            <li>⚑ Think an answer is wrong? Tap “This answer looks wrong” — admins check every report and fix the points.</li>
+            <li>🌴 Kerala GK questions can be read in Malayalam — tap മലയാളം.</li>
+          </ul></div>
+      </div>
+    </div>
+
     {season.length > 0 && <div className="card card-pad">
       <div className="eyebrow">🏆 Quiz season leaderboard</div>
       <p className="mt-0.5 text-[12.5px] text-mute">Points from every Quiz Night so far. The top 3 of each night get a 🧠 badge on their player page.</p>
@@ -86,23 +119,5 @@ export default function Quiz() {
 
     <div className="eyebrow">Rounds — each quiz night picks some of these</div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ROUNDS.map(([i, t, d]) => <div key={t} className="card p-5"><div className="text-[38px] leading-none">{i}</div><h3 className="mt-3 font-disp text-[24px] font-bold uppercase">{t}</h3><p className="mt-1 text-[13.5px] text-sub">{d}</p></div>)}</div>
-
-    <div className="card card-pad">
-      <div className="eyebrow">Rules</div>
-      <ul className="mt-2 grid gap-2 text-[13.5px] text-sub sm:grid-cols-2">
-        <li>📖 A few seconds to read each question, then <b className="text-ink">8 seconds</b> to answer — you can change your answer until time is up.</li>
-        <li>🔢 Every question has 3 to 5 options — one is right.</li>
-        <li>⚡ Right answers score 100–200 points: the faster, the more.</li>
-        <li>⏱️ One or more rounds with a short break between them — all done within 15 minutes.</li>
-        <li>🚫 Leaving the quiz screen (another app or tab) scores 0 for that question.</li>
-        <li>🔒 Your name is printed across every question, and options are in a different order on every phone.</li>
-        <li>📱 One phone per player — if you join on a second phone, the first one stops.</li>
-        <li>🤝 Same points? The faster average answer time wins. Gold prizes are paid about 30 minutes after the quiz, once admins have checked fair play.</li>
-        <li>⚑ Think an answer is wrong? Tap “This answer looks wrong” — admins check every report and fix the points.</li>
-        <li>🌴 Kerala GK questions can be read in Malayalam — tap മലയാളം on the question.</li>
-      </ul>
-      {isAdmin && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"><button className="btn-gold btn-sm" disabled={!M} onClick={() => setSp({ demo: '1' })}>▶ Try the demo (admins)</button><Link to="/admin" className="btn-ghost btn-sm">Schedule a quiz night</Link>
-        {loaded && a === undefined && <span className="text-[12px] text-gold">Run supabase/quiz.sql to turn on Quiz Night.</span>}</div>}
-    </div>
   </div>;
 }
