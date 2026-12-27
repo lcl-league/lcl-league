@@ -25,6 +25,12 @@ export default function AdminQuiz() {
   const [qs, setQs] = useState<QQ[]>([]), [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [res, setRes] = useState<Record<number, any[]>>({});
   useEffect(() => { quizAdmin.events().then(setEvs); quizAdmin.bankCounts().then(setBank); }, [n]);
   const [open, setOpen] = useState<Record<number, string>>({});
+  // daily quizzes take their LCL round from the bank: refill it with fresh questions once a day when an admin opens this page
+  useEffect(() => { if (!M || !evs) return; const day = new Date().toISOString().slice(0, 10); try { if (localStorage.getItem('lcl.lclq.day') === day) return; } catch { /* */ }
+    (async () => { try { const keys = ((await api.adminLinks().catch(() => [])) || []).filter((l: any) => l.status === 'approved').map((l: any) => l.player_key);
+      const rows = makeLclQuestions(M, s09, keys, 40).filter(q => !q.image && q.options.length >= 3).map(q => { const ans = q.options.find(o => o.id === q.answer)!; return { c: 'lclq', q: q.q, o: [ans.t, ...q.options.filter(o => o !== ans).map(o => o.t)], l: 2, m: q.q_ml || null }; });
+      if (rows.length) { setBank(await quizAdmin.importBank(rows)); try { localStorage.setItem('lcl.lclq.day', day); } catch { /* */ } } } catch { /* import not installed yet */ } })();
+  }, [M, !!evs]);
   const tog = (id: number, k: string) => setOpen(o => ({ ...o, [id]: o[id] === k ? '' : k }));
   // while a quiz is running (or about to), keep the list fresh
   useEffect(() => { const near = (evs || []).some((e: any) => Date.parse(e.starts_at) - Date.now() < 15 * 60e3 && Date.parse(e.ends_at) > Date.now() - 35 * 60e3); if (!near) return; const t = setInterval(() => setN(x => x + 1), 15000); return () => clearInterval(t); }, [evs]);

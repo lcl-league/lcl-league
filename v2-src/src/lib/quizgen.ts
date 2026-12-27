@@ -90,7 +90,7 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
 }
 
 // rounds a quiz can have: LCL (made from our scorecards) and the private question bank's categories
-export const ROUNDS: [string, string][] = [['lcl', 'LCL (last 12 months)'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK'], ['movies', 'Malayalam movies'], ['songs', 'Malayalam songs'], ['cinema', 'Bollywood & Tamil'], ['world', 'World GK'], ['sports', 'Other sports'], ['maths', 'Quick maths']];
+export const ROUNDS: [string, string][] = [['lcl', 'LCL (last 12 months)'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK'], ['movies', 'Malayalam movies'], ['songs', 'Malayalam songs'], ['cinema', 'Bollywood & Tamil'], ['world', 'World GK'], ['sports', 'Other sports'], ['maths', 'Quick maths'], ['lclq', 'LCL (saved for daily quizzes)']];
 export const roundName = (k: string) => ROUNDS.find(r => r[0] === k)?.[1] || k;
 // combined rounds for the planner: each mixes questions evenly from its categories
 export const GROUPS: [string, string, string[]][] = [['lcl', '🏏 LCL (last 12 months)', ['lcl']], ['g_sports', '🏆 Sports', ['cricket', 'football', 'sports']],

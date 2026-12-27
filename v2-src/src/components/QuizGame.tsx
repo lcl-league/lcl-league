@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { Check, Clock, EyeOff, Share2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { winnersPoster, sharePng } from '../lib/quizposter';
 import { buzz, canVibrate, flash, tone, unlockSound } from '../lib/sound';
-import { DEVICE, type Adapter, type BoardRow, type Live, type QView, type Reveal, type ReviewQ } from '../lib/quiz';
+import { DEVICE, quizPublic, type Adapter, type BoardRow, type Live, type QView, type Reveal, type ReviewQ } from '../lib/quiz';
 import { sb } from '../lib/supabase';
 import { REVEAL } from '../lib/quizgen';
 
@@ -122,6 +122,11 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
     if (r.correct) { if (sound) { tone(784, 120); setTimeout(() => tone(1047, 180), 120); } buzz(60); flash('green'); } else { if (sound) tone(180, 260, 'sawtooth', 0.08); buzz([90, 60, 90]); flash('red'); }
   }, [phase.k, idx, rv]);
   const [review, setReview] = useState<ReviewQ[] | null>(null), [posting, setPosting] = useState(false);
+  // paid quizzes: each winner's share of the pot (80% of entries, top 40%, bigger at the top) — the same sums the server pays
+  const [pot, setPot] = useState<{ pot: number; winners: number } | null>(null);
+  useEffect(() => { if (phase.k !== 'final' || a.demo) return; quizPublic.entry(a.ev.id).then(x => setPot(x && x.fee > 0 ? { pot: x.pot, winners: x.winners } : null)).catch(() => { }); }, [phase.k === 'final']);
+  const prizeOf = (i: number) => { if (!pot || !board) return 0; const k = Math.min(pot.winners, board.filter(r => r.points > 0).length); if (i >= k || board[i].points <= 0) return 0;
+    const tot = k * (k + 1) / 2, sh = (j: number) => Math.floor(pot.pot * (k - j) / tot * 100) / 100; let v = sh(i); if (i === 0) v += pot.pot - Array.from({ length: k }, (_, j) => sh(j)).reduce((x, y) => x + y, 0); return Math.round(v * 100) / 100; };
 
   // leaving the screen (another app, tab or window) during a question: that question scores 0
   const awayAt = useRef<Record<number, boolean>>({}), [awayMsg, setAwayMsg] = useState(false), ph = useRef(phase); ph.current = phase;
@@ -164,10 +169,10 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
       <div className="card mx-auto mt-4 max-w-md divide-y divide-line/60">{(board || []).slice(0, 30).map((r, i) => <div key={i} className={`flex items-center gap-3 px-4 py-2.5 ${r.me ? 'bg-gold/10' : ''}`}>
         <span className="w-7 text-center text-[16px]">{i < 3 ? ['🥇', '🥈', '🥉'][i] : <b className="text-[13px] text-mute">{i + 1}</b>}</span>
         <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{r.name}{r.me ? ' (you)' : ''}</b>{(r.player || r.away > 0) && <span className="block text-[11px] text-mute">{r.player || ''}{r.away ? ` · left the screen ${r.away}×` : ''}</span>}</span>
-        <span className="text-right"><span className="score block text-[20px] text-gold">{r.points}</span>{r.avg_ms > 0 && <span className="block text-[10.5px] text-mute">avg {(r.avg_ms / 1000).toFixed(1)}s</span>}</span></div>)}{board && !board.length && <p className="p-4 text-center text-[13px] text-mute">No answers recorded.</p>}{!board && <p className="p-4 text-center text-[13px] text-mute">Adding up the scores…</p>}</div>
+        <span className="text-right"><span className="score block text-[20px] text-gold">{r.points}</span>{prizeOf(i) > 0 && <span className="block text-[11px] font-bold text-pitch">+{prizeOf(i)} Gold</span>}{r.avg_ms > 0 && <span className="block text-[10.5px] text-mute">avg {(r.avg_ms / 1000).toFixed(1)}s</span>}</span></div>)}{board && !board.length && <p className="p-4 text-center text-[13px] text-mute">No answers recorded.</p>}{!board && <p className="p-4 text-center text-[13px] text-mute">Adding up the scores…</p>}</div>
       <p className="mx-auto mt-2 max-w-md text-center text-[11.5px] text-mute">Same points? The faster average answer time wins.{a.ev.prizes?.some(Boolean) && a.ev.audience !== 'demo' ? ` Prizes: 🥇 ${a.ev.prizes[0] || 0} · 🥈 ${a.ev.prizes[1] || 0} · 🥉 ${a.ev.prizes[2] || 0}${a.ev.prizes[3] ? ` · everyone else ${a.ev.prizes[3]}` : ''} Gold, paid about 30 minutes after the quiz.` : ''}</p>
       <div className="mx-auto mt-4 flex max-w-md flex-wrap justify-center gap-2">
-        {board && board.length > 0 && <button className="btn-gold btn-sm" disabled={posting} onClick={async () => { setPosting(true); try { const b = await winnersPoster({ title: a.ev.title, date: new Date(a.ev.starts).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), top: board.slice(0, 3).map(r => ({ name: r.name, points: r.points, photo: photoFor?.(r.name, r.player) || null })) }); await sharePng(b, 'lcl-quiz-winners.png', `🧠 ${a.ev.title} — winners! 🏆`); } finally { setPosting(false); } }}><Share2 size={14} /> Share winners poster</button>}
+        {board && board.length > 0 && <button className="btn-gold btn-sm" disabled={posting} onClick={async () => { setPosting(true); try { const b = await winnersPoster({ title: a.ev.title, date: new Date(a.ev.starts).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), top: board.slice(0, 3).map((r, i) => ({ name: r.name, points: r.points, photo: photoFor?.(r.name, r.player) || null, prize: prizeOf(i) || undefined })) }); await sharePng(b, 'lcl-quiz-winners.png', `🧠 ${a.ev.title} — winners! 🏆`); } finally { setPosting(false); } }}><Share2 size={14} /> Share winners poster</button>}
         <button className="btn-ghost btn-sm" onClick={() => a.review().then(setReview).catch(e => setErr(e.message))}>See all answers</button>
         <button className="btn-ghost btn-sm" onClick={onExit}>Close</button></div>
       <SponsorStrip spot="quiz" className="mt-4" />

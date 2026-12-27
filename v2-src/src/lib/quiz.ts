@@ -115,11 +115,12 @@ export type QuizResult = { id: number; title: string; at: string; questions: num
 export type MonRow = { idx: number; session: number; t_read: string; t_close: string; voided: boolean; q: string; answered: number; right: number; away: number };
 export type Period = { name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean };
 export type FbNight = { night: string; count: number; avg: number; players: number; stars: Record<string, number>; comments: { name: string; stars: number; comment: string; at: string }[] };
-export type Entry = { fee: number; players: number; pot: number; winners: number; entered: boolean; open: boolean; coins: number | null; pass_end: string | null; week: number; month: number; year: number };
+export type Entry = { fee: number; players: number; pot: number; winners: number; entered: boolean; open: boolean; coins: number | null; pass_end: string | null; week: number; month: number; year: number; champion?: boolean };
 export const quizPublic = {
   // paid quizzes: entry, pot and passes (null when the quiz has no entry fee or the feature isn't installed)
   async entry(id: number): Promise<Entry | null> { if (TEST) return { fee: 2, players: 37, pot: 74, winners: 14, entered: false, open: true, coins: 12, pass_end: null, week: 25.2, month: 90, year: 730 }; const r = await sb.rpc('quiz_entry', { p_event: id }); if (r.error || !r.data) return null; const d: any = r.data; return Number(d.fee) > 0 ? { ...d, fee: +d.fee, pot: +d.pot, week: +d.week, month: +d.month, year: +d.year, coins: d.coins == null ? null : +d.coins } : null; },
   async enter(id: number): Promise<Entry> { const d: any = ok(await sb.rpc('quiz_enter', { p_event: id })); return { ...d, fee: +d.fee, pot: +d.pot, week: +d.week, month: +d.month, year: +d.year, coins: d.coins == null ? null : +d.coins }; },
+  async champions(): Promise<{ week: string; name: string; player: string | null; points: number }[]> { if (TEST) return [{ week: '2027-01-01', name: 'Sabir', player: 'Sabir', points: 4210 }]; const r = await sb.rpc('quiz_champions'); return r.error ? [] : (r.data as any[]) || []; },
   async passBuy(kind: 'week' | 'month' | 'year'): Promise<{ starts: string; ends: string; price: number }> { return ok(await sb.rpc('quiz_pass_buy', { p_kind: kind })); },
   async fbPending(): Promise<{ night: string; quizzes: number } | null> { if (TEST) return { night: '2026-12-26', quizzes: 3 }; const r = await sb.rpc('quiz_feedback_pending'); return r.error ? null : (r.data as any) || null; },
   async fbSend(night: string, stars: number, comment: string) { if (TEST) return; ok(await sb.rpc('quiz_feedback_send', { p_night: night, p_stars: stars, p_comment: comment || null })); },

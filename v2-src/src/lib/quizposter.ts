@@ -30,7 +30,7 @@ export async function promoPoster(o: { title: string; when: string; rounds: stri
   return blob(c);
 }
 
-export async function winnersPoster(o: { title: string; date: string; top: { name: string; points: number; photo?: string | null }[] }) {
+export async function winnersPoster(o: { title: string; date: string; top: { name: string; points: number; photo?: string | null; prize?: number }[] }) {
   const [c, x] = await base();
   x.fillStyle = '#f5b942'; x.font = '700 40px Inter, sans-serif'; center(x, 'QUIZ NIGHT WINNERS', 330);
   x.fillStyle = '#fff'; fit(x, o.title.toUpperCase(), W - 140, 100); center(x, o.title.toUpperCase(), 440); x.fillStyle = 'rgba(255,255,255,.6)'; x.font = '500 34px Inter, sans-serif'; center(x, o.date, 500);
@@ -41,7 +41,7 @@ export async function winnersPoster(o: { title: string; date: string; top: { nam
     x.fillStyle = '#fff'; x.font = `${big ? 110 : 84}px serif`; x.fillText(medal[i], 150, y + (big ? 30 : 22));
     const p = t.photo ? await img(t.photo) : null; const ax = big ? 300 : 280, sz = big ? 150 : 115;
     if (p) { x.save(); x.beginPath(); x.arc(ax + sz / 2, y - 10, sz / 2, 0, 2 * Math.PI); x.clip(); x.drawImage(p, ax, y - 10 - sz / 2, sz, sz); x.restore(); }
-    const tx = p ? ax + sz + 30 : ax; x.fillStyle = '#fff'; fit(x, t.name, W - tx - 300, big ? 76 : 60); x.fillText(t.name, tx, y + 8);
+    const tx = p ? ax + sz + 30 : ax; x.fillStyle = '#fff'; fit(x, t.name, W - tx - 300, big ? 76 : 60); x.fillText(t.name, tx, y + 8); if (t.prize) { x.fillStyle = '#7ee2a8'; x.font = `700 ${big ? 34 : 28}px Inter, sans-serif`; x.fillText(`+${t.prize} Gold`, tx, y + (big ? 56 : 48)); }
     x.fillStyle = '#f5b942'; x.font = `800 ${big ? 64 : 52}px "Barlow Condensed", Inter, sans-serif`; x.textAlign = 'right'; x.fillText(`${t.points}`, W - 150, y + 8); x.font = '600 26px Inter, sans-serif'; x.fillText('POINTS', W - 150, y + 44); x.textAlign = 'left';
   }
   return blob(c);

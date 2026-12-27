@@ -31,10 +31,12 @@ export default function Quiz() {
   // how many are in the lobby / playing right now
   const [lv, setLv] = useState<{ online: number } | null>(null);
   // paid quizzes: entry fee, pot so far, my entry and pass
+  const [champs, setChamps] = useState<{ week: string; name: string; player: string | null; points: number }[]>([]);
+  useEffect(() => { quizPublic.champions().then(setChamps).catch(() => { }); }, []);
   const [en, setEn] = useState<Entry | null>(null), [enBusy, setEnBusy] = useState(''), [enMsg, setEnMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const evId = a?.ev?.id;
   useEffect(() => { if (!evId) { setEn(null); return; } let off = false; const go = () => quizPublic.entry(evId).then(x => { if (!off) setEn(x); }).catch(() => { }); go(); const t = setInterval(go, 30000); return () => { off = true; clearInterval(t); }; }, [evId, play]);
-  const enter = async () => { if (!evId || !en) return; const pass = en.pass_end && new Date(a!.ev.at ?? a!.ev.starts).toISOString().slice(0, 10) <= en.pass_end;
+  const enter = async () => { if (!evId || !en) return; const pass = !en.champion && en.pass_end && new Date(a!.ev.at ?? a!.ev.starts).toISOString().slice(0, 10) <= en.pass_end;
     if (!pass && !confirm(`Pay ${en.fee} Gold to enter "${a!.ev.title}"? 80% of all entry Gold goes into the prize pot.`)) return;
     setEnBusy('enter'); setEnMsg(null); try { setEn(await quizPublic.enter(evId)); setEnMsg({ t: pass ? 'You are in — your quiz pass covers this quiz ✓' : `You are in ✓ ${en.fee} Gold paid.` }); } catch (e: any) { setEnMsg({ t: e.message, bad: true }); } setEnBusy(''); };
   const buyPass = async (k: 'week' | 'month' | 'year') => { if (!en) return; const price = k === 'week' ? en.week : k === 'month' ? en.month : en.year;
@@ -83,7 +85,7 @@ export default function Quiz() {
       {lv && !over && <div className="mt-1 text-[14px] font-semibold text-pitch">👥 {lv.online} online {now < ev.starts ? 'in the lobby' : 'playing now'}</div>}
       <div className="mt-4">{over ? <button className="btn-gold" onClick={() => setPlay(true)}>See the results & answers</button>
         : st !== 'ok' ? <p className="text-[13.5px] text-sub">Link your player profile to take part.</p>
-        : en && !en.entered ? (en.open ? <div><button className="btn-gold h-12 px-8 text-[16px]" disabled={!!enBusy} onClick={enter}>{en.pass_end && new Date(ev.at ?? ev.starts).toISOString().slice(0, 10) <= en.pass_end ? 'Enter with my quiz pass' : `Pay ${en.fee} Gold & enter`}</button>{en.coins != null && <p className="mt-1.5 text-[12.5px] text-mute">You have {en.coins} Gold</p>}</div> : <p className="text-[13.5px] text-sub">Entry for this quiz is closed.</p>)
+        : en && !en.entered ? (en.open ? <div><button className="btn-gold h-12 px-8 text-[16px]" disabled={!!enBusy} onClick={enter}>{!en.champion && en.pass_end && new Date(ev.at ?? ev.starts).toISOString().slice(0, 10) <= en.pass_end ? 'Enter with my quiz pass' : `Pay ${en.fee} Gold & enter`}</button>{en.coins != null && <p className="mt-1.5 text-[12.5px] text-mute">You have {en.coins} Gold</p>}</div> : <p className="text-[13.5px] text-sub">Entry for this quiz is closed.</p>)
         : live ? <button className="btn-gold h-12 px-8 text-[16px]" onClick={() => { try { document.documentElement.requestFullscreen?.(); } catch { /* */ } setPlay(true); }}>Join the quiz</button>
         : <p className="text-[13.5px] text-sub">{en?.entered ? <>✅ You are in. </> : ''}The <b className="text-ink">Join</b> button appears 10 minutes before the start.</p>}</div>
       {enMsg && <p className={`mt-2 text-[13px] ${enMsg.bad ? 'text-red' : 'text-pitch'}`}>{enMsg.t}</p>}
@@ -94,6 +96,9 @@ export default function Quiz() {
         <div className="mt-2 flex flex-wrap justify-center gap-2">{a.more.map(x => <span key={x.id} className="rounded-full bg-gold/15 px-3 py-1.5 text-[13.5px] font-bold text-gold">{x.title} · {new Date(x.at ?? x.starts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>)}</div></div>}
     </div>}
 
+    {champs.length > 0 && <div className="card card-pad"><div className="eyebrow">🏆 Weekly Quiz Champions</div>
+      <p className="mt-1 text-[12.5px] text-sub">Every Friday at 10:30 PM IST: the Weekly Champion Quiz (5 Gold entry, quiz passes don't cover it). The winner goes on this wall.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">{champs.map(c => <div key={c.week + c.name} className="flex items-center gap-3 rounded-xl bg-gold/10 px-3 py-2"><span className="text-[22px]">🏆</span><span className="min-w-0 flex-1"><b className="block truncate">{c.name}</b><span className="block text-[11.5px] text-mute">{c.player ? `${c.player} · ` : ''}week of {new Date(c.week + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span></span><span className="score text-[18px] text-gold">{c.points}</span></div>)}</div></div>}
     <div className="card card-pad flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div><div className="eyebrow">How to take part</div><p className="mt-1 text-[15px] font-semibold">Link your profile to participate</p>
         <p className="mt-0.5 text-[13px] text-sub">Only members with a linked LCL profile can play, so every score goes to the right person.</p></div>
@@ -134,6 +139,8 @@ export default function Quiz() {
             <li>🪙 Each quiz has its own leaderboard and prizes{ev?.prizes?.some(Boolean) ? <> — 🥇 {ev.prizes[0]} · 🥈 {ev.prizes[1]} · 🥉 {ev.prizes[2]} Gold{ev.prizes[3] ? ', plus a little Gold for everyone who plays' : ''}</> : ''}. Gold is paid about 30 minutes after the quiz, after the fair-play check.</li>
             <li>💰 Paid quizzes: 80% of all entry Gold is the prize pot, and the <b className="text-ink">top 40% of players share it</b> — 1st gets the biggest share, then less and less down the list. You need at least 1 right answer to win.</li>
             <li>↩️ Fewer than 5 players, or the quiz is cancelled? Everyone gets their entry Gold back automatically.</li>
+            <li>🔥 Play on 7 days in a row: <b className="text-ink">+5 Gold</b> streak bonus (again at 14, 21 days…). Plus +1 Gold daily login bonus.</li>
+            <li>🏆 Every Friday's 10:30 PM quiz is the <b className="text-ink">Weekly Champion Quiz</b> (5 Gold entry) — the winner goes on the Champions wall.</li>
             <li>📊 Every quiz also adds up on the season leaderboard.</li>
             <li>🔗 Only members with a <b className="text-ink">linked player profile</b> can play.</li>
             <li>🚫 Switching to another app or tab scores 0 for that question.</li>

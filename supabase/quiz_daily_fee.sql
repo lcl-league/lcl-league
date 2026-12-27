@@ -94,7 +94,7 @@ select 'part 2 ✓' as result;
 -- PART 3: share the pot (80% of entries; top 40%, bigger shares at the top) and refunds
 create or replace function public.lcl_quiz_pot_pay() returns text
 language plpgsql security definer set search_path = public as $$
-declare e public.lcl_quiz_events; s public.lcl_quiz_daily; n int; k int; pot numeric; tot numeric; amt numeric; r record; i int; paid int := 0;
+declare e public.lcl_quiz_events; s public.lcl_quiz_daily; n int; k int; pot numeric; tot numeric; amt numeric; r record; i int; settled int := 0;
 begin
   select * into s from public.lcl_quiz_daily where id = 1;
   for e in select * from public.lcl_quiz_events where entry_fee > 0 and paid_at is null and not pay_hold
@@ -121,9 +121,9 @@ begin
         end if;
       end loop;
     end if;
-    update public.lcl_quiz_events set paid_at = now() where id = e.id; paid := paid + 1;
+    update public.lcl_quiz_events set paid_at = now() where id = e.id; settled := settled + 1;
   end loop;
-  return paid || ' paid quiz(zes) settled';
+  return settled || ' paid quiz(zes) settled';
 end $$;
 revoke all on function public.lcl_quiz_pot_pay() from public, anon, authenticated;
 select 'part 3 ✓' as result;

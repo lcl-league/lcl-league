@@ -1,6 +1,7 @@
 // Match predictions and fantasy scoring: same rules and maths as the old games page (account.js).
 // The website (data/s09.json) gives squads, results and points; Supabase only stores each member's picks.
 import { sb, friendly, myUid } from './supabase';
+let dailyAsked = false;   // +1 Gold daily login bonus is asked for once per visit
 
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 const ok = (r: any): any => { const { data, error } = r; if (error) throw new Error(friendly(error.message)); return data; };
@@ -169,7 +170,7 @@ export const fx = {
     if (TEST) return { n: 0 } as any;
     const rows: any[] = ok(await sb.rpc('pick_stats', { p_match: mid })) || []; const o: any = { n: 0 }; rows.forEach(r => { o[r.player] = r; o.n = r.teams; }); return o;
   },
-  async wallet(): Promise<Wallet | null> { if (TEST) return { coins: 12.5, diamonds: 0, mine_rate: 0.2083, mine_cap: 10, mine_from: new Date(Date.now() - 5.5 * 36e5).toISOString() }; const r = await sb.rpc('my_wallet'); return r.error ? null : ((r.data as any) || [])[0] || null; },
+  async wallet(): Promise<Wallet | null> { if (!TEST && !dailyAsked) { dailyAsked = true; await sb.rpc('lcl_daily_bonus').then(() => { }, () => { }); } if (TEST) return { coins: 12.5, diamonds: 0, mine_rate: 0.2083, mine_cap: 10, mine_from: new Date(Date.now() - 5.5 * 36e5).toISOString() }; const r = await sb.rpc('my_wallet'); return r.error ? null : ((r.data as any) || [])[0] || null; },
   async claim(): Promise<Wallet | null> { if (TEST) return { coins: 13.54, bonus: 1.0415, mine_rate: 0.2083, mine_cap: 10, mine_from: new Date().toISOString() }; return ((ok(await sb.rpc('claim_bonus')) as any) || [])[0] || null; },
   async coinLog(): Promise<{ reason: string; delta: number; code?: string; created_at?: string; at?: string }[]> { if (TEST) return [{ reason: 'mining', delta: 1.0415 }, { reason: 'contest', delta: -1, code: 'ABC123' }, { reason: 'welcome', delta: 10 }]; const r = await sb.rpc('my_coin_log'); return (r.data as any) || []; }
 };
