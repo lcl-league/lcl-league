@@ -115,7 +115,12 @@ export type QuizResult = { id: number; title: string; at: string; questions: num
 export type MonRow = { idx: number; session: number; t_read: string; t_close: string; voided: boolean; q: string; answered: number; right: number; away: number };
 export type Period = { name: string; player: string | null; points: number; quizzes: number; wins: number; podiums: number; me: boolean };
 export type FbNight = { night: string; count: number; avg: number; players: number; stars: Record<string, number>; comments: { name: string; stars: number; comment: string; at: string }[] };
+export type Entry = { fee: number; players: number; pot: number; winners: number; entered: boolean; open: boolean; coins: number | null; pass_end: string | null; week: number; year: number };
 export const quizPublic = {
+  // paid quizzes: entry, pot and passes (null when the quiz has no entry fee or the feature isn't installed)
+  async entry(id: number): Promise<Entry | null> { if (TEST) return { fee: 2, players: 37, pot: 74, winners: 14, entered: false, open: true, coins: 12, pass_end: null, week: 25.2, year: 1095 }; const r = await sb.rpc('quiz_entry', { p_event: id }); if (r.error || !r.data) return null; const d: any = r.data; return Number(d.fee) > 0 ? { ...d, fee: +d.fee, pot: +d.pot, week: +d.week, year: +d.year, coins: d.coins == null ? null : +d.coins } : null; },
+  async enter(id: number): Promise<Entry> { const d: any = ok(await sb.rpc('quiz_enter', { p_event: id })); return { ...d, fee: +d.fee, pot: +d.pot, week: +d.week, year: +d.year, coins: d.coins == null ? null : +d.coins }; },
+  async passBuy(kind: 'week' | 'year'): Promise<{ starts: string; ends: string; price: number }> { return ok(await sb.rpc('quiz_pass_buy', { p_kind: kind })); },
   async fbPending(): Promise<{ night: string; quizzes: number } | null> { if (TEST) return { night: '2026-12-26', quizzes: 3 }; const r = await sb.rpc('quiz_feedback_pending'); return r.error ? null : (r.data as any) || null; },
   async fbSend(night: string, stars: number, comment: string) { if (TEST) return; ok(await sb.rpc('quiz_feedback_send', { p_night: night, p_stars: stars, p_comment: comment || null })); },
   async fbAdmin(): Promise<FbNight[]> { if (TEST) return [{ night: '2026-12-26', count: 5, avg: 4.4, players: 14, stars: { 5: 3, 4: 1, 3: 1, 2: 0, 1: 0 }, comments: [{ name: 'Sabir', stars: 5, comment: 'Super fun!', at: new Date().toISOString() }] }]; const r = await sb.rpc('admin_quiz_feedback'); return r.error ? [] : (r.data as any) || []; },
