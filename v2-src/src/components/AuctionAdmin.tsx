@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BlackDayWarn } from './BlackDay';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Loader2, Plus, Search, Shuffle, Trash2, X } from 'lucide-react';
 import { photoOf, useData, type Model } from '../lib/data';
@@ -64,7 +65,7 @@ export function AuctionEditor({ id, onSaved }: { id?: number; onSaved?: (id: num
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="sm:col-span-2"><span className="label">Auction name</span><input className="input h-11" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
         <label><span className="label">Type</span><select className="select h-11 w-full" value={f.mode} onChange={e => setF({ ...f, mode: e.target.value })} disabled={!!id}><option value="real">Real auction (official results)</option><option value="mock">Practice auction (nothing official changes)</option></select></label>
-        <label><span className="label">Date and start time (your time)</span><input type="datetime-local" className="input h-11" value={f.starts_at} onChange={e => setF({ ...f, starts_at: e.target.value })} /></label>
+        <label><span className="label">Date and start time (your time)</span><input type="datetime-local" className="input h-11" value={f.starts_at} onChange={e => setF({ ...f, starts_at: e.target.value })} /><BlackDayWarn at={f.starts_at} /></label>
         {num('budget', 'Budget for each team')}{num('base_price', 'Default starting price')}{num('increment', 'Each bid adds')}{num('countdown_secs', 'Countdown after each bid (seconds)', { min: 5, max: 120 })}
         {num('max_squad', 'Most players per team')}{num('min_squad', 'Fewest players per team (0 = no rule)')}
         <label><span className="label">Money is shown as</span><input className="input h-11" value={f.unit} onChange={e => setF({ ...f, unit: e.target.value })} placeholder="points" /></label>

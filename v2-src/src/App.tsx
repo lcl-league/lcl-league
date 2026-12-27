@@ -63,6 +63,8 @@ const AuctionNew = lazyR(() => import('./pages/AuctionCenter').then(m => ({ defa
 const AuctionRoom = lazyR(() => import('./pages/AuctionRoom'));
 const AuctionTraining = lazyR(() => import('./pages/AuctionTraining'));
 import { LOGO, Empty, Loading } from './components/ui';
+import { BlackDayScreen, blackDayPassed } from './components/BlackDay';
+import { blackDayToday } from './lib/memorial';
 const Studio = lazyR(() => import('./studio/Studio'));   // loaded only when someone opens the studio
 
 function Splash({ text = 'Loading the league…' }: { text?: string }) {
@@ -71,8 +73,9 @@ function Splash({ text = 'Loading the league…' }: { text?: string }) {
 function DataError() { const { error } = useData(); return error ? <div className="fixed inset-x-3 bottom-20 z-50 rounded-xl border border-red/40 bg-red/15 p-3 text-[13px] text-ink backdrop-blur lg:bottom-4">Couldn’t load the cricket data ({error}). Check your connection and reload.</div> : null; }
 
 function Gate() {
-  const { ready, session, recovery } = useAuth();
+  const { ready, session, recovery, isAdmin } = useAuth();
   const loc = useLocation();
+  if (blackDayToday() && !(isAdmin && blackDayPassed())) return <BlackDayScreen admin={isAdmin} />;   // 22 August: the whole site is on hold
   if (!ready) return <Splash text="Checking your sign-in…" />;
   if (!session || recovery) return <Login key={recovery ? 'reset' : 'login'} />;
   if (loc.pathname === '/reset') return <Navigate to="/" replace />;

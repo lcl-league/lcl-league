@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BlackDayWarn } from './BlackDay';
 import { promoPoster, sharePng } from '../lib/quizposter';
 import { Link } from 'react-router-dom';
 import { Brain, Image as ImageIcon, Loader2, RefreshCw, Trash2 } from 'lucide-react';
@@ -91,7 +92,7 @@ export default function AdminQuiz() {
           <div className="font-semibold">Plan a Quiz Night</div>
           <div className="grid gap-2 sm:grid-cols-2">
             <label><span className="label">Title</span><input className="input h-11" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
-            <label><span className="label">Starts at (your time)</span><input type="datetime-local" className="input h-11" value={f.at} onChange={e => setF({ ...f, at: e.target.value })} /></label>
+            <label><span className="label">Starts at (your time)</span><input type="datetime-local" className="input h-11" value={f.at} onChange={e => setF({ ...f, at: e.target.value })} /><BlackDayWarn at={f.at} /></label>
             <div className="sm:col-span-2"><span className="label">Rounds — questions in each (0 = leave it out; each round is a session, in this order)</span>
               <div className="mb-2 flex gap-2"><button className={`btn-sm ${!single ? 'btn-gold' : 'btn-ghost'}`} onClick={() => { setSingle(false); setCnt({ lcl: 6, g_sports: 6, g_cinema: 6, g_gk: 6, maths: 4 }); }}>Combined rounds</button><button className={`btn-sm ${single ? 'btn-gold' : 'btn-ghost'}`} onClick={() => { setSingle(true); setCnt({ lcl: 0, cricket: 26 }); }}>Single topics</button></div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{plan.map(([k, l, parts]) => <label key={k} className="rounded-xl bg-card2 p-2"><span className="block text-[12px] font-semibold text-sub">{l}{k !== 'lcl' ? <span className="text-mute"> · {parts.reduce((t, c) => t + (bank[c] || 0), 0)}</span> : ''}</span>{parts.length > 1 && <span className="block text-[10.5px] text-mute">{parts.map(roundName).join(' + ')}</span>}<input type="number" min={0} max={50} className="input mt-1 h-10" value={cnt[k] || 0} onChange={e => setCnt({ ...cnt, [k]: Math.max(0, +e.target.value || 0) })} /></label>)}</div></div>

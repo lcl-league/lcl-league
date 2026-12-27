@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { BlackDayWarn } from '../components/BlackDay';
 const FixturePosts = lazy(() => import('../components/FixturePosts'));
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -60,7 +61,7 @@ function RoomList() {
       {mode === 'solo' && a && <label className="block text-[12px] text-sub">You play as<select className="select mt-1 block w-full" value={me} onChange={e => setMe(e.target.value)}><option value="">Pick a player…</option>{squad(a).map((p: any) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></label>}
       <div className="space-y-2"><b className="block text-[12.5px] text-sub">When</b>
         <div className="grid grid-cols-2 gap-2"><button className={when === 'now' ? 'btn-gold btn-sm' : 'btn-ghost btn-sm'} onClick={() => setWhen('now')}>⚡ Now (toss in 1 min)</button><button className={when === 'later' ? 'btn-gold btn-sm' : 'btn-ghost btn-sm'} onClick={() => setWhen('later')}>🗓️ Schedule</button></div>
-        {when === 'later' && <label className="block text-[12px] text-sub">Toss date and time (your time)<input type="datetime-local" className="input mt-1" value={at} onChange={e => setAt(e.target.value)} /></label>}
+        {when === 'later' && <label className="block text-[12px] text-sub">Toss date and time (your time)<input type="datetime-local" className="input mt-1" value={at} onChange={e => setAt(e.target.value)} /></label>}{when === 'later' && <BlackDayWarn at={at} />}
         {when === 'later' && <p className="text-[11.5px] text-mute">Any date and teams you like — it isn't linked to the S09 fixtures.</p>}</div>
       <button className="btn-gold w-full" disabled={busy || !a || !b || (mode === 'solo' && !me) || (when === 'later' && !(Date.parse(at) > Date.now()))} onClick={create}>Start test match</button>
       <p className="text-[11.5px] text-mute">Test matches never change official LCL records or stats, and real players get no alerts — only the admins playing.</p>

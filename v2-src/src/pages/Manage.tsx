@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BlackDayWarn } from '../components/BlackDay';
 import { useSearchParams } from 'react-router-dom';
 import { Check, Copy, KeyRound, Lock, RefreshCw, Trash2, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -101,12 +102,12 @@ function Matches() {
         <div className="mt-2 flex flex-wrap items-center gap-2"><input type="datetime-local" title="Start time in your phone’s time zone" className="input h-9 w-auto px-2 text-[13px]" value={toLocal(e.starts_at)} onChange={x => x.target.value && setEd({ ...ed, [m.match_id]: { ...ed[m.match_id], starts_at: fromLocal(x.target.value) } })} />
           <select className="select h-9 text-[13px]" value={e.result || ''} onChange={x => setEd({ ...ed, [m.match_id]: { ...ed[m.match_id], result: x.target.value || null } })}><option value="">No result</option><option value={m.team_a}>{m.team_a}</option><option value={m.team_b}>{m.team_b}</option></select>
           {dirty && <button className="btn-gold btn-sm" onClick={() => run(async () => { await mg.saveMatches([{ ...m, ...ed[m.match_id] }]); setEd({ ...ed, [m.match_id]: undefined as any }); return 'Match saved ✓'; })}>Save</button>}
-          <button className="ml-auto text-[12px] text-red" onClick={() => confirm('Delete this match and every vote on it?') && run(async () => { await mg.deleteMatch(m.match_id); return 'Match deleted ✓'; })}>Delete</button></div>
+          <button className="ml-auto text-[12px] text-red" onClick={() => confirm('Delete this match and every vote on it?') && run(async () => { await mg.deleteMatch(m.match_id); return 'Match deleted ✓'; })}>Delete</button></div><BlackDayWarn at={e.starts_at} />
       </div>; })}{!list.length && <p className="text-[13px] text-mute">No matches yet.</p>}</div></Section>
     <Section title="Add a match by hand"><div className="card card-pad space-y-2">
       <input className="input h-10" placeholder="Title, e.g. Tri Series · Match 4" maxLength={80} value={nw.title} onChange={e => setNw({ ...nw, title: e.target.value })} />
       <div className="grid grid-cols-2 gap-2"><input className="input h-10" placeholder="Team A" maxLength={60} value={nw.a} onChange={e => setNw({ ...nw, a: e.target.value })} /><input className="input h-10" placeholder="Team B" maxLength={60} value={nw.b} onChange={e => setNw({ ...nw, b: e.target.value })} /></div>
-      <label className="block"><span className="label">Starts (your time)</span><input type="datetime-local" className="input h-10" value={nw.at} onChange={e => setNw({ ...nw, at: e.target.value })} /></label>
+      <label className="block"><span className="label">Starts (your time)</span><input type="datetime-local" className="input h-10" value={nw.at} onChange={e => setNw({ ...nw, at: e.target.value })} /></label><BlackDayWarn at={nw.at} />
       <button className="btn-gold w-full" disabled={!nw.a.trim() || !nw.b.trim() || nw.a.trim() === nw.b.trim() || !nw.at} onClick={() => run(async () => { await mg.saveMatches([{ match_id: 'm-' + Date.now().toString(36), title: nw.title.trim() || null, team_a: nw.a.trim(), team_b: nw.b.trim(), starts_at: fromLocal(nw.at), open: true, result: null }]); setNw({ title: '', a: '', b: '', at: '' }); return 'Match added ✓'; })}>Add match</button>
     </div></Section>
   </>;
