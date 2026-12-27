@@ -84,6 +84,8 @@ export const quizAdmin = {
   async events(): Promise<any[] | undefined> { if (TEST) return T_EVENTS(); const r = await sb.rpc('admin_quiz_events'); if (r.error) return /function|schema cache|does not exist/i.test(r.error.message) ? undefined : []; return (r.data as any) || []; },
   async bankCount(): Promise<number> { if (TEST) return 105; const r = await sb.rpc('admin_quiz_bank_count'); return r.error ? 0 : +(r.data as any) || 0; },
   async bank(n: number, cat = 'cricket'): Promise<any[]> { if (TEST) return []; return ok<any[]>(await sb.rpc('admin_quiz_bank_pick', { p_n: n, p_cat: cat })) || []; },
+  // admins: add questions from a private file (never stored on GitHub)
+  async importBank(rows: any[]): Promise<Record<string, number>> { const r = await sb.rpc('admin_quiz_bank_import', { p: rows }); if (r.error) throw new Error(/admin_quiz_bank_import/.test(r.error.message) ? 'Run "41 quiz import.sql" in Supabase first.' : r.error.message); return (r.data as any) || {}; },
   async bankCounts(): Promise<Record<string, number>> { if (TEST) return { cricket: 202, football: 59, kerala: 45, india: 51 }; const r = await sb.rpc('admin_quiz_bank_counts'); return r.error ? {} : (r.data as any) || {}; },
   async create(p: any): Promise<number> { return ok<number>(await sb.rpc('admin_quiz_create', { p })); },
   async remove(id: number) { ok(await sb.rpc('admin_quiz_delete', { p_id: id })); },

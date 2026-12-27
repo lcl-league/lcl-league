@@ -20,7 +20,7 @@ export default function AdminQuiz() {
   const [f, setF] = useState({ title: 'LCL Quiz Night', at: local(new Date(Date.now() + 2 * 864e5)), aud: 'all', notify: true });
   const [prz, setPrz] = useState([6, 4, 2, 0.1234]);
   // questions per round, in this order; a round with 0 is left out (each round is a session)
-  const [cnt, setCnt] = useState<Record<string, number>>({ lcl: 0, cricket: 40, football: 0, kerala: 0, india: 0 });
+  const [cnt, setCnt] = useState<Record<string, number>>({ lcl: 0, cricket: 40, football: 0, kerala: 0, india: 0, movies: 0 });
   const [qs, setQs] = useState<QQ[]>([]), [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [res, setRes] = useState<Record<number, any[]>>({});
   useEffect(() => { quizAdmin.events().then(setEvs); quizAdmin.bankCounts().then(setBank); }, [n]);
   const [open, setOpen] = useState<Record<number, string>>({});
@@ -55,6 +55,10 @@ export default function AdminQuiz() {
       {evs === undefined ? <p className="rounded-xl bg-card2 p-3 text-[13px] text-sub">Run <b className="text-ink">supabase/quiz.sql</b> and then the question bank file in Supabase to turn on Quiz Night.</p> : <>
         <div className="flex flex-wrap gap-2"><Link to="/quiz?demo=1" className="btn-gold btn-sm">▶ Try the demo</Link><button className="btn-ghost btn-sm" disabled={!!busy || !M} onClick={test}>{busy === 'test' && <Loader2 size={14} className="animate-spin" />}Real test for admins (starts in 3 min)</button></div>
         <p className="text-[12px] text-mute">Question bank: {ROUNDS.filter(([k]) => k !== 'lcl').map(([k, l]) => `${l} ${bank[k] || 0}`).join(' · ')}. LCL questions are made from the league’s own scorecards, using linked players first.</p>
+        <label className="btn-ghost btn-sm inline-flex cursor-pointer">{busy === 'imp' ? <Loader2 size={14} className="animate-spin" /> : '＋'} Add questions from file<input type="file" accept=".json,application/json" className="hidden" disabled={!!busy} onChange={async ev => { const file = ev.target.files?.[0]; ev.target.value = ''; if (!file) return; setBusy('imp'); setMsg(null);
+          try { const rows = JSON.parse(await file.text()); if (!Array.isArray(rows) || !rows.length || !rows.every((r: any) => r && r.q && r.c && Array.isArray(r.o) && r.o.length >= 2)) throw new Error('This is not a quiz questions file.');
+            const c = await quizAdmin.importBank(rows); setBank(c); setMsg({ t: `${rows.length} questions added ✓ — ${ROUNDS.filter(([k]) => k !== 'lcl').map(([k, l]) => `${l} ${c[k] || 0}`).join(' · ')}` }); }
+          catch (e: any) { setMsg({ t: e.message, bad: true }); } setBusy(''); }} /></label>
         {evs.length > 0 && <div className="divide-y divide-line/60 rounded-xl border border-line">{evs.map(e => { const t = Date.parse(e.starts_at), done = Date.parse(e.ends_at) < now;
           const running = !done && t <= now && !e.cancelled, upcoming = t > now && !e.cancelled;
           return <div key={e.id} className="px-3 py-2.5"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 basis-full sm:basis-0"><b className="block text-[14px]">{e.title}{e.audience === 'admins' ? ' · admins test' : ''}{e.auto ? ' · 🔁 weekly' : ''}{e.cancelled ? ' · cancelled' : ''}</b><span className="text-[12px] text-mute">{new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {e.questions} questions · {e.players} players{done ? ' · finished' : ''}{e.reports ? ` · ⚑ ${e.reports} reported` : ''}</span></span>
