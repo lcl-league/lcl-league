@@ -17,7 +17,7 @@ import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, Crown, ChevronDown, Egg, Flame, ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins } from 'lucide-react';
+import { Sparkles, Crown, ChevronDown, Egg, Flame, ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins, Cake } from 'lucide-react';
 import { LOGO, Avatar, Loading } from '../components/ui';
 import { useMyPlayer } from '../components/MyPlayer';
 import { InstallButton } from '../components/Install';
@@ -106,6 +106,7 @@ export default function Shell() {
       <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-gold hover:bg-card2" />
       {isAdmin && <SideLink to="/admin" label="Admin" Icon={LayoutDashboard} onClick={close} />}
       {isAdmin && <SideLink to="/admin-guide" label="Admin guide" Icon={BookOpen} onClick={close} />}
+      {isAdmin && <SideLink to="/celebrations" label="Birthdays & anniversaries" Icon={Cake} onClick={close} />}
       {isAdmin && <SideLink to="/match-room" label="Match Room (testing)" Icon={Gavel} onClick={close} />}
       {isAdmin && <SideLink to="/manage" label="Management" Icon={Settings} onClick={close} />}
       {isAdmin && <SideLink to="/studio" label="Creative Studio" Icon={Wand2} onClick={close} />}

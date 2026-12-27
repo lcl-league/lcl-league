@@ -5,7 +5,7 @@ import { useFabHidden } from '../lib/fab';
 // the link signs in (or registers) and then lands on the same page.
 export function ShareFab() {
   const loc = useLocation(); const hid = useFabHidden();
-  if (/^\/(auction-center\/\d|studio)/.test(loc.pathname)) return null;   // full-screen pages have their own controls
+  if (/^\/(auction-center\/\d|studio|celebrations)/.test(loc.pathname)) return null;   // full-screen pages have their own controls
   const share = () => {
     const h = (document.querySelector('main h1') as HTMLElement | null)?.innerText?.trim();
     const title = h ? h.charAt(0) + h.slice(1).toLowerCase() : 'Legendary Cricket League';

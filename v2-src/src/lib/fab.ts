@@ -19,4 +19,4 @@ export function useFabHidden() {
   return hid;
 }
 // pages where the help-a-friend button and pop-up stay away (admin tools)
-export const ADMIN_PAGES = /^\/(admin|admin-guide|manage|studio|match-room|milestones|periods)(\/|$)/;
+export const ADMIN_PAGES = /^\/(admin|admin-guide|manage|studio|match-room|milestones|periods|celebrations)(\/|$)/;
