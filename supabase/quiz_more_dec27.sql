@@ -76,10 +76,32 @@ begin
 end $$;
 select 'part B ✓' as result;
 
--- PART C: share the pot, refunds, the 7-day streak reward (+5 Gold) and the Weekly Champion
+-- PART C1: the 7-day quiz streak reward (+5 Gold at 7, 14, 21 … days in a row)
+create or replace function public.lcl_quiz_streak_pay(p_event bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare dd date; st int; r record;
+begin
+  dd := (select (starts_at at time zone (select tz from public.lcl_quiz_daily where id = 1))::date from public.lcl_quiz_events where id = p_event);
+  for r in select user_id from public.lcl_quiz_players where event_id = p_event and via is not null loop
+    insert into public.lcl_quiz_streaks (user_id, day) values (r.user_id, dd) on conflict do nothing;
+    if found then
+      st := 0;
+      while exists (select 1 from public.lcl_quiz_streaks where user_id = r.user_id and day = dd - st) and st < 400 loop st := st + 1; end loop;
+      if st > 0 and st % 7 = 0 then
+        perform public.coin_move(r.user_id, 5, 'quiz_streak', p_event);
+        perform public.lcl_notify(r.user_id, 'website', '🔥 ' || st || '-day quiz streak: +5 Gold!', 'You played the Quiz Night ' || st || ' days in a row. Keep it going!',
+          '#/quiz', 'quizstreak:' || r.user_id || ':' || dd, 'normal', true, 'auto');
+      end if;
+    end if;
+  end loop;
+end $$;
+revoke all on function public.lcl_quiz_streak_pay(bigint) from public, anon, authenticated;
+select 'part C1 ✓' as result;
+
+-- PART C2: share the pot, refunds, streak and the Weekly Champion
 create or replace function public.lcl_quiz_pot_pay() returns text
 language plpgsql security definer set search_path = public as $$
-declare e public.lcl_quiz_events; s public.lcl_quiz_daily; n int; k int; pot numeric; tot numeric; amt numeric; r record; i int; settled int := 0; dd date; st int;
+declare e public.lcl_quiz_events; s public.lcl_quiz_daily; n int; k int; pot numeric; tot numeric; amt numeric; r record; i int; settled int := 0;
 begin
   select * into s from public.lcl_quiz_daily where id = 1;
   for e in select * from public.lcl_quiz_events where entry_fee > 0 and paid_at is null and not pay_hold
@@ -110,33 +132,39 @@ begin
             '#/quiz', 'quizprize:' || e.id || ':' || r.user_id, case when i <= 3 then 'high' else 'normal' end, i <= 3, 'auto');
         end if;
       end loop;
-      -- quiz streak: played on 7 days in a row → +5 Gold (again at 14, 21 …)
-      dd := (e.starts_at at time zone s.tz)::date;
-      for r in select user_id from public.lcl_quiz_players where event_id = e.id and via is not null loop
-        insert into public.lcl_quiz_streaks (user_id, day) values (r.user_id, dd) on conflict do nothing;
-        if found then
-          st := 0;
-          while exists (select 1 from public.lcl_quiz_streaks where user_id = r.user_id and day = dd - st) and st < 400 loop st := st + 1; end loop;
-          if st > 0 and st % 7 = 0 then
-            perform public.coin_move(r.user_id, 5, 'quiz_streak', e.id);
-            perform public.lcl_notify(r.user_id, 'website', '🔥 ' || st || '-day quiz streak: +5 Gold!', 'You played the Quiz Night ' || st || ' days in a row. Keep it going!',
-              '#/quiz', 'quizstreak:' || r.user_id || ':' || dd, 'normal', true, 'auto');
-          end if;
-        end if;
-      end loop;
+      perform public.lcl_quiz_streak_pay(e.id);
     end if;
     update public.lcl_quiz_events set paid_at = now() where id = e.id; settled := settled + 1;
   end loop;
   return settled || ' paid quiz(zes) settled';
 end $$;
 revoke all on function public.lcl_quiz_pot_pay() from public, anon, authenticated;
-select 'part C ✓' as result;
+select 'part C2 ✓' as result;
 
--- PART D: make tomorrow's quizzes: LCL, Sports, Cinema & Music, General Knowledge, Quick maths. Friday 10:30 PM = Weekly Champion quiz.
+-- PART D1: tell admins when a round has less than 5 days of fresh questions (once a day)
+create or replace function public.lcl_quiz_bank_alert() returns void
+language plpgsql security definer set search_path = public as $$
+declare low text; a uuid;
+begin
+  -- question bank alert: rounds with less than 5 days of fresh (never used) questions left
+  select string_agg(c || ' ' || coalesce(f, 0), ', ') into low from (values ('lclq', 10), ('cricket', 6), ('football', 4), ('sports', 4), ('movies', 6), ('songs', 4), ('cinema', 4),
+      ('kerala', 6), ('india', 4), ('world', 4), ('maths', 8)) z(c, need)
+    left join lateral (select count(*)::int f from public.lcl_quiz_bank b where b.category = z.c and b.used = 0) y on true where coalesce(f, 0) < need * 5;
+  if low is not null then
+    for a in select id from public.profiles where role::text = 'admin' and not coalesce(blocked, false) loop
+      perform public.lcl_notify(a, 'website', '🧠 Quiz questions running low', 'Fresh questions left: ' || low || '. Ask Claude for a new questions file and upload it on Admin → Quiz Night. (LCL questions refill when an admin opens the Admin page.)',
+        '#/admin', 'quizbank:' || (now() at time zone 'Asia/Kolkata')::date, 'normal', false, 'auto');
+    end loop;
+  end if;
+end $$;
+revoke all on function public.lcl_quiz_bank_alert() from public, anon, authenticated;
+select 'part D1 ✓' as result;
+
+-- PART D2: make tomorrow's quizzes: LCL, Sports, Cinema & Music, General Knowledge, Quick maths. Friday 10:30 PM = Weekly Champion quiz.
 create or replace function public.lcl_quiz_daily_make() returns text
 language plpgsql security definer set search_path = public as $$
 declare s public.lcl_quiz_daily; d date; t text; st timestamptz; qs jsonb; ss jsonb; sess int; grp record; part record; lst jsonb; rq jsonb; v bigint; made int := 0;
-  champ boolean; low text; a uuid;
+  champ boolean;
 begin
   select * into s from public.lcl_quiz_daily where id = 1;
   if not s.enabled then return 'off'; end if;
@@ -166,16 +194,7 @@ begin
       update public.lcl_quiz_events set entry_fee = case when champ then s.champ_fee else s.fee end, champion = champ where id = v; made := made + 1;
     end loop;
   end loop;
-  -- question bank alert: rounds with less than 5 days of fresh (never used) questions left
-  select string_agg(c || ' ' || coalesce(f, 0), ', ') into low from (values ('lclq', 10), ('cricket', 6), ('football', 4), ('sports', 4), ('movies', 6), ('songs', 4), ('cinema', 4),
-      ('kerala', 6), ('india', 4), ('world', 4), ('maths', 8)) z(c, need)
-    left join lateral (select count(*)::int f from public.lcl_quiz_bank b where b.category = z.c and b.used = 0) y on true where coalesce(f, 0) < need * 5;
-  if low is not null then
-    for a in select id from public.profiles where role::text = 'admin' and not coalesce(blocked, false) loop
-      perform public.lcl_notify(a, 'website', '🧠 Quiz questions running low', 'Fresh questions left: ' || low || '. Ask Claude for a new questions file and upload it on Admin → Quiz Night. (LCL questions refill when an admin opens the Admin page.)',
-        '#/admin', 'quizbank:' || (now() at time zone s.tz)::date, 'normal', false, 'auto');
-    end loop;
-  end if;
+  perform public.lcl_quiz_bank_alert();
   return made || ' quiz(zes) made';
 end $$;
 revoke all on function public.lcl_quiz_daily_make() from public, anon, authenticated;
