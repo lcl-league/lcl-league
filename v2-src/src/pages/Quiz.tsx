@@ -35,10 +35,10 @@ export default function Quiz() {
   const evId = a?.ev?.id;
   useEffect(() => { if (!evId) { setEn(null); return; } let off = false; const go = () => quizPublic.entry(evId).then(x => { if (!off) setEn(x); }).catch(() => { }); go(); const t = setInterval(go, 30000); return () => { off = true; clearInterval(t); }; }, [evId, play]);
   const enter = async () => { if (!evId || !en) return; const pass = en.pass_end && new Date(a!.ev.at ?? a!.ev.starts).toISOString().slice(0, 10) <= en.pass_end;
-    if (!pass && !confirm(`Pay ${en.fee} Gold to enter "${a!.ev.title}"? All entry Gold goes into the prize pot.`)) return;
+    if (!pass && !confirm(`Pay ${en.fee} Gold to enter "${a!.ev.title}"? 80% of all entry Gold goes into the prize pot.`)) return;
     setEnBusy('enter'); setEnMsg(null); try { setEn(await quizPublic.enter(evId)); setEnMsg({ t: pass ? 'You are in — your quiz pass covers this quiz ✓' : `You are in ✓ ${en.fee} Gold paid.` }); } catch (e: any) { setEnMsg({ t: e.message, bad: true }); } setEnBusy(''); };
-  const buyPass = async (k: 'week' | 'year') => { if (!en) return; const price = k === 'week' ? en.week : en.year;
-    if (!confirm(`Buy a ${k === 'week' ? 'weekly' : 'yearly'} quiz pass for ${price} Gold? It covers every daily quiz for ${k === 'week' ? '7 days' : '365 days'}.`)) return;
+  const buyPass = async (k: 'week' | 'month' | 'year') => { if (!en) return; const price = k === 'week' ? en.week : k === 'month' ? en.month : en.year;
+    if (!confirm(`Buy a ${k === 'week' ? 'weekly' : k === 'month' ? 'monthly' : 'yearly'} quiz pass for ${price} Gold? It covers every daily quiz for ${k === 'week' ? '7 days' : k === 'month' ? '30 days' : '365 days'}.`)) return;
     setEnBusy(k); setEnMsg(null); try { const r = await quizPublic.passBuy(k); setEnMsg({ t: `Pass bought ✓ Valid ${r.starts} to ${r.ends}.` }); if (evId) setEn(await quizPublic.entry(evId)); } catch (e: any) { setEnMsg({ t: e.message, bad: true }); } setEnBusy(''); };
   useEffect(() => { if (!a || play) return; const ev = a.ev; if (Date.now() < ev.starts - 15 * 60e3 || Date.now() > ev.ends) return; const f = () => a.live(null).then(setLv).catch(() => { }); f(); const t = setInterval(f, 5000); return () => clearInterval(t); }, [a, play]);
   // several quizzes in one evening: when the next one's lobby opens, switch to it
@@ -78,7 +78,7 @@ export default function Quiz() {
       <p className="mt-1 text-[14px] text-sub">{when(ev.at ?? ev.starts)} · about {Math.round((ev.ends - ev.starts) / 60e3)} minutes · <button className="font-semibold text-gold underline" onClick={() => document.getElementById('quiz-rules')?.scrollIntoView({ behavior: 'smooth' })}>Rules & points</button></p>
       {ev.prizes?.some(Boolean) && <div className="mt-3 inline-flex flex-wrap justify-center gap-2 text-[13.5px] font-bold">{['🥇', '🥈', '🥉', '🙌 Everyone else'].map((m, i) => ev.prizes[i] ? <span key={m} className="rounded-full bg-gold/15 px-3 py-1 text-gold">{m} {ev.prizes[i]} Gold</span> : null)}</div>}
       {en && <div className="mx-auto mt-3 grid max-w-md grid-cols-3 gap-2 text-center">{([['Entry', `${en.fee} Gold`], ['Prize pot', `${en.pot} Gold`], ['Players', `${en.players}`]] as const).map(([l, v]) => <div key={l} className="rounded-xl bg-gold/10 px-2 py-2"><div className="text-[11px] font-bold uppercase tracking-wider text-sub">{l}</div><div className="text-[18px] font-extrabold text-gold">{v}</div></div>)}
-        <p className="col-span-3 text-[12.5px] text-sub">The whole pot is shared by the top 40% ({en.winners} {en.winners === 1 ? 'player' : 'players'} now) — bigger shares at the top.</p></div>}
+        <p className="col-span-3 text-[12.5px] text-sub">80% of all entry Gold is the prize pot, shared by the top 40% ({en.winners} {en.winners === 1 ? 'player' : 'players'} now) — bigger shares at the top.</p></div>}
       {!over && <div className="score mt-4 text-[44px] text-gold">{now < ev.starts ? left(ev.starts - now) : 'LIVE'}</div>}
       {lv && !over && <div className="mt-1 text-[14px] font-semibold text-pitch">👥 {lv.online} online {now < ev.starts ? 'in the lobby' : 'playing now'}</div>}
       <div className="mt-4">{over ? <button className="btn-gold" onClick={() => setPlay(true)}>See the results & answers</button>
@@ -89,7 +89,7 @@ export default function Quiz() {
       {enMsg && <p className={`mt-2 text-[13px] ${enMsg.bad ? 'text-red' : 'text-pitch'}`}>{enMsg.t}</p>}
       {en && st === 'ok' && <div className="mt-5 border-t border-line pt-4"><div className="eyebrow">🎟️ Quiz pass — every daily quiz, no need to pay each time</div>
         {en.pass_end && <p className="mt-1 text-[13px] font-semibold text-pitch">Your pass is valid until {new Date(en.pass_end + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.</p>}
-        <div className="mt-2 flex flex-wrap justify-center gap-2"><button className="btn-ghost btn-sm" disabled={!!enBusy} onClick={() => buyPass('week')}>Weekly pass · {en.week} Gold <span className="text-pitch">(10% off)</span></button><button className="btn-ghost btn-sm" disabled={!!enBusy} onClick={() => buyPass('year')}>Yearly pass · {en.year} Gold <span className="text-pitch">(25% off)</span></button></div></div>}
+        <div className="mt-2 flex flex-wrap justify-center gap-2"><button className="btn-ghost btn-sm" disabled={!!enBusy} onClick={() => buyPass('week')}>Weekly pass · {en.week} Gold <span className="text-pitch">(10% off)</span></button><button className="btn-ghost btn-sm" disabled={!!enBusy} onClick={() => buyPass('month')}>Monthly pass · {en.month} Gold <span className="text-pitch">(25% off)</span></button><button className="btn-ghost btn-sm" disabled={!!enBusy} onClick={() => buyPass('year')}>Yearly pass · {en.year} Gold <span className="text-pitch">(50% off)</span></button></div></div>}
       {!!a?.more?.length && <div className="mt-5 border-t border-line pt-4"><div className="eyebrow">Also today</div>
         <div className="mt-2 flex flex-wrap justify-center gap-2">{a.more.map(x => <span key={x.id} className="rounded-full bg-gold/15 px-3 py-1.5 text-[13.5px] font-bold text-gold">{x.title} · {new Date(x.at ?? x.starts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>)}</div></div>}
     </div>}
@@ -115,7 +115,7 @@ export default function Quiz() {
       <div className="grid gap-5 p-5 lg:grid-cols-3">
         <div><h3 className="font-disp text-[20px] font-bold uppercase">How it works</h3>
           <ol className="mt-2 space-y-1.5 text-[13.5px] text-sub">
-            <li>1️⃣ Daily quizzes at <b className="text-ink">10:00 and 10:30 PM India time</b>. Entry is <b className="text-ink">2 Gold</b> per quiz (or use a weekly / yearly pass). Pay any time before the start, then tap <b className="text-ink">Join</b> — it appears 10 minutes before the start.</li>
+            <li>1️⃣ Daily quizzes at <b className="text-ink">10:00 and 10:30 PM India time</b>. Entry is <b className="text-ink">2 Gold</b> per quiz (or use a weekly, monthly or yearly pass). Pay any time before the start, then tap <b className="text-ink">Join</b> — it appears 10 minutes before the start.</li>
             <li>2️⃣ Everyone gets the <b className="text-ink">same question at the same time</b>.</li>
             <li>3️⃣ A few seconds to read, then <b className="text-ink">8 seconds to answer</b>. You can change your answer until the time is up.</li>
             <li>4️⃣ Each question has 3 to 5 options — only one is right. The right answer is shown for 10 seconds after every question.</li>
@@ -132,7 +132,7 @@ export default function Quiz() {
           <ul className="mt-2 space-y-1.5 text-[13.5px] text-sub">
             <li>🏆 Most points wins. <b className="text-ink">Same points?</b> The faster average answer time wins.</li>
             <li>🪙 Each quiz has its own leaderboard and prizes{ev?.prizes?.some(Boolean) ? <> — 🥇 {ev.prizes[0]} · 🥈 {ev.prizes[1]} · 🥉 {ev.prizes[2]} Gold{ev.prizes[3] ? ', plus a little Gold for everyone who plays' : ''}</> : ''}. Gold is paid about 30 minutes after the quiz, after the fair-play check.</li>
-            <li>💰 Paid quizzes: all entry Gold goes into the prize pot, and the <b className="text-ink">top 40% of players share the whole pot</b> — 1st gets the biggest share, then less and less down the list. You need at least 1 right answer to win.</li>
+            <li>💰 Paid quizzes: 80% of all entry Gold is the prize pot, and the <b className="text-ink">top 40% of players share it</b> — 1st gets the biggest share, then less and less down the list. You need at least 1 right answer to win.</li>
             <li>↩️ Fewer than 5 players, or the quiz is cancelled? Everyone gets their entry Gold back automatically.</li>
             <li>📊 Every quiz also adds up on the season leaderboard.</li>
             <li>🔗 Only members with a <b className="text-ink">linked player profile</b> can play.</li>

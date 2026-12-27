@@ -1,9 +1,12 @@
--- Quiz Night every day at 10:00 and 10:30 PM India time, 2 Gold entry, the whole pot shared by the top 40%. Weekly / yearly passes.
+-- Quiz Night every day at 10:00 and 10:30 PM India time, 2 Gold entry; 80% of the entries is the prize pot, shared by the top 40%. Weekly / monthly / yearly passes.
 -- PART 1: settings, entries, passes
 create table if not exists public.lcl_quiz_daily (id int primary key default 1, enabled boolean not null default true,
   times text[] not null default '{22:00,22:30}', tz text not null default 'Asia/Kolkata', fee numeric not null default 2,
   week_off numeric not null default 0.10, year_off numeric not null default 0.25, min_players int not null default 5, win_pct numeric not null default 0.40);
 insert into public.lcl_quiz_daily (id) values (1) on conflict do nothing;
+alter table public.lcl_quiz_daily add column if not exists month_off numeric not null default 0.25;
+alter table public.lcl_quiz_daily add column if not exists prize_pct numeric not null default 0.80;
+update public.lcl_quiz_daily set week_off = 0.10, month_off = 0.25, year_off = 0.50, prize_pct = 0.80 where id = 1;
 alter table public.lcl_quiz_daily enable row level security;
 alter table public.lcl_quiz_events add column if not exists entry_fee numeric not null default 0;
 alter table public.lcl_quiz_players add column if not exists paid numeric not null default 0;
@@ -40,11 +43,12 @@ declare e public.lcl_quiz_events; s public.lcl_quiz_daily; n int;
 begin
   select * into e from public.lcl_quiz_events where id = p_event; select * into s from public.lcl_quiz_daily where id = 1;
   select count(*) into n from public.lcl_quiz_players where event_id = p_event and via is not null;
-  return jsonb_build_object('fee', e.entry_fee, 'players', n, 'pot', e.entry_fee * n, 'winners', greatest(1, floor(n * s.win_pct)),
+  return jsonb_build_object('fee', e.entry_fee, 'players', n, 'pot', round(e.entry_fee * n * s.prize_pct, 2), 'winners', greatest(1, floor(n * s.win_pct)),
     'entered', exists (select 1 from public.lcl_quiz_players where event_id = p_event and user_id = auth.uid() and via is not null),
     'open', now() < e.starts_at + interval '3 minutes' and not e.cancelled,
     'coins', (select coins from public.lcl_wallets where user_id = auth.uid()), 'pass_end', public.lcl_quiz_pass_end(auth.uid()),
-    'week', round(s.fee * array_length(s.times, 1) * 7 * (1 - s.week_off), 2), 'year', round(s.fee * array_length(s.times, 1) * 365 * (1 - s.year_off), 2));
+    'week', round(s.fee * array_length(s.times, 1) * 7 * (1 - s.week_off), 2), 'month', round(s.fee * array_length(s.times, 1) * 30 * (1 - s.month_off), 2),
+    'year', round(s.fee * array_length(s.times, 1) * 365 * (1 - s.year_off), 2));
 end $$;
 
 create or replace function public.quiz_enter(p_event bigint) returns jsonb
@@ -72,8 +76,8 @@ declare s public.lcl_quiz_daily; days int; price numeric; st date; en date;
 begin
   if not public.quiz_eligible() then raise exception 'Link your player profile to take part.'; end if;
   select * into s from public.lcl_quiz_daily where id = 1;
-  days := case p_kind when 'week' then 7 when 'year' then 365 else 0 end; if days = 0 then raise exception 'Choose a weekly or yearly pass.'; end if;
-  price := round(s.fee * array_length(s.times, 1) * days * (1 - case when days = 7 then s.week_off else s.year_off end), 2);
+  days := case p_kind when 'week' then 7 when 'month' then 30 when 'year' then 365 else 0 end; if days = 0 then raise exception 'Choose a weekly, monthly or yearly pass.'; end if;
+  price := round(s.fee * array_length(s.times, 1) * days * (1 - case days when 7 then s.week_off when 30 then s.month_off else s.year_off end), 2);
   perform pg_advisory_xact_lock(hashtext('quizenter:' || auth.uid()));
   -- a pass starts today, or tomorrow once today's last quiz has started
   st := (now() at time zone s.tz)::date + case when (now() at time zone s.tz)::time >= s.times[array_length(s.times, 1)]::time then 1 else 0 end;
@@ -87,7 +91,7 @@ revoke all on function public.quiz_entry(bigint), public.quiz_enter(bigint), pub
 grant execute on function public.quiz_entry(bigint), public.quiz_enter(bigint), public.quiz_pass_buy(text) to authenticated;
 select 'part 2 ✓' as result;
 
--- PART 3: share the pot (top 40%, bigger shares at the top), refunds, and the daily quizzes
+-- PART 3: share the pot (80% of entries; top 40%, bigger shares at the top) and refunds
 create or replace function public.lcl_quiz_pot_pay() returns text
 language plpgsql security definer set search_path = public as $$
 declare e public.lcl_quiz_events; s public.lcl_quiz_daily; n int; k int; pot numeric; tot numeric; amt numeric; r record; i int; paid int := 0;
@@ -103,7 +107,7 @@ begin
           case when e.cancelled then ' was cancelled.' else ' had fewer than ' || s.min_players || ' players.' end, '#/quiz', 'quizrefund:' || e.id || ':' || r.user_id, 'normal', false, 'auto');
       end loop;
     else
-      pot := e.entry_fee * n;
+      pot := floor(e.entry_fee * n * s.prize_pct * 100) / 100;   -- 80% of the entries is the prize pot
       select count(*) into k from public.quiz_rank(e.id) q where q.points > 0 and exists (select 1 from public.lcl_quiz_players p where p.event_id = e.id and p.user_id = q.user_id and p.via is not null);
       k := least(k, greatest(1, floor(n * s.win_pct)::int)); tot := k * (k + 1) / 2.0; i := 0;
       for r in select q.user_id, q.points, q.rnk from public.quiz_rank(e.id) q where q.points > 0
