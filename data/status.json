@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25T16:43:03.000Z",
+ "updated": "2026-12-27T10:29:44.000Z",
  "fixtures": [
   {
    "id": "s-2026-11-05-indiaa-irelandd",
@@ -804,24 +804,6 @@
   }
  ],
  "matches": [
-  {
-   "id": "ftgf5988",
-   "date": "2026-09-26T18:00",
-   "tournament": "INDIA VS NEW ZEALAND 2026",
-   "teams": [
-    "INDIAA",
-    "NEWZEALANDD"
-   ]
-  },
-  {
-   "id": "bcko5973",
-   "date": "2026-09-27T18:00",
-   "tournament": "ENGLAND VS SOUTH AFRICA 2026",
-   "teams": [
-    "ENGLANDD",
-    "SOUTH AFRICAA LCL"
-   ]
-  },
   {
    "id": "rmib8305",
    "date": "2026-09-28T11:53",
@@ -1649,6 +1631,24 @@
     "CHENNAI SUPER KINGS",
     "KOLKATA KNIGHT RIDERS"
    ]
+  },
+  {
+   "id": "wlkp9055",
+   "date": "2026-12-27T07:34",
+   "tournament": "LCL S09",
+   "teams": [
+    "RAJASTHAN ROYALS",
+    "SUNRISERS HYDERABAD"
+   ]
+  },
+  {
+   "id": "saga3920",
+   "date": "2026-12-27T07:42",
+   "tournament": "LCL S09",
+   "teams": [
+    "LUCKNOW SUPER GAINTS",
+    "MUMBAI INDIANS"
+   ]
   }
  ],
  "home": {
@@ -1665,6 +1665,14 @@
     "nrr": 3.67
    },
    {
+    "name": "Mumbai Indians",
+    "code": "MI",
+    "p": 10,
+    "w": 7,
+    "pts": 14,
+    "nrr": 3.749
+   },
+   {
     "name": "Delhi Capitals",
     "code": "DC",
     "p": 9,
@@ -1675,26 +1683,18 @@
    {
     "name": "Lucknow Super Giants",
     "code": "LSG",
-    "p": 9,
+    "p": 10,
     "w": 7,
     "pts": 14,
-    "nrr": 1.779
-   },
-   {
-    "name": "Mumbai Indians",
-    "code": "MI",
-    "p": 9,
-    "w": 6,
-    "pts": 12,
-    "nrr": 3.126
+    "nrr": 0.798
    },
    {
     "name": "Sunrisers Hyderabad",
     "code": "SH",
-    "p": 10,
-    "w": 6,
-    "pts": 12,
-    "nrr": 0.362
+    "p": 11,
+    "w": 7,
+    "pts": 14,
+    "nrr": 0.44
    },
    {
     "name": "Royal Challengers Bangalore",
@@ -1731,10 +1731,10 @@
    {
     "name": "Rajasthan Royals",
     "code": "RR",
-    "p": 9,
+    "p": 10,
     "w": 1,
     "pts": 2,
-    "nrr": -4.377
+    "nrr": -4.026
    }
   ]
  },
