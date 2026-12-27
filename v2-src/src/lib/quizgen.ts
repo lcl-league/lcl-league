@@ -2,7 +2,7 @@ import { LCL, photoOf, type Model } from './data';
 
 // Makes LCL quiz questions from the league's own scorecards: seasons, champions, caps, matches, players' stats and photos.
 // Players with a linked account (the quiz players) are picked first, so the questions are about the people playing.
-export type QQ = { session: number; kind: string; q: string; q_ml?: string | null; image?: string; options: { id: string; t: string; ml?: string }[]; answer: string; read_secs: number; level?: number; tag?: string };
+export type QQ = { session: number; kind: string; round?: string; q: string; q_ml?: string | null; image?: string; options: { id: string; t: string; ml?: string }[]; answer: string; read_secs: number; level?: number; tag?: string };
 
 const shuffle = <T,>(a: T[]) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const uniq = (a: string[]) => [...new Set(a.filter(Boolean))];
@@ -92,6 +92,11 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
 // rounds a quiz can have: LCL (made from our scorecards) and the private question bank's categories
 export const ROUNDS: [string, string][] = [['lcl', 'LCL (last 12 months)'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK'], ['movies', 'Malayalam movies'], ['songs', 'Malayalam songs'], ['cinema', 'Bollywood & Tamil'], ['world', 'World GK'], ['sports', 'Other sports'], ['maths', 'Quick maths']];
 export const roundName = (k: string) => ROUNDS.find(r => r[0] === k)?.[1] || k;
+// combined rounds for the planner: each mixes questions evenly from its categories
+export const GROUPS: [string, string, string[]][] = [['lcl', '🏏 LCL (last 12 months)', ['lcl']], ['g_sports', '🏆 Sports', ['cricket', 'football', 'sports']],
+  ['g_cinema', '🎬 Cinema & Music', ['movies', 'songs', 'cinema']], ['g_gk', '🧠 General Knowledge', ['kerala', 'india', 'world']], ['maths', '🧮 Quick maths', ['maths']]];
+// split n questions as evenly as possible over the parts (extra ones go to random parts)
+export const splitEven = (n: number, parts: string[]) => { const base = Math.floor(n / parts.length), extra = [...parts].sort(() => Math.random() - 0.5).slice(0, n % parts.length); return parts.map(p => [p, base + (extra.includes(p) ? 1 : 0)] as [string, number]); };
 // questions from the private bank (Supabase): options re-shuffled, correct option kept
 export function fromBank(rows: { q: string; q_ml?: string | null; options: { id: string; t: string; ml?: string }[]; answer: string; level?: number; category?: string }[], kind = 'cricket', session = 2): QQ[] {
   return rows.map(r => { const ans = r.options.find(o => o.id === r.answer)!.t; const opts = shuffle(r.options).map((o, i) => ({ id: 'abcde'[i], t: o.t, ...(o.ml ? { ml: o.ml } : {}) }));
