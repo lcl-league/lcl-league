@@ -27,21 +27,23 @@ const ML_LCL: [RegExp, (...m: string[]) => string][] = [
   [/^Who was Player of the Match in (.+)\?$/, (_, v) => `${v} മത്സരത്തിലെ പ്ലെയർ ഓഫ് ദി മാച്ച് ആര്?`],
   [/^Who won (.+)\?$/, (_, v) => `${v} മത്സരം ജയിച്ചത് ആര്?`],
   [/^Who top-scored for (.+?) in (.+)\?$/, (_, t, v) => `${v} മത്സരത്തിൽ ${t}-ന്റെ ടോപ് സ്കോറർ ആര്?`],
-  [/^Who has scored the most LCL runs: (.+)\?$/, (_, l) => `ഇവരിൽ ആരാണ് LCL-ൽ ഏറ്റവും കൂടുതൽ റൺസ് നേടിയത്: ${l}?`],
-  [/^Who has taken the most LCL wickets: (.+)\?$/, (_, l) => `ഇവരിൽ ആരാണ് LCL-ൽ ഏറ്റവും കൂടുതൽ വിക്കറ്റ് നേടിയത്: ${l}?`],
-  [/^Who has hit the most sixes in LCL: (.+)\?$/, (_, l) => `ഇവരിൽ ആരാണ് LCL-ൽ ഏറ്റവും കൂടുതൽ സിക്സർ അടിച്ചത്: ${l}?`],
-  [/^Who has won the most LCL Player of the Match awards: (.+)\?$/, (_, l) => `ഇവരിൽ ആരാണ് LCL-ൽ ഏറ്റവും കൂടുതൽ പ്ലെയർ ഓഫ് ദി മാച്ച് നേടിയത്: ${l}?`],
+  [/^In the last 12 months, who has scored the most runs: (.+)\?$/, (_, l) => `കഴിഞ്ഞ 12 മാസത്തിൽ ഇവരിൽ ആരാണ് ഏറ്റവും കൂടുതൽ റൺസ് നേടിയത്: ${l}?`],
+  [/^In the last 12 months, who has taken the most wickets: (.+)\?$/, (_, l) => `കഴിഞ്ഞ 12 മാസത്തിൽ ഇവരിൽ ആരാണ് ഏറ്റവും കൂടുതൽ വിക്കറ്റ് നേടിയത്: ${l}?`],
+  [/^In the last 12 months, who has hit the most sixes: (.+)\?$/, (_, l) => `കഴിഞ്ഞ 12 മാസത്തിൽ ഇവരിൽ ആരാണ് ഏറ്റവും കൂടുതൽ സിക്സർ അടിച്ചത്: ${l}?`],
+  [/^In the last 12 months, who has won the most Player of the Match awards: (.+)\?$/, (_, l) => `കഴിഞ്ഞ 12 മാസത്തിൽ ഇവരിൽ ആരാണ് ഏറ്റവും കൂടുതൽ പ്ലെയർ ഓഫ് ദി മാച്ച് നേടിയത്: ${l}?`],
   [/^Which team does (.+) play for in Season 9\?$/, (_, p) => `സീസൺ 9-ൽ ${p} ഏത് ടീമിനു വേണ്ടിയാണ് കളിക്കുന്നത്?`],
   [/^Who is this LCL player\?$/, () => 'ഈ LCL താരം ആര്?'],
 ];
 export const lclMl = (q: string) => { for (const [re, f] of ML_LCL) { const m = q.match(re); if (m) return f(...m); } return null; };
 
 export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: number): QQ[] {
-  const tours = [...M.tours.values()].filter((t: any) => /legendary cricket league/i.test(t.name)).sort((a: any, b: any) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  const cur = tours[tours.length - 1] as any;
-  const lclMatches = (p: any) => p.matches.filter((x: any) => x.m._tour && /legendary cricket league/i.test(x.m._tour.name) && !x.m.lite);
+  const lastOf = (t: any) => (t.matches || []).reduce((a: string, m: any) => (m.date || '') > a ? m.date : a, '');
+  const tours = [...M.tours.values()].filter((t: any) => lastOf(t).slice(0, 10) >= new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)).sort((a: any, b: any) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  // only matches of the last 12 months (every LCL tournament: seasons, World Cups, Tests…)
+  const CUT = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  const lclMatches = (p: any) => p.matches.filter((x: any) => x.m._tour && !x.m.lite && (x.m.date || '') >= CUT);
   const stat = (p: any) => { const o = { m: 0, r: 0, w: 0, s6: 0, f4: 0, potm: 0 }; lclMatches(p).forEach((x: any) => { o.m++; if (x.potm) o.potm++; x.bat.forEach(({ e }: any) => { o.r += e.r || 0; o.s6 += e.s6 || 0; o.f4 += e.f4 || 0; }); x.bowl.forEach(({ e }: any) => { o.w += e.w || 0; }); }); return o; };
-  const players = ([...M.players.values()] as any[]).filter(p => lclMatches(p).length >= 5 && !/\d/.test(p.name));   // skip look-alike names such as "Noufal 2020"
+  const players = ([...M.players.values()] as any[]).filter(p => lclMatches(p).length >= 3 && !/\d/.test(p.name));   // skip look-alike names such as "Noufal 2020"
   const S = new Map(players.map(p => [p, stat(p)]));
   const linked = new Set(linkedKeys);
   const focus = shuffle(players.filter(p => linked.has(p.key))).concat(shuffle(players.filter(p => !linked.has(p.key) && (p.last?.m?.date || '') >= '2026-01-01')));
@@ -61,7 +63,7 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
     if (pot?.p && !/so far/i.test(pot.name)) push(make(`Who was Player of the Tournament in ${short(t.name)}?`, pot.p.name, top('r').concat(top('w'))), 'pot');
   });
   // recent matches of the current season
-  shuffle((cur?.matches || []).filter((m: any) => !m.lite && m.potm && m._winner).slice(-20)).slice(0, 6).forEach((m: any) => {
+  shuffle(tours.flatMap((t: any) => t.matches || []).filter((m: any) => !m.lite && m.potm && m._winner && (m.date || '') >= CUT)).slice(0, 8).forEach((m: any) => {
     const vs = `${tc(m._teams[0].name)} v ${tc(m._teams[1].name)} (${day(m.date)})`;
     const inMatch = uniq(m.innings.flatMap((i: any) => i.batting.map((e: any) => e.name)));
     push(make(`Who was Player of the Match in ${vs}?`, m.potm, inMatch), 'potm');
@@ -74,10 +76,10 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
   focus.slice(0, 40).forEach((p: any, i: number) => {
     const s = S.get(p)!; const others = shuffle(players.filter(x => x !== p)).slice(0, 30);
     const kind = i % 6;
-    if (kind === 0) { const four = [p, ...others.slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.r - S.get(a)!.r), best = srt[0]; if (S.get(srt[0])!.r > S.get(srt[1])!.r) push(make(`Who has scored the most LCL runs: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career'); }
-    if (kind === 1 && s.w > 0) { const four = [p, ...others.filter(x => S.get(x)!.w > 0).slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.w - S.get(a)!.w), best = srt[0]; if (S.get(srt[0])!.w > S.get(srt[1])!.w) push(make(`Who has taken the most LCL wickets: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career'); }
-    if (kind === 2 && s.s6 > 0) { const four = [p, ...others.filter(x => S.get(x)!.s6 > 0).slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.s6 - S.get(a)!.s6), best = srt[0]; if (S.get(srt[0])!.s6 > S.get(srt[1])!.s6) push(make(`Who has hit the most sixes in LCL: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career6'); }
-    if (kind === 3) { const pot = others.filter(x => S.get(x)!.potm !== s.potm); const four = [p, ...pot.slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.potm - S.get(a)!.potm), best = srt[0]; if (S.get(srt[0])!.potm > S.get(srt[1])!.potm) push(make(`Who has won the most LCL Player of the Match awards: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'careerPotm'); }
+    if (kind === 0) { const four = [p, ...others.slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.r - S.get(a)!.r), best = srt[0]; if (S.get(srt[0])!.r > S.get(srt[1])!.r) push(make(`In the last 12 months, who has scored the most runs: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career'); }
+    if (kind === 1 && s.w > 0) { const four = [p, ...others.filter(x => S.get(x)!.w > 0).slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.w - S.get(a)!.w), best = srt[0]; if (S.get(srt[0])!.w > S.get(srt[1])!.w) push(make(`In the last 12 months, who has taken the most wickets: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career'); }
+    if (kind === 2 && s.s6 > 0) { const four = [p, ...others.filter(x => S.get(x)!.s6 > 0).slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.s6 - S.get(a)!.s6), best = srt[0]; if (S.get(srt[0])!.s6 > S.get(srt[1])!.s6) push(make(`In the last 12 months, who has hit the most sixes: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'career6'); }
+    if (kind === 3) { const pot = others.filter(x => S.get(x)!.potm !== s.potm); const four = [p, ...pot.slice(0, 3)]; const srt = four.slice().sort((a, b) => S.get(b)!.potm - S.get(a)!.potm), best = srt[0]; if (S.get(srt[0])!.potm > S.get(srt[1])!.potm) push(make(`In the last 12 months, who has won the most Player of the Match awards: ${shuffle(four.map(x => x.name)).join(', ')}?`, best.name, four.filter(x => x !== best).map(x => x.name)), 'careerPotm'); }
     if (kind === 4) { const t = teamOf(p); if (t) push(make(`Which team does ${p.name} play for in Season 9?`, tc(t), teams, {}, 4), 'team'); }
     if (kind === 5) { const ph = photoOf(M, p); if (ph) push(make('Who is this LCL player?', p.name, others.filter(x => photoOf(M, x)).map(x => x.name), { image: abs(ph) }, 4), 'photo'); }
   });
@@ -88,7 +90,7 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
 }
 
 // rounds a quiz can have: LCL (made from our scorecards) and the private question bank's categories
-export const ROUNDS: [string, string][] = [['lcl', 'LCL'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK'], ['movies', 'Malayalam movies']];
+export const ROUNDS: [string, string][] = [['lcl', 'LCL (last 12 months)'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK'], ['movies', 'Malayalam movies'], ['songs', 'Malayalam songs'], ['cinema', 'Bollywood & Tamil'], ['world', 'World GK'], ['sports', 'Other sports'], ['maths', 'Quick maths']];
 export const roundName = (k: string) => ROUNDS.find(r => r[0] === k)?.[1] || k;
 // questions from the private bank (Supabase): options re-shuffled, correct option kept
 export function fromBank(rows: { q: string; q_ml?: string | null; options: { id: string; t: string; ml?: string }[]; answer: string; level?: number; category?: string }[], kind = 'cricket', session = 2): QQ[] {

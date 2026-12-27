@@ -20,7 +20,7 @@ export default function AdminQuiz() {
   const [f, setF] = useState({ title: 'LCL Quiz Night', at: local(new Date(Date.now() + 2 * 864e5)), aud: 'all', notify: true });
   const [prz, setPrz] = useState([6, 4, 2, 0.1234]);
   // questions per round, in this order; a round with 0 is left out (each round is a session)
-  const [cnt, setCnt] = useState<Record<string, number>>({ lcl: 0, cricket: 40, football: 0, kerala: 0, india: 0, movies: 0 });
+  const [cnt, setCnt] = useState<Record<string, number>>({ lcl: 0, cricket: 40, football: 0, kerala: 0, india: 0, movies: 0, songs: 0, cinema: 0, world: 0, sports: 0, maths: 0 });
   const [qs, setQs] = useState<QQ[]>([]), [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [res, setRes] = useState<Record<number, any[]>>({});
   useEffect(() => { quizAdmin.events().then(setEvs); quizAdmin.bankCounts().then(setBank); }, [n]);
   const [open, setOpen] = useState<Record<number, string>>({});

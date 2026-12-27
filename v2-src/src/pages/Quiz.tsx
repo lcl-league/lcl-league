@@ -12,12 +12,17 @@ import { makeLclQuestions } from '../lib/quizgen';
 
 // LCL Quiz Night: a live quiz everyone plays at the same time — session 1 LCL, session 2 real cricket.
 const ROUNDS: [string, string, string][] = [
-  ['🏏', 'LCL', 'From LCL’s own scorecards: seasons, champions, matches and the players’ own stats and photos.'],
+  ['🏏', 'LCL (last 12 months)', 'From LCL’s own scorecards of the last 12 months: champions, matches and the players’ own stats and photos.'],
   ['🌍', 'Real cricket', 'World Cups, IPL, legends, records and grounds.'],
   ['⚽', 'Football', 'World Cups, famous clubs, stars and Indian football.'],
   ['🌴', 'Kerala GK', 'Kerala’s history, reformers, literature, places and culture.'],
   ['🇮🇳', 'India GK', 'Freedom struggle, landmarks, symbols, science and sport.'],
   ['🎬', 'Malayalam movies', 'Classics to new hits: films, directors, stars and famous characters.'],
+  ['🎵', 'Malayalam songs', 'Singers, music directors, lyricists and famous film music.'],
+  ['🎞️', 'Bollywood & Tamil', 'Big hits, stars and directors from Hindi and Tamil cinema.'],
+  ['🌍', 'World GK', 'Capitals, famous places, inventions and world records.'],
+  ['🏅', 'Other sports', 'Olympics, badminton, tennis, hockey, chess, kabaddi and more.'],
+  ['🧮', 'Quick maths', 'Simple sums and puzzles you can do in your head.'],
 ];
 const when = (t: number) => new Date(t).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const left = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
@@ -103,7 +108,7 @@ export default function Quiz() {
             <li>2️⃣ Everyone gets the <b className="text-ink">same question at the same time</b>.</li>
             <li>3️⃣ A few seconds to read, then <b className="text-ink">8 seconds to answer</b>. You can change your answer until the time is up.</li>
             <li>4️⃣ Each question has 3 to 5 options — only one is right. The right answer is shown for 10 seconds after every question.</li>
-            <li>5️⃣ Rounds (Cricket, Football, Kerala GK, India GK, Malayalam movies) with a short break between them. A quiz takes about 8–15 minutes.</li>
+            <li>5️⃣ Rounds (for example LCL, Cricket, Football, Kerala GK, India GK, Malayalam movies, songs, World GK, sports, quick maths) with a short break between them. A quiz takes about 8–15 minutes.</li>
           </ol></div>
         <div><h3 className="font-disp text-[20px] font-bold uppercase">Points</h3>
           <p className="mt-2 text-[13.5px] text-sub">A right answer scores <b className="text-ink">100 points</b> plus a <b className="text-ink">speed bonus of up to 100</b> — the faster you answer, the more you get.</p>
