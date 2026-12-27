@@ -19,6 +19,7 @@ import { FixtureCard, MatchCard } from '../components/cards';
 import { InstallBanner } from '../components/Install';
 import { useMatchDay } from './Today';
 import { buildNews } from './News';
+import { useMyPlayer } from '../components/MyPlayer';
 import { loadQuiz } from '../lib/quiz';
 import { auctionApi, type AListItem } from '../lib/auction';
 
@@ -47,9 +48,14 @@ export default function Home() {
   const feats = useMemo(() => M ? [...M.milestones].filter((x: any) => x.m && x.p).sort((a: any, b: any) => (b.m.date || '').localeCompare(a.m.date || '')).slice(0, 8) : [], [M]);
   const recs = useMemo(() => M && late ? LCL.records(M, {}) : null, [M, late]);
   const hats = useMemo(() => M && late ? LCL.hatTricks(M).slice(-3).reverse() : [], [M, late]);
-  const md = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(5, 10);   // India date
-  const [extra, setExtra] = useState<any[]>([]);
-  useEffect(() => { api.celebrationsToday().then(r => setExtra(r.map(x => ({ md, t: x.kind, n: x.name })))).catch(() => { }); }, [md]);
+  // the member's own date: wishes show from 00:00 to 23:59 on their phone, wherever they live
+  const localMd = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const [md, setMd] = useState(localMd);
+  useEffect(() => { const t = setInterval(() => setMd(localMd()), 30000); return () => clearInterval(t); }, []);
+  const [near, setNear] = useState<{ kind: string; name: string; md: string }[]>([]);
+  useEffect(() => { api.celebrationsNear().then(setNear).catch(() => { }); }, [md]);
+  const extra = near.filter(x => x.md === md).map(x => ({ md, t: x.kind, n: x.name }));
+  const me = useMyPlayer().p;
   const homeNews = useMemo(() => M ? buildNews(M, fixtures).sort((a: any, b: any) => b.d.localeCompare(a.d)).slice(0, 3) : [], [M, fixtures]);
   if (!M) return <Loading />;
 
@@ -108,6 +114,16 @@ export default function Home() {
           )}
         </div>
       </section>
+      {/* today's wishes: the whole day on the member's own phone */}
+      {today.length > 0 && (() => { const mine = me ? today.filter((c: any) => String(c.n).toLowerCase() === me.name.toLowerCase()) : [];
+        return <>
+          {mine.length > 0 && <div className="card relative overflow-hidden border-gold bg-gradient-to-br from-gold/30 via-gold/10 to-transparent p-5 text-center shadow-glow">
+            <div className="text-[44px] leading-none">{mine[0].t === 'bday' ? '🎂🎉' : '💍🎉'}</div>
+            <b className="mt-2 block text-[22px]">{mine[0].t === 'bday' ? 'Happy birthday' : 'Happy anniversary'}, {me!.name}!</b>
+            <p className="mt-1 text-[14px] text-sub">Wishing you a wonderful day from the whole LCL family 💛</p></div>}
+          <div className="card card-pad"><div className="eyebrow">🎉 Today's wishes</div>
+            <div className="mt-2 flex flex-wrap gap-2">{today.map((c: any, i: number) => <span key={i} className="chip !h-auto max-w-full !whitespace-normal !py-2 !text-[13.5px] border-gold/40 bg-gold/10 text-ink">{c.t === 'bday' ? <Cake size={15} className="text-gold" /> : <Heart size={15} className="text-red" />}{c.t === 'bday' ? 'Happy birthday' : 'Happy anniversary'}, <b>{c.n}</b>{c.tm ? ` (${c.tm})` : ''}</span>)}</div></div>
+        </>; })()}
       {/* one banner at a time: the most useful one right now */}
       <div className="one-banner">
         <AuctionLiveBanner />
@@ -123,9 +139,6 @@ export default function Home() {
       <Shortcuts pickClose={pickClose} />
       <ForYou tour={tour} table={table} />
 
-      {today.length > 0 && (
-        <div className="flex flex-wrap gap-2">{today.map((c: any, i: number) => <span key={i} className="chip !text-[12.5px] !py-1.5 border-gold/40 bg-gold/10 text-ink">{c.t === 'bday' ? <Cake size={14} className="text-gold" /> : <Heart size={14} className="text-red" />}{c.t === 'bday' ? 'Happy birthday' : 'Happy anniversary'}, <b>{c.n}</b>{c.tm ? ` (${c.tm})` : ''}</span>)}</div>
-      )}
 
 
       {awaiting.length > 0 && <Section title="Waiting for scorecards" eyebrow="Finished"><div className="grid gap-3 md:grid-cols-2">{awaiting.map((f: any) => <FixtureCard key={f.id} f={f} />)}</div></Section>}
