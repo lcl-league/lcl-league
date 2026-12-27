@@ -17,6 +17,7 @@ const ROUNDS: [string, string, string][] = [
   ['⚽', 'Football', 'World Cups, famous clubs, stars and Indian football.'],
   ['🌴', 'Kerala GK', 'Kerala’s history, reformers, literature, places and culture.'],
   ['🇮🇳', 'India GK', 'Freedom struggle, landmarks, symbols, science and sport.'],
+  ['🎬', 'Malayalam movies', 'Classics to new hits: films, directors, stars and famous characters.'],
 ];
 const when = (t: number) => new Date(t).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const left = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
@@ -102,7 +103,7 @@ export default function Quiz() {
             <li>2️⃣ Everyone gets the <b className="text-ink">same question at the same time</b>.</li>
             <li>3️⃣ A few seconds to read, then <b className="text-ink">8 seconds to answer</b>. You can change your answer until the time is up.</li>
             <li>4️⃣ Each question has 3 to 5 options — only one is right. The right answer is shown for 10 seconds after every question.</li>
-            <li>5️⃣ Rounds (Cricket, Football, Kerala GK, India GK) with a short break between them. A quiz takes about 8–15 minutes.</li>
+            <li>5️⃣ Rounds (Cricket, Football, Kerala GK, India GK, Malayalam movies) with a short break between them. A quiz takes about 8–15 minutes.</li>
           </ol></div>
         <div><h3 className="font-disp text-[20px] font-bold uppercase">Points</h3>
           <p className="mt-2 text-[13.5px] text-sub">A right answer scores <b className="text-ink">100 points</b> plus a <b className="text-ink">speed bonus of up to 100</b> — the faster you answer, the more you get.</p>
@@ -121,7 +122,7 @@ export default function Quiz() {
             <li>📱 One phone per player — joining on a second phone stops the first.</li>
             <li>🔒 Your name is printed across every question and the options are in a different order on every phone, so screenshots and sharing don't help.</li>
             <li>⚑ Think an answer is wrong? Tap “This answer looks wrong” — admins check every report and fix the points.</li>
-            <li>🌴 Kerala GK questions can be read in Malayalam — tap മലയാളം.</li>
+            <li>🌴 Kerala GK and Malayalam movies questions can be read in Malayalam — tap മലയാളം.</li>
           </ul></div>
       </div>
     </div>

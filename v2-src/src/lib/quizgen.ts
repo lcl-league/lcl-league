@@ -88,7 +88,7 @@ export function makeLclQuestions(M: Model, s09: any, linkedKeys: string[], n: nu
 }
 
 // rounds a quiz can have: LCL (made from our scorecards) and the private question bank's categories
-export const ROUNDS: [string, string][] = [['lcl', 'LCL'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK']];
+export const ROUNDS: [string, string][] = [['lcl', 'LCL'], ['cricket', 'Real cricket'], ['football', 'Football'], ['kerala', 'Kerala GK'], ['india', 'India GK'], ['movies', 'Malayalam movies']];
 export const roundName = (k: string) => ROUNDS.find(r => r[0] === k)?.[1] || k;
 // questions from the private bank (Supabase): options re-shuffled, correct option kept
 export function fromBank(rows: { q: string; q_ml?: string | null; options: { id: string; t: string; ml?: string }[]; answer: string; level?: number; category?: string }[], kind = 'cricket', session = 2): QQ[] {
