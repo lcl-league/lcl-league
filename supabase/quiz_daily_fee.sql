@@ -135,6 +135,7 @@ declare s public.lcl_quiz_daily; d date; t text; st timestamptz; qs jsonb; ss js
 begin
   select * into s from public.lcl_quiz_daily where id = 1;
   if not s.enabled then return 'off'; end if;
+  if (select count(*) from public.lcl_quiz_bank where category = 'maths') < 4 then return 'waiting for the question files'; end if;
   for d in select (now() at time zone s.tz)::date + g from generate_series(0, 1) g loop
     foreach t in array s.times loop
       st := (d + t::time) at time zone s.tz;
@@ -163,4 +164,4 @@ revoke all on function public.lcl_quiz_daily_make() from public, anon, authentic
 select cron.unschedule(j) from (values ('lcl-quiz-daily'), ('lcl-quiz-pot')) z(j) where exists (select 1 from cron.job where jobname = j);
 select cron.schedule('lcl-quiz-daily', '11 * * * *', 'select public.lcl_quiz_daily_make()');
 select cron.schedule('lcl-quiz-pot', '*/5 * * * *', 'select public.lcl_quiz_pot_pay()');
-select public.lcl_quiz_daily_make() as result;
+select public.lcl_quiz_daily_make() as result;   -- '2 quiz(zes) made' (or 'waiting for the question files' until they are uploaded)

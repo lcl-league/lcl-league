@@ -21,6 +21,7 @@ export default function AdminQuiz() {
   const [prz, setPrz] = useState([6, 4, 2, 0.1234]);
   // questions per round, in this order; a round with 0 is left out (each round is a session)
   const [cnt, setCnt] = useState<Record<string, number>>({ lcl: 6, g_sports: 6, g_cinema: 6, g_gk: 6, maths: 4 });
+  const [single, setSingle] = useState(false);   // planner: combined rounds or single topics
   const [qs, setQs] = useState<QQ[]>([]), [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null), [res, setRes] = useState<Record<number, any[]>>({});
   useEffect(() => { quizAdmin.events().then(setEvs); quizAdmin.bankCounts().then(setBank); }, [n]);
   const [open, setOpen] = useState<Record<number, string>>({});
@@ -30,7 +31,6 @@ export default function AdminQuiz() {
   if (evs === null) return null;
   const linked = async () => ((await api.adminLinks().catch(() => [])) || []).filter((l: any) => l.status === 'approved').map((l: any) => l.player_key);
   // planner rows: the 5 combined rounds, or every single topic (cricket special nights etc.)
-  const [single, setSingle] = useState(false);
   const plan: [string, string, string[]][] = single ? ROUNDS.map(([k, l]) => [k, l, [k]]) : GROUPS;
   const gen = async (want: Record<string, number> = cnt, rows: [string, string, string[]][] = plan) => {
     if (!M) return []; const keys = await linked(); const out: QQ[] = []; let session = 0;
