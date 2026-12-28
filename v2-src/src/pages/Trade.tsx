@@ -61,7 +61,7 @@ export default function Trade() {
     {!w ? <><Empty title="No trade window yet" icon="🔁">The next trade window opens between tournaments. Admins announce it here.</Empty>{isAdmin && <AdminSetup s={s} onDone={id => { setWin(id); go('admin'); }} act={act} busy={busy} />}{msg && <p className="text-[13px]">{msg}</p>}</> : <>
       <div className={`card card-pad flex flex-wrap items-center gap-2 ${trial ? 'border-purple-400/50' : ''}`}>
         <b className="text-[15px]">{trial ? '🧪 ' : '🔁 '}{w.name}</b>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${w.status === 'open' ? 'bg-pitch/20 text-pitch' : 'bg-card2 text-sub'}`}>{w.status === 'open' ? 'OPEN' : w.status === 'setup' ? 'NOT OPEN YET' : 'CLOSED'}</span>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${w.status === 'open' ? 'bg-pitch/20 text-pitch' : 'bg-card2 text-sub'}`}>{w.status === 'open' ? 'OPEN' : w.status === 'setup' ? (s.admin ? 'BEING PREPARED · hidden from fans' : 'NOT OPEN YET') : 'CLOSED'}</span>
         {trial && <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[11px] font-bold text-purple-300">TRIAL · admins only · nothing is real · players accept automatically · head admin approves</span>}
         <span className="ml-auto text-[12px] text-sub">{w.opens_at ? `Opens ${when(w.opens_at)}` : ''}{w.closes_at ? ` · closes ${when(w.closes_at)}` : ''} · each team must release {w.min_release}+ before buying</span>
       </div>
@@ -120,6 +120,12 @@ export default function Trade() {
           {waitP.map(o => <div key={o.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card2 px-3 py-2 text-[13px]">
             <span className="min-w-0 flex-1"><b>{nm(o.k)}</b> → {o.to_team} ({cr(o.price)}) · {left(o.expires_at)}</span>
             <Btn onClick={() => { if (confirm(`Accept for ${nm(o.k)}? Only do this after he agreed on WhatsApp.`)) act(() => trade.answer(o.id, true, null)); }}>Accept for him</Btn></div>)}</div>}
+        {(() => { const moves = s.offers.filter(o => o.status === 'approved'); if (!moves.length) return null;
+          const txt = moves.map(o => { const l = s.listings.find(x => x.id === o.listing); return `${nm(o.k)}: ${l?.from_team} → ${o.to_team} (${(+o.price).toFixed(2)} Cr)`; }).join('\n');
+          return <div className="card card-pad space-y-2 text-[13px]"><div className="eyebrow">📋 Moves to put on the website ({moves.length})</div>
+            <pre className="whitespace-pre-wrap rounded-xl bg-card2 p-3 text-[12.5px]">{txt}</pre>
+            <p className="text-mute">{trial ? 'Trial only — these are never put on the website.' : 'When the window has closed, send this list to Claude to move these players to their new international teams on the website.'}</p>
+            <Btn onClick={() => { navigator.clipboard?.writeText(txt).then(() => setMsg('✓ Copied.'), () => setMsg('Copy did not work — select the text instead.')); }}>Copy list</Btn></div>; })()}
         <div className="card card-pad flex flex-wrap items-center gap-2 text-[13px]"><b>Window:</b>
           {w.status !== 'open' && <Btn kind="gold" onClick={() => { if (confirm('Open the trade window now?')) act(() => trade.status(w.id, 'open'), 'Window open.'); }}>Open now</Btn>}
           {w.status === 'open' && <Btn kind="red" onClick={() => { if (confirm('Close the trade window? Requests still waiting are cancelled.')) act(() => trade.status(w.id, 'closed'), 'Window closed.'); }}>Close window</Btn>}
