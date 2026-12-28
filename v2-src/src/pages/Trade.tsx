@@ -22,6 +22,8 @@ export default function Trade() {
   const tab = (sp.get('tab') || 'list') as 'list' | 'teams' | 'mine' | 'feed' | 'admin';
   const [win, setWin] = useState<number | null>(null), [as, setAs] = useState<string>(''), [s, setS] = useState<TState | null>(null);
   const [err, setErr] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  const [head, setHead] = useState(true);
+  useEffect(() => { api.adminTeam().then(d => setHead(!!d?.me_head)).catch(() => { }); }, []);
   const [owners, setOwners] = useState<Record<string, { id: string; name: string; me: boolean }>>({});
   useEffect(() => { if (s?.win?.trial) trade.trialAdmins(s.win.id).then(setOwners); else setOwners({}); }, [s?.win?.id, s?.win?.trial]);
   const load = useCallback(() => trade.state(win, as || null).then(x => { setS(x); setErr(''); }).catch(e => setErr(e.message)), [win, as]);
@@ -60,7 +62,7 @@ export default function Trade() {
       <div className={`card card-pad flex flex-wrap items-center gap-2 ${trial ? 'border-purple-400/50' : ''}`}>
         <b className="text-[15px]">{trial ? '🧪 ' : '🔁 '}{w.name}</b>
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${w.status === 'open' ? 'bg-pitch/20 text-pitch' : 'bg-card2 text-sub'}`}>{w.status === 'open' ? 'OPEN' : w.status === 'setup' ? 'NOT OPEN YET' : 'CLOSED'}</span>
-        {trial && <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[11px] font-bold text-purple-300">TRIAL · admins only · nothing is real</span>}
+        {trial && <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[11px] font-bold text-purple-300">TRIAL · admins only · nothing is real · players accept automatically · head admin approves</span>}
         <span className="ml-auto text-[12px] text-sub">{w.opens_at ? `Opens ${when(w.opens_at)}` : ''}{w.closes_at ? ` · closes ${when(w.closes_at)}` : ''} · each team must release {w.min_release}+ before buying</span>
       </div>
       {trial && s.admin && <div className="card card-pad flex flex-wrap items-center gap-2 border-purple-400/50 bg-purple-500/10 text-[13px]">
@@ -101,6 +103,9 @@ export default function Trade() {
         {!s.events.length && <p className="p-6 text-center text-[13px] text-mute">Every approved release and transfer appears here.</p>}</div>}
 
       {tab === 'admin' && s.admin && <div className="space-y-4">
+        {trial && !head && <div className="rounded-xl bg-purple-500/10 px-3 py-2 text-[13px]">🧪 In this trial only the head admin approves. You can see what is waiting.</div>}
+        {trial && head && <div className="card card-pad flex flex-wrap items-center gap-2 text-[13px]"><span className="flex-1">🙋 Make some players ask to leave their team on their own (2 per team, never the captain or vice-captain). They appear below for you to approve.</span>
+          <Btn kind="gold" onClick={() => act(async () => `${await trade.leavers(w.id, 2)} players asked to leave.`)}>Add players who want to leave</Btn></div>}
         <div className="card card-pad space-y-2"><div className="eyebrow">Releases and list requests to approve ({pendL.length})</div>
           {pendL.map(l => { const p = P.get(l.k)!; return <div key={l.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card2 px-3 py-2 text-[13px]">
             <span className="min-w-0 flex-1"><b>{p?.name}</b> ({FLAG[l.from_team]} {l.from_team}, {cr(l.price)}) — {l.kind === 'release' ? `released by ${nm(l.by_key)}` : 'asked to be traded himself'} · {when(l.created_at)}</span>

@@ -26,6 +26,7 @@ export const trade = {
   cancel: (id: number, as: string | null) => rpc<void>('trade_cancel', { p_offer: id, p_as: as }),
   answer: (id: number, yes: boolean, as: string | null) => rpc<void>('trade_answer', { p_offer: id, p_yes: yes, p_as: as }),
   trialAdmins: (win: number) => rpc<Record<string, { id: string; name: string; me: boolean }>>('trade_trial_admins', { p_win: win }).catch(() => ({} as Record<string, { id: string; name: string; me: boolean }>)),
+  leavers: (win: number, n: number) => rpc<number>('admin_trade_trial_leavers', { p_win: win, p_n: n }),
   save: (p: any) => rpc<number>('admin_trade_save', { p }),
   status: (win: number, s: string) => rpc<void>('admin_trade_status', { p_win: win, p_status: s }),
   decideListing: (id: number, ok: boolean) => rpc<void>('admin_trade_listing', { p_listing: id, p_ok: ok }),
