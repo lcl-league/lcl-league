@@ -10,6 +10,7 @@ import GoldChip from '../components/GoldChip';
 import NotifBell from '../components/NotifBell';
 import Welcome from '../components/Welcome';
 import Campaigns from '../components/Campaigns';
+import { QuizRatePopup } from '../components/QuizRate';
 import { ShareFab } from '../components/ShareGuard';
 import { MaintGate } from '../components/Maintenance';
 import { useArenaCan } from '../lib/arena';
@@ -120,6 +121,7 @@ export default function Shell() {
     <div className="min-h-[100dvh]">
       <Welcome />
       <Campaigns />
+      <QuizRatePopup />
       <ShareFab />
       <AdminPending />
       <PushNudge />

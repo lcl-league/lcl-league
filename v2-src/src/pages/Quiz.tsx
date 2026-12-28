@@ -5,6 +5,7 @@ import { useData } from '../lib/data';
 import { useMyLink } from '../components/PlayerLink';
 import { PageHead } from '../components/ui';
 import QuizGame from '../components/QuizGame';
+import { QuizRateForm } from '../components/QuizRate';
 import { DEMO_CRICKET, demoAdapter, loadQuiz, quizPublic, type Adapter, type Entry, type MonRow, type Period } from '../lib/quiz';
 import { SB_URL } from '../lib/supabase';
 import { P, photoOf } from '../lib/data';
@@ -217,23 +218,8 @@ function QuizAdminLive({ a, now }: { a: Adapter | null; now: number }) {
 
 // players of a finished quiz night: 1–5 stars and a comment (asked once per night)
 function RateCard({ open }: { open: boolean }) {
-  const [p, setP] = useState<{ night: string; quizzes: number } | null>(null), [stars, setStars] = useState(0), [c, setC] = useState(''), [done, setDone] = useState(false), [busy, setBusy] = useState(false), [e, setE] = useState('');
-  useEffect(() => { quizPublic.fbPending().then(setP); }, []);
-  useEffect(() => { if (open && p) setTimeout(() => document.getElementById('quiz-rate')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }, [open, p]);
-  if (done) return <div className="card card-pad text-center"><div className="text-[34px]">🙏</div><b className="block text-[16px]">Thank you for your feedback!</b><p className="mt-1 text-[13px] text-sub">The LCL team reads every comment.</p></div>;
-  if (!p) return null;
-  const nightTxt = new Date(p.night + 'T12:00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
-  const send = async () => { setBusy(true); setE(''); try { await quizPublic.fbSend(p.night, stars, c); setDone(true); } catch (x: any) { setE(x.message); } finally { setBusy(false); } };
-  return <div id="quiz-rate" className={`card card-pad space-y-3 ${open ? 'border-gold shadow-glow' : 'border-gold/40'}`}>
-    <div><div className="eyebrow">⭐ Your feedback</div><b className="mt-1 block text-[17px]">How was Quiz Night on {nightTxt}?</b>
-      <p className="mt-0.5 text-[13px] text-sub">You played {p.quizzes === 1 ? 'the quiz' : `${p.quizzes} quizzes`} — please rate it and tell us what to improve. It takes 20 seconds.</p></div>
-    <div className="flex justify-center gap-1.5" role="radiogroup" aria-label="Stars">{[1, 2, 3, 4, 5].map(n => <button key={n} role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} onClick={() => setStars(n)}
-      className={`grid h-12 w-12 place-items-center rounded-xl text-[30px] transition ${n <= stars ? 'scale-105' : 'opacity-40 grayscale'}`}>⭐</button>)}</div>
-    {stars > 0 && <p className="text-center text-[13px] font-semibold text-gold">{['', 'Poor', 'Not great', 'Okay', 'Good', 'Excellent!'][stars]}</p>}
-    <textarea className="input min-h-[80px]" maxLength={600} value={c} onChange={x => setC(x.target.value)} placeholder="What did you like? What should we improve? (optional)" />
-    {e && <p className="text-[13px] text-red">{e}</p>}
-    <button className="btn-gold w-full" disabled={!stars || busy} onClick={send}>{busy ? 'Sending…' : 'Send feedback'}</button>
-  </div>;
+  useEffect(() => { if (open) setTimeout(() => document.getElementById('quiz-rate')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 600); }, [open]);
+  return <div id="quiz-rate"><QuizRateForm highlight={open} /></div>;
 }
 
 // admins: quiz night ratings and comments
