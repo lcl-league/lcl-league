@@ -15,7 +15,7 @@ const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   if (TEST) { if (fn === 'trade_state') return (await import('./tradeFixture.json')).default as any; if (fn === 'trade_trial_admins') return {} as any; if (fn === 'trade_swaps') return [] as any; return 'Test mode: nothing saved.' as any; }
   const { data, error } = await sb.rpc(fn, args);
-  if (error) throw new Error(/function .* does not exist|schema cache/i.test(error.message) ? 'The trade window is not set up yet — run 47 trade window.sql in Supabase.' : friendly(error.message));
+  if (error) throw new Error(/function .* does not exist|schema cache/i.test(error.message) ? (/swap/.test(fn) ? 'Swaps are not set up yet — run 52 trade swaps.sql in Supabase.' : 'The trade window is not set up yet — run 47 trade window.sql in Supabase.') : friendly(error.message));
   return data as T;
 }
 export const trade = {
@@ -29,6 +29,7 @@ export const trade = {
   trialAdmins: (win: number) => rpc<Record<string, { id: string; name: string; me: boolean }>>('trade_trial_admins', { p_win: win }).catch(() => ({} as Record<string, { id: string; name: string; me: boolean }>)),
   leavers: (win: number, n: number) => rpc<number>('admin_trade_trial_leavers', { p_win: win, p_n: n }),
   swaps: (win: number, as: string | null) => rpc<TSwap[]>('trade_swaps', { p_win: win, p_as: as }).catch(() => [] as TSwap[]),
+  swapsReady: () => rpc<TSwap[]>('trade_swaps', { p_win: 0, p_as: null }).then(() => true, (e: Error) => !/not set up/.test(e.message)),
   swapPropose: (win: number, give: string[], get: string[], as: string | null) => rpc<string>('trade_swap_propose', { p_win: win, p_give: give, p_get: get, p_as: as }),
   swapCaptain: (id: number, yes: boolean, as: string | null) => rpc<void>('trade_swap_captain', { p_swap: id, p_yes: yes, p_as: as }),
   swapPlayer: (id: number, yes: boolean, k: string | null, as: string | null) => rpc<void>('trade_swap_player', { p_swap: id, p_yes: yes, p_k: k, p_as: as }),
