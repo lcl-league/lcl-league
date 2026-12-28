@@ -13,7 +13,7 @@ export type TState = { admin: boolean; me: string | null; myteam: string | null;
 
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  if (TEST) { if (fn === 'trade_state') return (await import('./tradeFixture.json')).default as any; if (fn === 'trade_trial_admins') return {} as any; if (fn === 'trade_swaps') return [] as any; return 'Test mode: nothing saved.' as any; }
+  if (TEST) { const demo = (window as any).__tradeDemo; if (fn === 'trade_state') return (demo || (await import('./tradeFixture.json')).default) as any; if (fn === 'trade_trial_admins') return {} as any; if (fn === 'trade_swaps') return (demo?.swaps || []) as any; return 'Test mode: nothing saved.' as any; }
   const { data, error } = await sb.rpc(fn, args);
   if (error) throw new Error(/function .* does not exist|schema cache/i.test(error.message) ? (/swap/.test(fn) ? 'Swaps are not set up yet — run 52 trade swaps.sql in Supabase.' : 'The trade window is not set up yet — run 47 trade window.sql in Supabase.') : friendly(error.message));
   return data as T;
