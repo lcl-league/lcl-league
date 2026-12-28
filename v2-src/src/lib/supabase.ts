@@ -171,6 +171,12 @@ export const api = {
   async linkCancel() { ok(await sb.rpc('player_link_cancel')); },
   async adminLinks(): Promise<AdminLink[] | undefined> { if (TEST) { const l = tLink(); return l ? [{ ...l, full_name: 'Fahad Hameed', mobile: '+971 50 123 4567' }] : []; } const { data, error } = await sb.rpc('admin_player_links'); if (error) { if (/function|schema cache|does not exist/i.test(error.message)) return undefined; throw new Error(friendly(error.message)); } return (data as any) || []; },
   async adminLinkDecide(u: string, approve: boolean, note?: string) { if (TEST) { const l = tLink(); localStorage.setItem('t.link', JSON.stringify({ ...l, status: approve ? 'approved' : 'rejected' })); return; } ok(await sb.rpc('admin_player_link_decide', { p_user: u, p_approve: approve, p_team: null, p_note: note || null })); },
+  // weekly backups kept inside Supabase (supabase/backup_weekly.sql)
+  async backupStatus(): Promise<{ head: boolean; runs: { tag: string; taken_at: string; tables: number; rows: number }[] } | undefined> {
+    if (TEST) return { head: true, runs: [{ tag: '20261227_0253', taken_at: '2026-12-26T21:23:00Z', tables: 118, rows: 23025 }] };
+    const { data, error } = await sb.rpc('admin_backup_status'); if (error) { if (missing(error)) return undefined; throw new Error(friendly(error.message)); } return data as any; },
+  async backupNow(): Promise<string> { return ok(await sb.rpc('admin_backup_now')) as any; },
+  async backupDownload(tag: string): Promise<any> { if (TEST) return { tag, tables: {} }; return ok(await sb.rpc('admin_backup_download', { p_tag: tag })); },
   async adminLinkRemove(u: string) { ok(await sb.rpc('admin_player_link_remove', { p_user: u })); },
   // linked players update their photo and details; admins publish them
   async myEdits(): Promise<PlayerEdit[] | undefined> { if (TEST) return tGet('t.edits', []); const { data, error } = await sb.rpc('my_player_edits'); if (error) { if (missing(error)) return undefined; throw new Error(friendly(error.message)); } return (data as any) || []; },

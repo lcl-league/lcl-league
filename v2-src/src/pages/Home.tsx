@@ -20,7 +20,7 @@ import { FixtureCard, MatchCard } from '../components/cards';
 import { InstallBanner } from '../components/Install';
 import { useMatchDay } from './Today';
 import { buildNews } from './News';
-import { useMyPlayer } from '../components/MyPlayer';
+import { PhotoNudge, useMyPlayer } from '../components/MyPlayer';
 import { loadQuiz } from '../lib/quiz';
 import { auctionApi, type AListItem } from '../lib/auction';
 
@@ -79,7 +79,7 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
-      <LiveHomeCard />
+      <LiveHomeCard /><PhotoNudge />
       {/* today's wishes, at the very top with decoration: the whole day on the member's own phone */}
       {today.length > 0 && (() => { const mine = me ? today.filter((c: any) => String(c.n).toLowerCase() === me.name.toLowerCase()) : [];
         const pl = (n: string) => M ? [...M.players.values()].find((p: any) => String(p.name).toLowerCase() === String(n).toLowerCase()) : undefined;

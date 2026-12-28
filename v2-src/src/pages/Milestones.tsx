@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { R } from '../lib/root';
 import { useData } from '../lib/data';
 import { Empty, Loading, PageHead, Seg, TeamBadge } from '../components/ui';
@@ -43,13 +43,14 @@ export default function Milestones() {
           <span className="shrink-0 text-[12px] tabular-nums text-sub">{x.v.toLocaleString()} / <b className="text-ink">{x.next.toLocaleString()}</b> {what(x)}</span></div>
       </Link>; })}{!up.length && <p className="p-4 text-[13px] text-mute">Nobody is close to a milestone right now.</p>}</div>
       : <div className="card overflow-x-auto"><table className="w-full min-w-[640px] text-left text-[13px]">
-        <thead><tr className="border-b border-line text-[11px] uppercase tracking-wide text-mute"><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5">Player</th><th className="px-3 py-2.5">Team</th><th className="px-3 py-2.5">Milestone</th><th className="px-3 py-2.5">Match</th></tr></thead>
+        <thead><tr className="border-b border-line text-[11px] uppercase tracking-wide text-mute"><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5">Player</th><th className="px-3 py-2.5">Team</th><th className="px-3 py-2.5">Milestone</th><th className="px-3 py-2.5">Match</th><th className="px-3 py-2.5"></th></tr></thead>
         <tbody className="divide-y divide-line/60">{done.map(x => <tr key={x.id} className="hover:bg-card2">
           <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-sub">{dfmt(x.d)}</td>
           <td className="px-3 py-2.5"><Link to={`/players/${x.s}`} className="font-bold hover:text-gold">{x.n}</Link></td>
           <td className="px-3 py-2.5">{team(x.t)}</td>
           <td className="px-3 py-2.5"><span className="mr-1">{ICON[x.stat]}</span><b className="text-gold">{x.v.toLocaleString()} {what(x)}</b>{x.first ? <span className="ml-1.5 whitespace-nowrap rounded-full bg-gold px-2 py-0.5 text-[10.5px] font-extrabold text-[#14100a]">🥇 FIRST THIS SEASON</span> : null}</td>
           <td className="whitespace-nowrap px-3 py-2.5">{x.mid ? <Link to={`/matches/${encodeURIComponent(x.mid)}`} className="font-semibold text-gold hover:underline">{x.vs || 'Match'} ›</Link> : x.vs}</td>
+          <td className="px-3 py-2.5"><PosterBtn x={{ k: x.k, n: x.n, v: x.v, what: what(x), sub: `${x.vs ? x.vs.replace(' v ', ' v ') + ' · ' : ''}${dfmt(x.d)}`, first: x.first, t: x.t }} /></td>
         </tr>)}</tbody></table>{!done.length && <p className="p-4 text-[13px] text-mute">No milestones in the last 60 days.</p>}</div>}
     <p className="text-center text-[11.5px] text-mute">Upcoming = within 60 runs, 5 wickets, 5 sixes, 6 fours or 3 matches of the next milestone at any level (every 500 runs; 50 wickets, fours, sixes and matches; 5 fifties; every hundred; 5 five-wicket hauls; 10 Player of the Match awards; 25 wins as captain — in a season every 100 runs and 10 wickets, fours and sixes), for players active in the last 45 days. Updated with each scorecard import{d.updated ? ` · ${dfmt(d.updated)}` : ''}.</p>
   </div>;
@@ -75,9 +76,28 @@ function NextMatches({ s09, up, team }: { s09: any; up: Up[]; team: (raw: string
       return <div key={me} className="bg-card p-3"><div className="mb-2 flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-wide text-sub">{team(me)}<span>{titleCase(me)}</span><span className="ml-auto text-mute">{by.size} player{by.size === 1 ? '' : 's'}</span></div>
         {[...by.values()].map(xs => <div key={xs[0].k} className="border-t border-line/50 py-2 first:border-0">
           <Link to={`/players/${xs[0].s}`} className="text-[14px] font-bold hover:text-gold">{xs[0].n}</Link>
-          <div className="mt-1 flex flex-wrap gap-1.5">{xs.sort((a, b) => a.need - b.need).map((x, i) => <span key={i} className="rounded-lg bg-gold/10 px-2 py-1 text-[12px]">{ICON[x.stat]} <b className="text-gold">{x.need}</b> more for <b>{x.next.toLocaleString()}</b> {what(x)}</span>)}</div>
+          <div className="mt-1 flex flex-wrap gap-1.5">{xs.sort((a, b) => a.need - b.need).map((x, i) => <span key={i} className="inline-flex items-center gap-1.5 rounded-lg bg-gold/10 px-2 py-1 text-[12px]"><span>{ICON[x.stat]} <b className="text-gold">{x.need}</b> more for <b>{x.next.toLocaleString()}</b> {what(x)}</span>
+            <PosterBtn small x={{ k: x.k, n: x.n, v: x.next, what: what(x), sub: `Needs ${x.need} more ${x.need === 1 ? ONE[x.st || ''] || x.st : x.st} · ${titleCase(f.a)} v ${titleCase(f.b)}, ${new Date(f.start).toLocaleDateString([], { day: 'numeric', month: 'short' })}`, watch: true, t: me }} /></span>)}</div>
         </div>)}
         {!by.size && <p className="text-[12.5px] text-mute">No one close to a milestone.</p>}</div>;
     })}</div>
   </div>)}</div>;
+}
+
+// "Make poster": builds a milestone poster in the poster studio (saved in My Creations) and opens it for editing
+type PosterIn = { k: string; n: string; v: number; what: string; sub: string; first?: boolean; watch?: boolean; t: string };
+export function PosterBtn({ x, small }: { x: PosterIn; small?: boolean }) {
+  const { M, s09, fixtures } = useData(); const nav = useNavigate(); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!M || busy) return; setBusy(true);
+    try {
+      const [{ buildPoster, sponsorLayers }, { renderProject, W, H }, { store, favs }, { sponsorLogosData }] = await Promise.all([import('../studio/templates'), import('../studio/model'), import('../studio/store'), import('../lib/extras')]);
+      const id = ('ms-' + x.k + '-' + x.v + '-' + x.what).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 80);
+      const meta: any = { cat: 'milestone', style: favs.get()[0] || 'broadcast', seed: 7, pp: x.k, mode: 'cut', ms: { v: x.v, what: x.what, sub: x.sub, first: x.first, watch: x.watch, team: x.t } };
+      const p: any = { id, name: `${x.n} · ${x.v.toLocaleString()} ${x.what}`, w: W, h: H, layers: [...buildPoster(M, s09, fixtures, meta), ...sponsorLayers(await sponsorLogosData('posters').catch(() => []))], meta, updated: Date.now() };
+      p.thumb = await renderProject(p, .28, 'image/jpeg', .8); await store.put(p);
+      nav('/studio/' + id);
+    } catch { setBusy(false); alert('Could not make the poster. Please try again.'); }
+  };
+  return <button onClick={go} disabled={busy} className={`shrink-0 whitespace-nowrap rounded-full border border-gold/50 font-semibold text-gold hover:bg-gold/10 ${small ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[12px]'}`}>{busy ? 'Making…' : '🎨 Poster'}</button>;
 }

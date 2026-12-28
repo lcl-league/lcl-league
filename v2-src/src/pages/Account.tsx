@@ -8,7 +8,7 @@ import { setLang, useLangSetting } from '../lib/lang';
 import { QuietCard } from '../components/Extras24';
 import { bannerStyle, frameStyle, nameStyle, useMine } from '../lib/looks';
 import { AdminSponsors } from '../components/Sponsors';
-import { NextSeason, SeasonLocks } from '../components/AdminExtras';
+import { NextSeason, SeasonLocks, BackupCard } from '../components/AdminExtras';
 import { lazyR } from '../lib/lazy';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { R } from '../lib/root';
@@ -397,6 +397,7 @@ export function Admin() {
       <div id="a-locks" className="scroll-mt-24">
         <SeasonLocks head={!!(profile as any)?.head_admin} />
       </div>
+      <div id="a-backup" className="scroll-mt-24"><BackupCard /></div>
       <div id="a-next" className="scroll-mt-24">
         <NextSeason />
       </div>

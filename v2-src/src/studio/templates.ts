@@ -26,7 +26,7 @@ export const STYLES: Style[] = [
 ];
 export const styleOf = (id: string) => STYLES.find(s => s.id === id) || STYLES[0];
 
-export type Category = 'matchday' | 'result' | 'potm' | 'table' | 'leaders' | 'birthday' | 'week' | 'champions';
+export type Category = 'matchday' | 'result' | 'potm' | 'table' | 'leaders' | 'birthday' | 'week' | 'champions' | 'milestone';
 export const CATEGORIES: { id: Category; name: string; group: string; needs: 'fixture' | 'match' | 'tour' | 'player' }[] = [
   { id: 'matchday', name: 'Match Day (Team vs Team)', group: 'Match posters', needs: 'fixture' },
   { id: 'result', name: 'Match Result', group: 'Match posters', needs: 'match' },
@@ -47,6 +47,7 @@ export type Meta = {
   photoA?: string; photoB?: string; photoP?: string;   // uploaded photo overrides
   matchNo?: string; time?: string; venue?: string; umpire?: string; season?: string; date?: string;
   mode?: 'cut' | 'fade' | 'orig';
+  ms?: { v: number; what: string; sub?: string; first?: boolean; team?: string; watch?: boolean };   // milestone posters: 500 · RUNS IN LCL
 };
 
 // crest image source: the website's own team crest, drawn at full size
@@ -90,7 +91,7 @@ export const ICON = {
 };
 
 export function buildPoster(M: Model, s09: any, fixtures: any[], meta: Meta): Layer[] {
-  if (meta.cat === 'table' || meta.cat === 'leaders' || meta.cat === 'birthday' || meta.cat === 'week' || meta.cat === 'champions') return buildExtra(M, s09, meta);
+  if (meta.cat === 'table' || meta.cat === 'leaders' || meta.cat === 'birthday' || meta.cat === 'milestone' || meta.cat === 'week' || meta.cat === 'champions') return buildExtra(M, s09, meta);
   const st = styleOf(meta.style), L: Layer[] = [], seed = meta.seed || 7;
   const fx = meta.fixture ? fixtures.find((f: any) => f.id === meta.fixture) : null;
   const m = meta.match ? M.byId.get(meta.match) : null;
@@ -328,6 +329,24 @@ function buildExtra(M: Model, s09: any, meta: Meta): Layer[] {
     L.push(P({ name: 'Name banner', proc: 'brush', x: 60, y: 1150, w: W - 120, h: 140, p: { color: b.c1, seed: seed + 3 }, role: 'brush-a' }));
     L.push(T({ name: 'Team', text: champ.name.toUpperCase(), x: 60, y: 1168, w: W - 120, size: champ.name.length > 20 ? 64 : 84, skew: -0.1, fill: '#ffffff', glow: 'rgba(0,0,0,.6)', glowBlur: 10, role: 'team' }));
     L.push(T({ name: 'Result', text: fin ? String(fin.resultText || '').toUpperCase() || 'WINNERS OF THE FINAL' : 'PREVIEW · FINAL ON 12 JAN', x: 40, y: 1295, w: W - 80, size: 34, weight: '700', spacing: 1, fill: 'rgba(255,255,255,.85)', role: 'res' }));
+    return L;
+  }
+  if (meta.cat === 'milestone' && meta.ms) {
+    const p: any = meta.pp ? M.players.get(meta.pp) : null; const ph = meta.photoP || playerPhoto(M, s09, meta.pp);
+    let t: any = null;
+    if (meta.ms.team) t = [...M.teams.values()].find((x: any) => String(x.name).toUpperCase().replace('GAINTS', 'GIANTS') === meta.ms!.team!.toUpperCase().replace('GAINTS', 'GIANTS')) || null;
+    if (!t && p) p.matches.forEach((x: any) => { if (x.team) t = x.team; });
+    const b = t ? brandOf(M, t) : { c1: '#f5b942', c3: '#7a1fa2' } as any;
+    L.push(P({ name: 'Background', proc: 'bg', x: 0, y: 0, w: W, h: H, locked: true, role: 'bg', p: { look: st.look === 'minimal' ? 'minimal' : 'trophy', a: b.c1, b: b.c3 || '#7a1fa2', seed } }));
+    L.push(I({ name: 'LCL logo', src: 'data/brand/lcl-icon.png', mode: 'round', x: 40, y: 34, w: 130, h: 130, fit: 'contain', role: 'logo', glow: 'rgba(255,200,80,.5)', glowBlur: 24 }));
+    L.push(T({ name: 'Heading', text: meta.ms.watch ? 'MILESTONE WATCH' : meta.ms.first ? 'FIRST TO GET THERE' : 'MILESTONE', x: 190, y: 70, w: W - 230, size: 64, skew: -0.1, align: 'left', fill: '#ffffff', glow: 'rgba(0,0,0,.6)', glowBlur: 12, role: 'h1' }));
+    if (ph) L.push(I({ name: 'Player', src: ph, mode: meta.mode || 'cut', x: W / 2 - 60, y: 190, w: 560, h: 820, glow: st.accent, glowBlur: 36, fadeBottom: .18, role: 'player-p' }));
+    L.push(T({ name: 'Number', text: meta.ms.v.toLocaleString('en-IN'), x: 40, y: 300, w: 560, size: String(meta.ms.v).length > 3 ? 220 : 270, skew: -0.12, align: 'left', grad: [st.accent, st.accent2], stroke: '#1a1203', strokeW: 5, glow: 'rgba(255,180,40,.6)', glowBlur: 30, role: 'ms-num' }));
+    L.push(T({ name: 'What', text: meta.ms.what.toUpperCase(), x: 50, y: 590, w: 520, size: meta.ms.what.length > 22 ? 46 : 60, weight: '800', skew: -0.08, align: 'left', fill: '#ffffff', lineH: 1.05, glow: 'rgba(0,0,0,.7)', glowBlur: 12, role: 'ms-what' }));
+    L.push(P({ name: 'Name banner', proc: 'brush', x: 60, y: 1030, w: W - 120, h: 170, p: { color: b.c1, seed: seed + 5 }, role: 'brush-a' }));
+    if (t) L.push(I({ name: 'Team crest', src: crestSrc(M, t), x: 80, y: 1045, w: 140, h: 140, fit: 'contain', role: 'crest-a' }));
+    L.push(T({ name: 'Player name', text: (p?.name || '').toUpperCase(), x: 240, y: 1070, w: 760, size: (p?.name || '').length > 14 ? 74 : 92, skew: -0.12, align: 'left', glow: 'rgba(0,0,0,.6)', glowBlur: 10, role: 'pname' }));
+    L.push(T({ name: 'Details', text: meta.ms.sub || 'Congratulations from the whole LCL family', x: 60, y: 1225, w: W - 120, size: 38, weight: '700', fill: '#ffffff', lineH: 1.2, role: 'msg' }));
     return L;
   }
   if (meta.cat === 'birthday') {

@@ -17,7 +17,12 @@ const TournamentPage = lazyR(() => import('./pages/Tournaments').then(m => ({ de
 const Rankings = lazyR(() => import('./pages/Rankings'));
 const Stats = lazyR(() => import('./pages/Rankings').then(m => ({ default: m.Stats })));
 const Records = lazyR(() => import('./pages/Rankings').then(m => ({ default: m.Records })));
-import { Admin, Notifications, Profile, Rules, SearchPage, Settings } from './pages/Account';
+const Admin = lazyR(() => import('./pages/Account').then(m => ({ default: m.Admin })));
+const Notifications = lazyR(() => import('./pages/Account').then(m => ({ default: m.Notifications })));
+const Profile = lazyR(() => import('./pages/Account').then(m => ({ default: m.Profile })));
+const Rules = lazyR(() => import('./pages/Account').then(m => ({ default: m.Rules })));
+const SearchPage = lazyR(() => import('./pages/Account').then(m => ({ default: m.SearchPage })));
+const Settings = lazyR(() => import('./pages/Account').then(m => ({ default: m.Settings })));
 const News = lazyR(() => import('./pages/News'));
 const Awards = lazyR(() => import('./pages/Awards'));
 const Wrapped = lazyR(() => import('./pages/Wrapped'));

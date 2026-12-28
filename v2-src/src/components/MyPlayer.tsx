@@ -279,3 +279,22 @@ export function AdminEdits() {
     </Section>
   );
 }
+
+// ---------- Photo drive: a linked player with no published photo is asked (on the home page) to add one ----------
+export function PhotoNudge() {
+  const { M } = useData();
+  const { p } = useMyPlayer();
+  const edits = useMyEdits();
+  const [hide, setHide] = useState(() => { try { return +(localStorage.getItem('lcl.photoNudge') || 0) > Date.now(); } catch { return false; } });
+  if (!M || !p || hide || edits === null) return null;
+  const c = M.cfg.players[p.key], has = !!(c && (c.photo || (c.profile && c.profile.photo)));
+  const waiting = (edits || []).some(e => e.status === 'pending' && e.photo_path);
+  if (has || waiting) return null;
+  const later = () => { try { localStorage.setItem('lcl.photoNudge', String(Date.now() + 3 * 864e5)); } catch { } setHide(true); };
+  return <div className="flex items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/15 to-transparent p-4">
+    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gold/20 text-[24px]">📸</span>
+    <div className="min-w-0 flex-1"><div className="text-[14.5px] font-bold">{p.name}, add your photo!</div>
+      <div className="text-[12.5px] text-sub">Your photo appears on your profile, birthday and anniversary wishes, milestone and Player of the Match posters. An admin checks it before it goes live.</div>
+      <div className="mt-2 flex gap-2"><Link to="/profile" className="btn-primary btn-sm"><Camera size={14} /> Add photo</Link><button onClick={later} className="btn-ghost btn-sm">Later</button></div></div>
+  </div>;
+}

@@ -18,6 +18,7 @@ import { useArenaCan } from '../lib/arena';
 import LinkNudge from '../components/LinkNudge';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
+import FirstLoad from '../components/FirstLoad';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, Crown, ChevronDown, Egg, Flame, ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins, Cake } from 'lucide-react';
 import { LOGO, Avatar, Loading } from '../components/ui';
@@ -153,7 +154,7 @@ export default function Shell() {
           <button onClick={signOut} className="mt-4 flex w-full items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-mute hover:bg-card2 hover:text-red"><LogOut size={18} />Sign out</button>
         </aside>
         <main className="min-w-0 flex-1 px-3 pb-28 pt-4 sm:px-5 lg:pb-10">
-          <LiveBar /><div key={loc.pathname} className="page-enter mx-auto max-w-[1160px]"><ErrorBoundary><Suspense fallback={<Loading />}><MaintGate><LiveGate><Outlet /></LiveGate></MaintGate></Suspense><RankAlertRunner /></ErrorBoundary></div>
+          <LiveBar /><div key={loc.pathname} className="page-enter mx-auto max-w-[1160px]"><FirstLoad /><ErrorBoundary><Suspense fallback={<Loading />}><MaintGate><LiveGate><Outlet /></LiveGate></MaintGate></Suspense><RankAlertRunner /></ErrorBoundary></div>
         </main>
       </div>
 
