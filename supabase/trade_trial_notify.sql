@@ -10,7 +10,7 @@ begin
     end loop;
   elsif w.trial then
     select tt.admin_user into u from public.lcl_trade_players p join public.lcl_trade_teams tt on tt.win = p.win and tt.team = p.team
-    where p.win = w.id and p.k = k and tt.admin_user is not null limit 1;
+    where p.win = w.id and p.k = $2 and tt.admin_user is not null limit 1;
     if u is not null then perform public.lcl_notify(u, 'website', '🧪 ' || t, b, '/trade', null); end if;
   else
     select user_id into u from public.lcl_player_links where player_key = k and status = 'approved' limit 1;
