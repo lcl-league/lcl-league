@@ -20,7 +20,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
 import FirstLoad from '../components/FirstLoad';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, Crown, ChevronDown, Egg, Flame, ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins, Cake } from 'lucide-react';
+import { Repeat, Sparkles, Crown, ChevronDown, Egg, Flame, ShoppingBag, UsersRound, Landmark, CalendarRange, MapPin, Brain, Gavel, HeartHandshake, Home, Radio, CalendarDays, Trophy, Shield, Users, BarChart3, Medal, BookOpen, Newspaper, Search, Bell, UserRound, Settings, Menu, X, Sun, Moon, ScrollText, LayoutDashboard, LogOut, Activity, Wand2, Award, Swords, CalendarCheck, Target, Star, ListOrdered, MessageSquareHeart, Coins, Cake } from 'lucide-react';
 import { LOGO, Avatar, Loading } from '../components/ui';
 import { useMyPlayer } from '../components/MyPlayer';
 import { InstallButton } from '../components/Install';
@@ -114,6 +114,7 @@ export default function Shell() {
       {isAdmin && <SideLink to="/manage" label="Management" Icon={Settings} onClick={close} />}
       {isAdmin && <SideLink to="/studio" label="Creative Studio" Icon={Wand2} onClick={close} />}
       {isAdmin && <SideLink to="/milestones" label="Milestones" Icon={Medal} onClick={close} />}
+      {isAdmin && <SideLink to="/trade" label="Trade window" Icon={Repeat} onClick={close} />}
       {isAdmin && <SideLink to="/periods" label="Monthly & yearly stats" Icon={CalendarCheck} onClick={close} />}
       {!isAdmin && profile?.role === 'team_owner' && <SideLink to="/manage" label="Team management" Icon={Shield} onClick={close} />}
     </>
