@@ -68,7 +68,7 @@ export default function Quiz() {
   const st = !session ? 'out' : !ready ? 'wait' : link?.status === 'approved' || isAdmin ? 'ok' : link?.status === 'pending' ? 'pending' : 'none';
   const ev = a?.ev, live = ev && now >= ev.starts - 10 * 60e3 && now < ev.ends + 5e3, over = ev && now >= ev.ends;
   return <div className="space-y-5">
-    <PageHead eyebrow="Games" title="LCL Quiz Night" sub="A live quiz for the whole LCL family on days without matches — cricket, football, Kerala and India GK. Everyone answers the same question at the same time.">
+    <PageHead eyebrow="Games" title="LCL Quiz Night" sub="A live quiz for the whole LCL family every night at 10:00 and 10:30 PM India time — LCL, sports, cinema & music, GK and quick maths. Everyone answers the same question at the same time.">
       {!ev && <span className="inline-flex items-center gap-2 rounded-full bg-gold px-3.5 py-1.5 text-[13px] font-extrabold uppercase tracking-wider text-[#1a1200]">⏳ Next quiz coming soon</span>}
     </PageHead>
 
