@@ -1,4 +1,5 @@
 import { LinkProfileCard } from '../components/Growth';
+import { LiveHomeCard } from '../components/LiveMode';
 import { WhatsNewCard } from './Guide';
 import { GoldReadyCard } from '../components/GoldChip';
 import { ForYou, MiniFixtures, MiniResults, Shortcuts, ThisWeek } from '../components/HomeParts';
@@ -78,6 +79,7 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
+      <LiveHomeCard />
       {/* today's wishes, at the very top with decoration: the whole day on the member's own phone */}
       {today.length > 0 && (() => { const mine = me ? today.filter((c: any) => String(c.n).toLowerCase() === me.name.toLowerCase()) : [];
         const pl = (n: string) => M ? [...M.players.values()].find((p: any) => String(p.name).toLowerCase() === String(n).toLowerCase()) : undefined;

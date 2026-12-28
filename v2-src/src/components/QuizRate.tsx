@@ -27,12 +27,12 @@ export function QuizRateForm({ highlight, onDone, onLater }: { highlight?: boole
   </div>;
 }
 
-// from the next day (India date), when a fan opens the website after a Quiz Night they played, the feedback form pops up (once per visit; "Later" hides it until next visit)
+// until a fan has sent one rating with a comment: from the next day (India date), when they open the website after a Quiz Night they played, the feedback form pops up (once per visit; "Later" hides it until next visit)
 export function QuizRatePopup() {
   const loc = useLocation();
   const [show, setShow] = useState(false);
   useEffect(() => { let off = false; try { if (sessionStorage.getItem('lcl.rate.later')) return; } catch { /* */ }
-    const t = setTimeout(() => quizPublic.fbPending().then(x => { const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); if (!off && x && x.night < today) setShow(true); }).catch(() => { }), 2500); return () => { off = true; clearTimeout(t); }; }, []);
+    const t = setTimeout(async () => { if (await quizPublic.fbEver().catch(() => false)) return; quizPublic.fbPending().then(x => { const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); if (!off && x && x.night < today) setShow(true); }).catch(() => { }); }, 2500); return () => { off = true; clearTimeout(t); }; }, []);
   if (!show || loc.pathname.startsWith('/quiz')) return null;
   const later = () => { try { sessionStorage.setItem('lcl.rate.later', '1'); } catch { /* */ } setShow(false); };
   return <div className="fixed inset-0 z-[70] grid place-items-end bg-black/60 p-3 backdrop-blur-sm sm:place-items-center" onClick={later}>
