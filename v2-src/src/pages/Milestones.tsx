@@ -65,8 +65,12 @@ function NextMatches({ s09, up, team }: { s09: any; up: Up[]; team: (raw: string
     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-card2 px-4 py-2.5"><b className="text-[14px]">{titleCase(f.a)} v {titleCase(f.b)}</b>
       <span className="ml-auto text-[12px] text-sub">{new Date(f.start).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{f.title ? ` · ${f.title}` : ''}</span></div>
     <div className="grid gap-px bg-line/60 sm:grid-cols-2">{[[f.a, f.b], [f.b, f.a]].map(([me, them]) => {
-      // "against a team" milestones only count when it is against today's opponent
-      const rows = up.filter(x => norm(x.t) === norm(me) && (x.lv !== 'vs' || norm(x.w || '').endsWith(norm(them))));
+      // an LCL match only counts towards: career, domestic, LCL, this LCL season, this LCL team and against today's opponent
+      // (never international, T20Is, a country, other leagues or a former team)
+      const w = (x: Up) => norm(x.w || '');
+      const counts = (x: Up) => x.lv === 'career' || ['IN DOMESTIC CRICKET', 'IN LCL', 'IN LCL S09'].includes(w(x))
+        || (x.lv === 'team' && w(x) === 'FOR ' + norm(me)) || (x.lv === 'vs' && w(x) === 'AGAINST ' + norm(them));
+      const rows = up.filter(x => norm(x.t) === norm(me) && counts(x));
       const by = new Map<string, Up[]>(); rows.forEach(x => by.set(x.k, [...(by.get(x.k) || []), x]));
       return <div key={me} className="bg-card p-3"><div className="mb-2 flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-wide text-sub">{team(me)}<span>{titleCase(me)}</span><span className="ml-auto text-mute">{by.size} player{by.size === 1 ? '' : 's'}</span></div>
         {[...by.values()].map(xs => <div key={xs[0].k} className="border-t border-line/50 py-2 first:border-0">
