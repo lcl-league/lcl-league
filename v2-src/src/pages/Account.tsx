@@ -304,7 +304,7 @@ function MilestonesCard() {
   return <Link to="/milestones" className="card card-pad flex flex-wrap items-center gap-3 hover:border-gold/50">
     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold/15 text-[22px]">🏅</span>
     <div className="min-w-0 flex-1"><div className="font-semibold">Milestones <span className="text-[12px] font-normal text-mute">· admins only</span></div>
-      <div className="text-[13px] text-sub">{recent.length ? `${recent.length} reached in the last match day · ` : ''}{d.upcoming.length} players close{top.length ? `: ${top.map(x => `${x.n} (${x.need} ${x.need === 1 ? ({ runs: 'run', wickets: 'wicket', fours: 'four', sixes: 'six', matches: 'match' } as any)[x.label] || x.label : x.label})`).join(', ')}` : ''}</div></div>
+      <div className="text-[13px] text-sub">{recent.length ? `${recent.length} reached in the last match day · ` : ''}{d.upcoming.length} players close{top.length ? `: ${top.map(x => `${x.n} (${x.need} ${x.need === 1 ? ({ runs: 'run', wickets: 'wicket', fours: 'four', sixes: 'six', matches: 'match' } as any)[x.st || x.label] || x.label : x.label})`).join(', ')}` : ''}</div></div>
     <span className="text-[13px] font-semibold text-gold">Open ›</span>
   </Link>;
 }
