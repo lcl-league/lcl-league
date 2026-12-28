@@ -113,6 +113,7 @@ def main():
             except Exception as e: raise ValueError('This file could not be read as a STUMPS Match Report PDF.') from e
             if not m.get('id') or len(m.get('innings', [])) < 2: raise ValueError('Not a complete STUMPS match report (needs both innings).')
             if m.get('tournament') in locked: raise ValueError(locked[m['tournament']] + ' is locked, so its scorecards cannot change.')
+            from fixdate import snap_to_fixture; snap_to_fixture(m)   # scored after midnight → the fixture's own date
             old = [x for x in d['matches'] if x.get('id') == m['id']]
             if old: m['revision'] = str(int(old[0].get('revision') or '1') + 1)
             d['matches'] = sorted([x for x in d['matches'] if x.get('id') != m['id']] + [m], key=lambda x: x.get('date') or '')

@@ -57,12 +57,14 @@ for m in S9:
     for e in inn.get('bowling', []):
       s = S(o, e['name']); s['bowl'] = True
       s['w'] += e.get('w') or 0; s['balls'] += e.get('balls') or 0; s['rc'] += e.get('r') or 0
-  for L in LU:
-    if L['date'] == day and TEAMS[L['team']] in (a, b):
+  # line-ups: the match day; a card scored after midnight may still carry a line-up typed for its STUMPS date
+  sday = (m.get('stumpsDate') or m['date'])[:10]
+  MYLU = [L for L in LU if TEAMS[L['team']] in (a, b) and (L['date'] == day or (L['date'] == sday and not any(x['date'] == day and x['team'] == L['team'] for x in LU)))]
+  for L in MYLU:
       for nm in L['players']: S(TEAMS[L['team']], nm)
   lu = {}
-  for L in LU:
-    if L['date'] == day and TEAMS[L['team']] in (a, b):
+  for L in MYLU:
+    if True:
       for nm in L['players']: lu.setdefault((TEAMS[L['team']], PID(TEAMS[L['team']], nm)), nm)
   m['dnb'] = [{'name': SCN.get((s['team'], s['id']), lu[(s['team'], s['id'])].title()), 'team': s['team']} for s in stats.values() if not s['bat'] and not s['bowl'] and (s['team'], s['id']) in lu]
   m.pop('dnb')  # STUMPS does not count a line-up player who neither batted nor bowled as a match played
