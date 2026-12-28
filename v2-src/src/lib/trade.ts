@@ -2,14 +2,14 @@ import { sb, friendly } from './supabase';
 
 // International trade window (supabase/trade_window.sql). In a trial window an admin can act as any player ("as").
 export type TWin = { id: number; name: string; status: 'setup' | 'open' | 'closed'; trial: boolean; min_release: number; opens_at: string | null; closes_at: string | null };
-export type TTeam = { team: string; captain: string | null; vc: string | null; wallet: number; held: number; released: number; squad: number };
+export type TTeam = { team: string; captain: string | null; vc: string | null; wallet: number | null; held: number | null; released: number; squad: number };
 export type TPlayer = { k: string; name: string; team: string; home: string; price: number; role: string | null; info?: { m12?: number; r12?: number; w12?: number; sr12?: number | null; econ12?: number | null; last?: string } };
 export type TListing = { id: number; k: string; from_team: string; kind: 'release' | 'self'; status: 'pending' | 'listed' | 'rejected' | 'sold' | 'withdrawn'; price: number; by_key: string | null; created_at: string };
 export type TOffer = { id: number; listing: number; k: string; to_team: string; price: number; status: 'player' | 'admin' | 'approved' | 'declined' | 'expired' | 'cancelled' | 'rejected'; by_key: string | null; created_at: string; expires_at: string };
 export type TSwap = { id: number; from_team: string; to_team: string; give: string[]; gets: string[]; diff: number; status: 'captain' | 'players' | 'admin' | 'approved' | 'declined' | 'cancelled' | 'expired' | 'rejected'; by_key: string | null; created_at: string; expires_at: string; ok: Record<string, boolean> };
 export type TEvent = { id: number; kind: string; k: string | null; from_team: string | null; to_team: string | null; price: number | null; text: string; at: string };
 export type TState = { admin: boolean; me: string | null; myteam: string | null; win?: TWin; windows: { id: number; name: string; trial: boolean; status: string }[];
-  teams: TTeam[]; players: TPlayer[]; listings: TListing[]; offers: TOffer[]; offerCount: Record<string, number>; events: TEvent[] };
+  teams: TTeam[]; players: TPlayer[]; listings: TListing[]; offers: TOffer[]; offerCount: Record<string, number>; events: TEvent[]; seeall?: boolean; capteam?: string | null };
 
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {

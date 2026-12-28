@@ -73,24 +73,24 @@ export default function Trade() {
       </div>
       {trial && s.admin && <div className="card card-pad flex flex-wrap items-center gap-2 border-purple-400/50 bg-purple-500/10 text-[13px]">
         {Object.entries(owners).find(([, o]) => o.me) ? <div className="w-full"><b>🧑‍✈️ Your sample team:</b> {(() => { const [t] = Object.entries(owners).find(([, o]) => o.me)!; return <>{FLAG[t]} {t} — you are its captain. Release 4 players, buy from other admins' teams, and answer requests for your players in "My requests".</>; })()}</div> : null}
-        <b>🎭 Act as:</b>
+{s.seeall !== false && <>        <b>🎭 Act as:</b>
         <select value={as} onChange={e => setAs(e.target.value)} className="input max-w-[280px] py-1.5 text-[13px]">
           <option value="">{Object.values(owners).some(o => o.me) ? 'My sample team (captain)' : 'Me (admin)'}</option>
           {s.teams.map(t => <optgroup key={t.team} label={`${FLAG[t.team] || ''} ${t.team}`}>{s.players.filter(p => p.team === t.team).map(p => <option key={p.k} value={p.k}>{p.name}{t.captain === p.k ? ' (captain)' : t.vc === p.k ? ' (vice-captain)' : ''}</option>)}</optgroup>)}
-        </select>
+        </select></>}
         <span className="text-sub">{as ? `You now see and do everything as ${nm(as)}${myTeam ? `, captain of ${myTeam.team}` : ''}. Switch to the player or admins to answer.` : 'Pick a captain to release or buy, a player to answer a request. Approvals are done as yourself (Admin tab).'}</span>
       </div>}
       {myTeam && <div className="card card-pad flex flex-wrap items-center gap-3 border-gold/40 text-[13px]">
-        <span className="text-[22px]">{FLAG[myTeam.team]}</span><div><div className="eyebrow">Your team wallet · {myTeam.team}</div><b className="text-[20px] text-gold">{cr(myTeam.wallet)}</b> <span className="text-sub">free{myTeam.held ? ` · ${cr(myTeam.held)} held for requests` : ''}</span></div>
+        <span className="text-[22px]">{FLAG[myTeam.team]}</span><div><div className="eyebrow">Your team wallet · {myTeam.team}</div><b className="text-[20px] text-gold">{cr(myTeam.wallet ?? 0)}</b> <span className="text-sub">free{myTeam.held ? ` · ${cr(myTeam.held)} held for requests` : ''}</span></div>
         <div className="ml-auto text-right"><div className="eyebrow">Released</div><b className={myTeam.released >= w.min_release ? 'text-pitch' : 'text-red'}>{myTeam.released} / {w.min_release}</b></div>
       </div>}
       {s.admin && !swapOk && <div className="rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-[13px]">⚠️ <b>Swaps are not switched on yet.</b> Run <b>52 trade swaps.sql</b> in Supabase once.</div>}
-      {s.admin && head && tab !== 'admin' && pendL.length + pendO.length + pendS.length > 0 && <button onClick={() => go('admin')} className="w-full rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-left text-[13px]">🛡️ <b>{pendL.length + pendO.length + pendS.length} waiting for your approval</b> ({pendL.length} releases / leave requests, {pendO.length} transfers, {pendS.length} swaps) — <u>open Admin</u></button>}
+      {s.admin && head && s.seeall !== false && tab !== 'admin' && pendL.length + pendO.length + pendS.length > 0 && <button onClick={() => go('admin')} className="w-full rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-left text-[13px]">🛡️ <b>{pendL.length + pendO.length + pendS.length} waiting for your approval</b> ({pendL.length} releases / leave requests, {pendO.length} transfers, {pendS.length} swaps) — <u>open Admin</u></button>}
       {myTeam && (() => { const leaving = s.listings.filter(l => l.from_team === myTeam.team && l.kind === 'self' && ['pending', 'listed'].includes(l.status));
         return leaving.length ? <button onClick={() => go('mine')} className="w-full rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-left text-[13px]">🙋 <b>{leaving.length} of your players asked to leave:</b> {leaving.map(l => nm(l.k)).join(', ')} — see <u>My requests</u></button> : null; })()}
-      <div className="overflow-x-auto no-scrollbar"><Seg label="Trade" value={tab} onChange={go} options={[['list', `Trade list (${listed.length})`], ['teams', 'Teams & wallets'], ['mine', 'My requests'], ['feed', 'Trade feed'], ...(s.admin ? [['admin', `🛡️ Admin${pendL.length + pendO.length + pendS.length ? ` (${pendL.length + pendO.length + pendS.length})` : ''}`]] as any : [])]} /></div>
+      <div className="overflow-x-auto no-scrollbar"><Seg label="Trade" value={tab} onChange={go} options={[['list', `Trade list (${listed.length})`], ['teams', 'Teams & wallets'], ['mine', 'My requests'], ['feed', 'Trade feed'], ...(s.admin && s.seeall !== false ? [['admin', `🛡️ Admin${pendL.length + pendO.length + pendS.length ? ` (${pendL.length + pendO.length + pendS.length})` : ''}`]] as any : [])]} /></div>
       {msg && createPortal(<div onClick={() => setMsg('')} className={`fixed inset-x-3 bottom-24 z-[95] mx-auto max-w-[520px] rounded-2xl border px-4 py-3 text-[14px] font-semibold shadow-2xl ${msg.startsWith('⚠️') ? 'border-red/60 bg-[#3a1418] text-white' : 'border-pitch/60 bg-[#0f2a1c] text-white'}`}>{msg}<div className="mt-0.5 text-[11px] font-normal text-white/60">Tap to close</div></div>, document.body)}
-      {swapFor && myTeam && <SwapBox s={s} want={swapFor} myTeam={myTeam.team} wallet={myTeam.wallet} onClose={() => setSwapFor(null)} busy={busy}
+      {swapFor && myTeam && <SwapBox s={s} want={swapFor} myTeam={myTeam.team} wallet={myTeam.wallet ?? 0} onClose={() => setSwapFor(null)} busy={busy}
         onSend={(give, get) => { act(() => trade.swapPropose(w.id, give, get, as_)); setSwapFor(null); }} />}
 
       {tab === 'list' && <div className="card divide-y divide-line/60 px-4">{listed.map(l => { const p = P.get(l.k)!; const mine = myTeam && s.offers.find(o => o.listing === l.id && o.to_team === myTeam.team && ['player', 'admin'].includes(o.status));
@@ -98,12 +98,14 @@ export default function Trade() {
           <Pl p={p} right={myTeam && myTeam.team !== l.from_team && w.status === 'open' ? (mine ? <span className="text-[11.5px] text-sub">{OFFER[mine.status]}</span> : <><Btn kind="gold" onClick={() => { if (confirm(`Ask to buy ${p.name} for ${cr(l.price)}? The money is held from your wallet until he answers.`)) act(() => trade.buy(l.id, as_)); }}>Buy</Btn><Btn onClick={() => setSwapFor(p.k)}>🔄 Swap</Btn></>) : null} /></div>; })}
         {!listed.length && <p className="py-6 text-center text-[13px] text-mute">No one is on the trade list yet. Captains release players from the Teams tab.</p>}</div>}
 
-      {tab === 'teams' && <div className="space-y-3">{s.teams.map(t => { const cap = myTeam?.team === t.team, squad = s.players.filter(p => p.team === t.team);
+      {tab === 'teams' && <div className="space-y-3">{s.seeall === false && <p className="rounded-xl bg-card2 px-3 py-2 text-[12.5px] text-sub">🔒 You see your own squad and wallet only. Other teams' players appear on the <b>Trade list</b> once admins approve them.</p>}
+        {[...s.teams].sort((a, b) => (b.team === myTeam?.team ? 1 : 0) - (a.team === myTeam?.team ? 1 : 0)).map(t => { const cap = myTeam?.team === t.team, squad = s.players.filter(p => p.team === t.team);
+        if (s.seeall === false && !cap) return <div key={t.team} className="card flex flex-wrap items-center gap-2 px-4 py-3 text-[13px]"><span className="text-[20px]">{FLAG[t.team]}</span><b>{t.team}</b><span className="text-sub">C: {nm(t.captain)} · VC: {nm(t.vc)}{owners[t.team] ? ` · run by ${owners[t.team].name}` : ''}</span><span className="ml-auto text-mute">🔒 squad hidden · released {t.released}/{w.min_release}</span></div>;
         return <div key={t.team} className="card overflow-hidden"><div className="flex flex-wrap items-center gap-2 border-b border-line bg-card2 px-4 py-2.5"><span className="text-[20px]">{FLAG[t.team]}</span><b>{t.team}</b>
           <span className="text-[12px] text-sub">C: {nm(t.captain)} · VC: {nm(t.vc)}{owners[t.team] ? ` · run by ${owners[t.team].name}${owners[t.team].me ? ' (you)' : ''}` : ''}</span>
-          <span className="ml-auto text-[12px]">Wallet <b className="text-gold">{cr(t.wallet)}</b> · released <b className={t.released >= w.min_release ? 'text-pitch' : 'text-red'}>{t.released}/{w.min_release}</b></span></div>
+          <span className="ml-auto text-[12px]">Wallet <b className="text-gold">{t.wallet == null ? '🔒' : cr(t.wallet)}</b> · released <b className={t.released >= w.min_release ? 'text-pitch' : 'text-red'}>{t.released}/{w.min_release}</b></span></div>
           <div className="divide-y divide-line/60 px-4">{squad.map(p => { const l = s.listings.find(x => x.k === p.k && ['pending', 'listed'].includes(x.status));
-            const canRel = w.status === 'open' && !l && p.k !== t.captain && p.k !== t.vc && (cap || p.k === s.me);
+            const canRel = w.status === 'open' && !l && p.k !== t.captain && p.k !== t.vc && (cap || p.k === s.me) && !s.listings.some(x => x.k === p.k && x.status === 'sold');
             const canSwap = w.status === 'open' && myTeam && myTeam.team !== t.team && p.k !== t.captain && p.k !== t.vc && !s.listings.some(x => x.k === p.k && x.status === 'sold');
             if (canSwap && !l) return <Pl key={p.k} p={p} right={<Btn onClick={() => setSwapFor(p.k)}>🔄 Swap</Btn>} />;
             return <Pl key={p.k} p={p} right={l ? <span className="text-[11.5px] text-sub">{LIST[l.status]}</span> : canRel ? <Btn onClick={() => { if (confirm(p.k === s.me ? `Put yourself on the trade list? Admins approve it first. ${t.team} is paid ${cr(p.price)} if you are sold.` : `Release ${p.name}? Admins approve it first, then ${cr(p.price)} goes to the ${t.team} wallet.`)) act(() => trade.list(w.id, p.k, as_)); }}>{p.k === s.me ? 'List me' : 'Release'}</Btn> : null} />; })}</div></div>; })}</div>}
@@ -116,7 +118,7 @@ export default function Trade() {
           <div className="text-[11.5px] text-mute">{when(e.at)}</div></div></div>)}
         {!s.events.length && <p className="p-6 text-center text-[13px] text-mute">Every approved release and transfer appears here.</p>}</div>}
 
-      {tab === 'admin' && s.admin && <div className="space-y-4">
+      {tab === 'admin' && s.admin && s.seeall !== false && <div className="space-y-4">
         {trial && !head && <div className="rounded-xl bg-purple-500/10 px-3 py-2 text-[13px]">🧪 In this trial only the head admin approves. You can see what is waiting.</div>}
         {trial && head && <div className="card card-pad flex flex-wrap items-center gap-2 text-[13px]"><span className="flex-1">🙋 Make some players ask to leave their team on their own (2 per team, never the captain or vice-captain). They appear below for you to approve.</span>
           <Btn kind="gold" onClick={() => act(async () => `${await trade.leavers(w.id, 2)} players asked to leave.`)}>Add players who want to leave</Btn></div>}
@@ -259,7 +261,7 @@ function SwapBox({ s, want, myTeam, wallet, onClose, onSend, busy }: { s: TState
     <div className="flex items-center"><b className="text-[15px]">🔄 Swap with {FLAG[them]} {them}</b><button onClick={onClose} className="ml-auto rounded-full border border-line px-2.5 py-1 text-sub">✕</button></div>
     <div><div className="eyebrow">You get (1 or 2)</div><div className="mt-1 flex flex-wrap gap-1.5">{s.players.filter(p => ok(p, them)).map(p => chip(p, get.includes(p.k), () => toggle(get, setGet, p.k)))}</div></div>
     <div><div className="eyebrow">You give (1 or 2)</div><div className="mt-1 flex flex-wrap gap-1.5">{s.players.filter(p => ok(p, myTeam)).map(p => chip(p, give.includes(p.k), () => toggle(give, setGive, p.k)))}</div></div>
-    {!!give.length && !!get.length && <div className="rounded-xl bg-card2 px-3 py-2">{diff > 0 ? <>You pay <b className="text-gold">{diff.toFixed(2)} Cr</b> to {them} (your wallet: {wallet.toFixed(2)} Cr){diff > wallet && <span className="text-red"> — not enough</span>}</> : diff < 0 ? <>{them} pays you <b className="text-gold">{(-diff).toFixed(2)} Cr</b>{theirs && -diff > theirs.wallet && <span className="text-red"> — they don't have enough ({theirs.wallet.toFixed(2)} Cr)</span>}</> : 'Same value — no money moves.'}
+    {!!give.length && !!get.length && <div className="rounded-xl bg-card2 px-3 py-2">{diff > 0 ? <>You pay <b className="text-gold">{diff.toFixed(2)} Cr</b> to {them} (your wallet: {wallet.toFixed(2)} Cr){diff > wallet && <span className="text-red"> — not enough</span>}</> : diff < 0 ? <>{them} pays you <b className="text-gold">{(-diff).toFixed(2)} Cr</b>{theirs && theirs.wallet != null && -diff > theirs.wallet && <span className="text-red"> — they don't have enough ({theirs.wallet.toFixed(2)} Cr)</span>}</> : 'Same value — no money moves.'}
       <div className="mt-1 text-[12px] text-mute">Then: {them}'s captain accepts → every player agrees → admins approve. Players given away count as releases.</div></div>}
     {!give.length && <p className="text-[12.5px] text-gold">👆 Pick 1 or 2 of your players to give.</p>}
     <button disabled={busy || !give.length || !get.length} onClick={() => onSend(give, get)} className="btn-gold w-full disabled:opacity-50">Send swap offer</button>
