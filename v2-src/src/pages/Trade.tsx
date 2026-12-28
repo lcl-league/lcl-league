@@ -4,6 +4,7 @@ import { R } from '../lib/root';
 import { useData } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { trade, type TOffer, type TPlayer, type TState } from '../lib/trade';
+import { api } from '../lib/supabase';
 import { Empty, Loading, PageHead, Seg } from '../components/ui';
 
 // International trade window: captains release players, players can list themselves, captains buy with their wallet,
@@ -21,6 +22,8 @@ export default function Trade() {
   const tab = (sp.get('tab') || 'list') as 'list' | 'teams' | 'mine' | 'feed' | 'admin';
   const [win, setWin] = useState<number | null>(null), [as, setAs] = useState<string>(''), [s, setS] = useState<TState | null>(null);
   const [err, setErr] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  const [owners, setOwners] = useState<Record<string, { id: string; name: string; me: boolean }>>({});
+  useEffect(() => { if (s?.win?.trial) trade.trialAdmins(s.win.id).then(setOwners); else setOwners({}); }, [s?.win?.id, s?.win?.trial]);
   const load = useCallback(() => trade.state(win, as || null).then(x => { setS(x); setErr(''); }).catch(e => setErr(e.message)), [win, as]);
   useEffect(() => { load(); const i = setInterval(load, 30000); return () => clearInterval(i); }, [load]);
   const act = async (f: () => Promise<any>, done?: string) => { setBusy(true); setMsg(''); try { const r = await f(); setMsg('✓ ' + (typeof r === 'string' ? r : done || 'Done.')); await load(); } catch (e: any) { setMsg('⚠️ ' + e.message); } setBusy(false); };
@@ -61,9 +64,10 @@ export default function Trade() {
         <span className="ml-auto text-[12px] text-sub">{w.opens_at ? `Opens ${when(w.opens_at)}` : ''}{w.closes_at ? ` · closes ${when(w.closes_at)}` : ''} · each team must release {w.min_release}+ before buying</span>
       </div>
       {trial && s.admin && <div className="card card-pad flex flex-wrap items-center gap-2 border-purple-400/50 bg-purple-500/10 text-[13px]">
+        {Object.entries(owners).find(([, o]) => o.me) ? <div className="w-full"><b>🧑‍✈️ Your sample team:</b> {(() => { const [t] = Object.entries(owners).find(([, o]) => o.me)!; return <>{FLAG[t]} {t} — you are its captain. Release 4 players, buy from other admins' teams, and answer requests for your players in "My requests".</>; })()}</div> : null}
         <b>🎭 Act as:</b>
         <select value={as} onChange={e => setAs(e.target.value)} className="input max-w-[280px] py-1.5 text-[13px]">
-          <option value="">Me (admin)</option>
+          <option value="">{Object.values(owners).some(o => o.me) ? 'My sample team (captain)' : 'Me (admin)'}</option>
           {s.teams.map(t => <optgroup key={t.team} label={`${FLAG[t.team] || ''} ${t.team}`}>{s.players.filter(p => p.team === t.team).map(p => <option key={p.k} value={p.k}>{p.name}{t.captain === p.k ? ' (captain)' : t.vc === p.k ? ' (vice-captain)' : ''}</option>)}</optgroup>)}
         </select>
         <span className="text-sub">{as ? `You now see and do everything as ${nm(as)}${myTeam ? `, captain of ${myTeam.team}` : ''}. Switch to the player or admins to answer.` : 'Pick a captain to release or buy, a player to answer a request. Approvals are done as yourself (Admin tab).'}</span>
@@ -82,13 +86,13 @@ export default function Trade() {
 
       {tab === 'teams' && <div className="space-y-3">{s.teams.map(t => { const cap = myTeam?.team === t.team, squad = s.players.filter(p => p.team === t.team);
         return <div key={t.team} className="card overflow-hidden"><div className="flex flex-wrap items-center gap-2 border-b border-line bg-card2 px-4 py-2.5"><span className="text-[20px]">{FLAG[t.team]}</span><b>{t.team}</b>
-          <span className="text-[12px] text-sub">C: {nm(t.captain)} · VC: {nm(t.vc)}</span>
+          <span className="text-[12px] text-sub">C: {nm(t.captain)} · VC: {nm(t.vc)}{owners[t.team] ? ` · run by ${owners[t.team].name}${owners[t.team].me ? ' (you)' : ''}` : ''}</span>
           <span className="ml-auto text-[12px]">Wallet <b className="text-gold">{cr(t.wallet)}</b> · released <b className={t.released >= w.min_release ? 'text-pitch' : 'text-red'}>{t.released}/{w.min_release}</b></span></div>
           <div className="divide-y divide-line/60 px-4">{squad.map(p => { const l = s.listings.find(x => x.k === p.k && ['pending', 'listed'].includes(x.status));
             const canRel = w.status === 'open' && !l && ((cap && p.k !== t.captain && p.k !== t.vc) || p.k === s.me);
             return <Pl key={p.k} p={p} right={l ? <span className="text-[11.5px] text-sub">{LIST[l.status]}</span> : canRel ? <Btn onClick={() => { if (confirm(p.k === s.me ? `Put yourself on the trade list? Admins approve it first. ${t.team} is paid ${cr(p.price)} if you are sold.` : `Release ${p.name}? Admins approve it first, then ${cr(p.price)} goes to the ${t.team} wallet.`)) act(() => trade.list(w.id, p.k, as_)); }}>{p.k === s.me ? 'List me' : 'Release'}</Btn> : null} />; })}</div></div>; })}</div>}
 
-      {tab === 'mine' && <Mine s={s} nm={nm} P={P} myTeam={myTeam?.team} act={act} as_={as_} Btn={Btn} />}
+      {tab === 'mine' && <Mine s={s} nm={nm} P={P} myTeam={myTeam?.team} act={act} as_={as_} Btn={Btn} trial={trial} />}
 
       {tab === 'feed' && <div className="card divide-y divide-line/60">{s.events.map(e => <div key={e.id} className="flex gap-3 px-4 py-3">
         <span className="text-[20px]">{e.kind === 'sold' ? '🔁' : e.kind === 'release' ? '📤' : '🙋'}</span>
@@ -121,7 +125,9 @@ export default function Trade() {
   </div>;
 }
 
-function Mine({ s, nm, P, myTeam, act, as_, Btn }: { s: TState; nm: (k?: string | null) => string; P: Map<string, TPlayer>; myTeam?: string; act: (f: () => Promise<any>, d?: string) => void; as_: string | null; Btn: any }) {
+function Mine({ s, nm, P, myTeam, act, as_, Btn, trial }: { s: TState; nm: (k?: string | null) => string; P: Map<string, TPlayer>; myTeam?: string; act: (f: () => Promise<any>, d?: string) => void; as_: string | null; Btn: any; trial: boolean }) {
+  // trial: the admin running a team answers for its players
+  const forMine = trial && myTeam ? s.offers.filter(o => o.status === 'player' && P.get(o.k)?.team === myTeam && o.k !== s.me) : [];
   const toMe = s.offers.filter(o => o.k === s.me), mine = s.offers.filter(o => myTeam && o.to_team === myTeam), lists = s.listings.filter(l => l.by_key === s.me || l.k === s.me);
   const row = (o: TOffer, who: string, extra?: React.ReactNode) => <div key={o.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card2 px-3 py-2 text-[13px]"><span className="min-w-0 flex-1">{who} · <b>{(+o.price).toFixed(2)} Cr</b> · {OFFER[o.status]}{['player', 'admin'].includes(o.status) ? ` · ${left(o.expires_at)}` : ''}</span>{extra}</div>;
   if (!s.me) return <Empty title="Link your player profile" icon="🔗">Only linked players can take part in trades. Link your account on your <Link to="/profile" className="text-gold">Profile</Link> page.</Empty>;
@@ -129,6 +135,8 @@ function Mine({ s, nm, P, myTeam, act, as_, Btn }: { s: TState; nm: (k?: string 
     <div className="card card-pad space-y-2"><div className="eyebrow">Teams that want you</div>
       {toMe.map(o => row(o, `${FLAG[o.to_team] || ''} ${o.to_team}`, o.status === 'player' && <><Btn kind="gold" onClick={() => { if (confirm(`Accept the move to ${o.to_team}? Admins approve it last.`)) act(() => trade.answer(o.id, true, as_), 'Accepted — now with admins.'); }}>Accept</Btn><Btn kind="red" onClick={() => act(() => trade.answer(o.id, false, as_), 'Declined.')}>Decline</Btn></>))}
       {!toMe.length && <p className="text-[12.5px] text-mute">No requests for you.</p>}</div>
+    {!!forMine.length && <div className="card card-pad space-y-2 border-purple-400/50"><div className="eyebrow">🧪 Trial: other teams want your players — answer as the player</div>
+      {forMine.map(o => row(o, `${nm(o.k)} → ${FLAG[o.to_team] || ''} ${o.to_team}`, <><Btn kind="gold" onClick={() => act(() => trade.answer(o.id, true, null), 'Accepted for the player — now with admins.')}>Accept</Btn><Btn kind="red" onClick={() => act(() => trade.answer(o.id, false, null), 'Declined.')}>Decline</Btn></>))}</div>}
     {myTeam && <div className="card card-pad space-y-2"><div className="eyebrow">{myTeam}'s buy requests</div>
       {mine.map(o => row(o, nm(o.k), o.status === 'player' && <Btn kind="red" onClick={() => act(() => trade.cancel(o.id, as_), 'Request cancelled — money back in the wallet.')}>Cancel</Btn>))}
       {!mine.length && <p className="text-[12.5px] text-mute">No buy requests yet.</p>}</div>}
@@ -144,13 +152,18 @@ function AdminSetup({ s, onDone, act, busy, edit }: { s: TState; onDone: (id: nu
   const [list, setList] = useState<TPlayer[] | null>(null), [open, setOpen] = useState(!edit);
   const w = edit ? s.win : undefined;
   const [f, setF] = useState({ name: w?.name || 'International trade window', trial: true, min: w?.min_release ?? 4, opens: w?.opens_at?.slice(0, 16) || '', closes: w?.closes_at?.slice(0, 16) || '' });
-  const [caps, setCaps] = useState<Record<string, { on: boolean; c: string; v: string }>>({});
+  const [caps, setCaps] = useState<Record<string, { on: boolean; c: string; v: string; a: string }>>({});
+  const [admins, setAdmins] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => { api.adminTeam().then(d => setAdmins((d?.admins || []).filter(a => !a.blocked).map(a => ({ id: a.id, name: a.name || 'Admin' })))).catch(() => { }); }, []);
   useEffect(() => { fetch(R + 'data/trade_prices.json?t=' + Date.now()).then(r => r.json()).then(d => setList(d.players)).catch(() => setList([])); }, []);
   const teams = useMemo(() => { const c: Record<string, number> = {}; (list || []).forEach(p => { c[p.team] = (c[p.team] || 0) + 1; }); return Object.entries(c).sort(); }, [list]);
-  useEffect(() => { if (!list) return; const o: typeof caps = {}; teams.forEach(([t, n]) => { const ex = s.teams.find(x => x.team === t); o[t] = { on: edit ? !!ex : n >= 10, c: ex?.captain || '', v: ex?.vc || '' }; }); setCaps(o); }, [list, teams, edit, s.teams]);
+  useEffect(() => { if (!list) return; const o: typeof caps = {}; teams.forEach(([t, n]) => { const ex = s.teams.find(x => x.team === t); o[t] = { on: edit ? !!ex : n >= 10, c: ex?.captain || '', v: ex?.vc || '', a: '' }; }); setCaps(o); }, [list, teams, edit, s.teams]);
   if (!list) return null;
   const save = () => act(async () => {
-    const tm = Object.entries(caps).filter(([, x]) => x.on).map(([team, x]) => ({ team, captain: x.c, vc: x.v }));
+    const top = (t: string, n: number) => list.filter(p => p.team === t).sort((a, b) => b.price - a.price)[n]?.k || '';
+    const trialNow = edit ? !!w?.trial : f.trial;
+    const tm = Object.entries(caps).filter(([, x]) => x.on).map(([team, x]) => ({ team, captain: x.c || (trialNow ? top(team, 0) : ''), vc: x.v || (trialNow ? top(team, 1) : ''), admin: trialNow ? x.a : '' }));
+    if (trialNow && !tm.some(t => t.admin)) throw new Error('Give each sample team to an admin.');
     if (!tm.length) throw new Error('Pick at least two teams.');
     const p: any = { name: f.name, min_release: f.min, opens_at: f.opens ? new Date(f.opens).toISOString() : '', closes_at: f.closes ? new Date(f.closes).toISOString() : '', teams: tm,
       players: list.filter(x => tm.some(t => t.team === x.team)).map(x => ({ k: x.k, name: x.name, team: x.team, price: x.price, role: x.role, info: (x as any).info })) };
@@ -160,6 +173,8 @@ function AdminSetup({ s, onDone, act, busy, edit }: { s: TState; onDone: (id: nu
   return <div className="card card-pad space-y-3 text-[13px]">
     <button onClick={() => setOpen(!open)} className="eyebrow">{edit ? '⚙️ Window settings: teams, captains, dates' : '➕ New trade window'} {open ? '▾' : '▸'}</button>
     {open && <>
+      {!edit && f.trial && <div className="rounded-xl bg-purple-500/10 p-3 text-[12.5px]">🧪 <b>Trial for admins:</b> tick 4 teams and give each one to an admin. Each admin is the captain of his team (captain and vice-captain are picked for you if left empty). Nothing is shown to fans or recorded — delete the trial when done (old trials are removed after 3 days).
+        <button className="ml-2 font-bold text-gold underline" onClick={() => { const o = { ...caps }; Object.keys(o).forEach((t, i) => { o[t] = { ...o[t], on: false }; }); teams.slice().sort((a, b) => b[1] - a[1]).slice(0, 4).forEach(([t], i) => { o[t] = { ...o[t], on: true, a: admins[i]?.id || '' }; }); setCaps(o); }}>Pick 4 teams for me</button></div>}
       {!edit && <div className="flex gap-2">{[[true, '🧪 Trial (admins only, to test)'], [false, '🔁 Real window']].map(([v, l]) => <button key={String(v)} onClick={() => setF({ ...f, trial: v as boolean })} className={`rounded-full border px-3 py-1.5 font-semibold ${f.trial === v ? 'border-gold bg-gold/15 text-gold' : 'border-line text-sub'}`}>{l as string}</button>)}</div>}
       <div className="grid gap-2 sm:grid-cols-2">
         <label>Name<input className="input mt-1" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
@@ -167,10 +182,11 @@ function AdminSetup({ s, onDone, act, busy, edit }: { s: TState; onDone: (id: nu
         <label>Opens (optional)<input type="datetime-local" className="input mt-1" value={f.opens} onChange={e => setF({ ...f, opens: e.target.value })} /></label>
         <label>Closes (optional)<input type="datetime-local" className="input mt-1" value={f.closes} onChange={e => setF({ ...f, closes: e.target.value })} /></label>
       </div>
-      <div className="space-y-2">{teams.map(([t, n]) => { const x = caps[t] || { on: false, c: '', v: '' }, sq = list.filter(p => p.team === t);
+      <div className="space-y-2">{teams.map(([t, n]) => { const x = caps[t] || { on: false, c: '', v: '', a: '' }, sq = list.filter(p => p.team === t);
         const set = (y: Partial<typeof x>) => setCaps({ ...caps, [t]: { ...x, ...y } });
         return <div key={t} className={`rounded-xl border px-3 py-2 ${x.on ? 'border-gold/40' : 'border-line opacity-60'}`}>
           <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={x.on} onChange={e => set({ on: e.target.checked })} />{FLAG[t]} {t} <span className="font-normal text-mute">· {n} active players</span></label>
+          {x.on && (edit ? !!w?.trial : f.trial) && <select className="input mt-2 py-1.5" value={x.a} onChange={e => set({ a: e.target.value })}><option value="">Run by admin — pick</option>{admins.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>}
           {x.on && <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <select className="input py-1.5" value={x.c} onChange={e => set({ c: e.target.value })}><option value="">Captain — to be added</option>{sq.map(p => <option key={p.k} value={p.k}>{p.name} ({p.price} Cr)</option>)}</select>
             <select className="input py-1.5" value={x.v} onChange={e => set({ v: e.target.value })}><option value="">Vice-captain — to be added</option>{sq.map(p => <option key={p.k} value={p.k}>{p.name} ({p.price} Cr)</option>)}</select>

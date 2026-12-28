@@ -12,7 +12,7 @@ export type TState = { admin: boolean; me: string | null; myteam: string | null;
 
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  if (TEST) { if (fn === 'trade_state') return (await import('./tradeFixture.json')).default as any; return 'Test mode: nothing saved.' as any; }
+  if (TEST) { if (fn === 'trade_state') return (await import('./tradeFixture.json')).default as any; if (fn === 'trade_trial_admins') return {} as any; return 'Test mode: nothing saved.' as any; }
   const { data, error } = await sb.rpc(fn, args);
   if (error) throw new Error(/function .* does not exist|schema cache/i.test(error.message) ? 'The trade window is not set up yet — run 47 trade window.sql in Supabase.' : friendly(error.message));
   return data as T;
@@ -25,6 +25,7 @@ export const trade = {
   buy: (id: number, as: string | null) => rpc<string>('trade_buy', { p_listing: id, p_as: as }),
   cancel: (id: number, as: string | null) => rpc<void>('trade_cancel', { p_offer: id, p_as: as }),
   answer: (id: number, yes: boolean, as: string | null) => rpc<void>('trade_answer', { p_offer: id, p_yes: yes, p_as: as }),
+  trialAdmins: (win: number) => rpc<Record<string, { id: string; name: string; me: boolean }>>('trade_trial_admins', { p_win: win }).catch(() => ({} as Record<string, { id: string; name: string; me: boolean }>)),
   save: (p: any) => rpc<number>('admin_trade_save', { p }),
   status: (win: number, s: string) => rpc<void>('admin_trade_status', { p_win: win, p_status: s }),
   decideListing: (id: number, ok: boolean) => rpc<void>('admin_trade_listing', { p_listing: id, p_ok: ok }),
