@@ -19,7 +19,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 }
 export const trade = {
   // before any window exists the server sends only {admin, windows}: fill in the empty lists
-  state: (win: number | null, as: string | null) => rpc<TState>('trade_state', { p_win: win, p_as: as }).then(x => ({ me: null, myteam: null, windows: [], teams: [], players: [], listings: [], offers: [], offerCount: {}, events: [], ...(x || {}) }) as TState),
+  state: (win: number | null, as: string | null) => rpc<TState>('trade_state', { p_win: win, p_as: as }).then(x => ({ me: null, myteam: null, windows: [], teams: [], players: [], listings: [], offers: [], offerCount: {}, events: [], ...((x || {}) as any) }) as TState),
   list: (win: number, k: string, as: string | null) => rpc<string>('trade_list', { p_win: win, p_k: k, p_as: as }),
   unlist: (id: number, as: string | null) => rpc<void>('trade_unlist', { p_listing: id, p_as: as }),
   buy: (id: number, as: string | null) => rpc<string>('trade_buy', { p_listing: id, p_as: as }),
