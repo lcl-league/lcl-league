@@ -78,6 +78,8 @@ export default function Trade() {
         <span className="text-[22px]">{FLAG[myTeam.team]}</span><div><div className="eyebrow">Your team wallet · {myTeam.team}</div><b className="text-[20px] text-gold">{cr(myTeam.wallet)}</b> <span className="text-sub">free{myTeam.held ? ` · ${cr(myTeam.held)} held for requests` : ''}</span></div>
         <div className="ml-auto text-right"><div className="eyebrow">Released</div><b className={myTeam.released >= w.min_release ? 'text-pitch' : 'text-red'}>{myTeam.released} / {w.min_release}</b></div>
       </div>}
+      {myTeam && (() => { const leaving = s.listings.filter(l => l.from_team === myTeam.team && l.kind === 'self' && ['pending', 'listed'].includes(l.status));
+        return leaving.length ? <button onClick={() => go('mine')} className="w-full rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-left text-[13px]">🙋 <b>{leaving.length} of your players asked to leave:</b> {leaving.map(l => nm(l.k)).join(', ')} — see <u>My requests</u></button> : null; })()}
       <div className="overflow-x-auto no-scrollbar"><Seg label="Trade" value={tab} onChange={go} options={[['list', `Trade list (${listed.length})`], ['teams', 'Teams & wallets'], ['mine', 'My requests'], ['feed', 'Trade feed'], ...(s.admin ? [['admin', `🛡️ Admin${pendL.length + pendO.length ? ` (${pendL.length + pendO.length})` : ''}`]] as any : [])]} /></div>
       {msg && <div className="rounded-xl border border-line bg-card2 px-3 py-2 text-[13px]">{msg}</div>}
 
@@ -149,6 +151,10 @@ function Mine({ s, nm, P, myTeam, act, as_, Btn, trial }: { s: TState; nm: (k?: 
       {!toMe.length && <p className="text-[12.5px] text-mute">No requests for you.</p>}</div>
     {!!forMine.length && <div className="card card-pad space-y-2 border-purple-400/50"><div className="eyebrow">🧪 Trial: other teams want your players — answer as the player</div>
       {forMine.map(o => row(o, `${nm(o.k)} → ${FLAG[o.to_team] || ''} ${o.to_team}`, <><Btn kind="gold" onClick={() => act(() => trade.answer(o.id, true, null), 'Accepted for the player — now with admins.')}>Accept</Btn><Btn kind="red" onClick={() => act(() => trade.answer(o.id, false, null), 'Declined.')}>Decline</Btn></>))}</div>}
+    {myTeam && <div className="card card-pad space-y-2"><div className="eyebrow">🙋 Your players who asked to leave</div>
+      {s.listings.filter(l => l.from_team === myTeam && l.kind === 'self').map(l => <div key={l.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card2 px-3 py-2 text-[13px]"><span className="min-w-0 flex-1"><b>{P.get(l.k)?.name}</b> · {(+l.price).toFixed(2)} Cr · {LIST[l.status]}</span></div>)}
+      {!s.listings.some(l => l.from_team === myTeam && l.kind === 'self') && <p className="text-[12.5px] text-mute">None of your players has asked to leave.</p>}
+      <p className="text-[12px] text-mute">Admins decide on these. If he is sold, his price goes into your wallet.</p></div>}
     {myTeam && <div className="card card-pad space-y-2"><div className="eyebrow">{myTeam}'s buy requests</div>
       {mine.map(o => row(o, nm(o.k), o.status === 'player' && <Btn kind="red" onClick={() => act(() => trade.cancel(o.id, as_), 'Request cancelled — money back in the wallet.')}>Cancel</Btn>))}
       {!mine.length && <p className="text-[12.5px] text-mute">No buy requests yet.</p>}</div>}
