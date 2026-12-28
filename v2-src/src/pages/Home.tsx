@@ -78,6 +78,30 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
+      {/* today's wishes, at the very top with decoration: the whole day on the member's own phone */}
+      {today.length > 0 && (() => { const mine = me ? today.filter((c: any) => String(c.n).toLowerCase() === me.name.toLowerCase()) : [];
+        const pl = (n: string) => M ? [...M.players.values()].find((p: any) => String(p.name).toLowerCase() === String(n).toLowerCase()) : undefined;
+        return <>
+          <style>{`@keyframes lclfall{0%{transform:translateY(-30px) rotate(0)}100%{transform:translateY(340px) rotate(360deg)}}@keyframes lclglow{0%,100%{box-shadow:0 0 0 0 rgba(242,183,5,.35)}50%{box-shadow:0 0 28px 4px rgba(242,183,5,.45)}}`}</style>
+          <section className="relative overflow-hidden rounded-3xl border-2 border-gold bg-gradient-to-br from-[#3b1d5c] via-[#1b2a5e] to-[#5c1d3b] p-5 text-center text-white sm:p-7" style={{ animation: 'lclglow 2.6s ease-in-out infinite' }}>
+            {Array.from({ length: 14 }, (_, k) => <span key={k} aria-hidden="true" className="pointer-events-none absolute top-0 select-none text-[18px] opacity-80" style={{ left: `${(k * 37) % 100}%`, animation: `lclfall ${5 + (k % 5)}s linear ${k * 0.45}s infinite` }}>{['🎉', '🎊', '✨', '🎈', '💛', '🌟'][k % 6]}</span>)}
+            <div className="relative">
+              <div className="text-[12px] font-extrabold uppercase tracking-[.3em] text-gold">🎉 Celebrations today 🎉</div>
+              <div className="mt-4 flex flex-wrap justify-center gap-5">{today.map((c: any, i: number) => { const p = pl(c.n);
+                return <div key={i} className="flex min-w-[150px] flex-col items-center">
+                  <div className="relative"><Avatar p={p} name={c.n} size={84} className="ring-4 ring-gold" /><span className="absolute -bottom-1 -right-1 text-[30px]">{c.t === 'bday' ? '🎂' : '💍'}</span></div>
+                  <div className="mt-3 text-[13px] font-bold uppercase tracking-wider text-gold">{c.t === 'bday' ? 'Happy Birthday' : 'Happy Wedding Anniversary'}</div>
+                  <div className="font-disp text-[28px] font-extrabold uppercase leading-tight">{c.n}</div>
+                  {c.tm && <div className="mt-0.5 text-[12px] text-white/70">{c.tm}</div>}
+                </div>; })}</div>
+              <p className="mt-4 text-[14px] text-white/80">Wishing you a wonderful day from the whole LCL family 💛</p>
+            </div>
+          </section>
+          {mine.length > 0 && <div className="card relative overflow-hidden border-gold bg-gradient-to-br from-gold/30 via-gold/10 to-transparent p-5 text-center shadow-glow">
+            <div className="text-[44px] leading-none">{mine[0].t === 'bday' ? '🎂🎉' : '💍🎉'}</div>
+            <b className="mt-2 block text-[22px]">{mine[0].t === 'bday' ? 'Happy birthday' : 'Happy anniversary'}, {me!.name}!</b>
+            <p className="mt-1 text-[14px] text-sub">This is your day — the whole LCL family is wishing you 💛</p></div>}
+        </>; })()}
       {/* featured banner */}
       <section className="relative overflow-hidden rounded-3xl hero-navy p-5 sm:p-8 shadow-glass">
         <Pitchlines />
@@ -114,16 +138,6 @@ export default function Home() {
           )}
         </div>
       </section>
-      {/* today's wishes: the whole day on the member's own phone */}
-      {today.length > 0 && (() => { const mine = me ? today.filter((c: any) => String(c.n).toLowerCase() === me.name.toLowerCase()) : [];
-        return <>
-          {mine.length > 0 && <div className="card relative overflow-hidden border-gold bg-gradient-to-br from-gold/30 via-gold/10 to-transparent p-5 text-center shadow-glow">
-            <div className="text-[44px] leading-none">{mine[0].t === 'bday' ? '🎂🎉' : '💍🎉'}</div>
-            <b className="mt-2 block text-[22px]">{mine[0].t === 'bday' ? 'Happy birthday' : 'Happy anniversary'}, {me!.name}!</b>
-            <p className="mt-1 text-[14px] text-sub">Wishing you a wonderful day from the whole LCL family 💛</p></div>}
-          <div className="card card-pad"><div className="eyebrow">🎉 Today's wishes</div>
-            <div className="mt-2 flex flex-wrap gap-2">{today.map((c: any, i: number) => <span key={i} className="chip !h-auto max-w-full !whitespace-normal !py-2 !text-[13.5px] border-gold/40 bg-gold/10 text-ink">{c.t === 'bday' ? <Cake size={15} className="text-gold" /> : <Heart size={15} className="text-red" />}{c.t === 'bday' ? 'Happy birthday' : 'Happy anniversary'}, <b>{c.n}</b>{c.tm ? ` (${c.tm})` : ''}</span>)}</div></div>
-        </>; })()}
       {/* one banner at a time: the most useful one right now */}
       <div className="one-banner">
         <AuctionLiveBanner />
