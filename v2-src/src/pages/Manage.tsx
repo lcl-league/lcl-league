@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BlackDayWarn } from '../components/BlackDay';
+import { GapCheck, GapWarn } from '../components/GapWarn';
+import type { Fx } from '../lib/schedule';
 import { useSearchParams } from 'react-router-dom';
 import { Check, Copy, KeyRound, Lock, RefreshCw, Trash2, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -90,11 +92,15 @@ function Matches() {
   if (!ms) return msg ? <Msg m={msg} /> : <Loading />;
   const t0 = Date.now(), soon = (m: PMatchRow) => Date.parse(m.starts_at) > t0 - 3 * 36e5;
   const list = ms.filter(soon).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).concat(ms.filter(m => !soon(m)).sort((a, b) => b.starts_at.localeCompare(a.starts_at)));
+  // every known match for the 23-hour gap check: prediction matches + the S09 fixture list (same id counted once)
+  const fxAll: Fx[] = (() => { const m = new Map<string, Fx>(); for (const f of (s09?.fixtures || []) as any[]) if (f.start) m.set(f.id, { id: f.id, a: f.a, b: f.b, at: Date.parse(f.start) });
+    for (const x of ms) m.set(x.match_id, { id: x.match_id, a: x.team_a, b: x.team_b, at: Date.parse(x.starts_at) }); return [...m.values()]; })();
   const run = async (f: () => Promise<string>) => { setMsg(null); try { setMsg({ t: await f() }); setN(x => x + 1); } catch (e: any) { setMsg({ t: e.message, bad: true }); } };
   return <>
     <div className="card card-pad flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 text-[12.5px] text-sub">Time boxes below use your phone’s time zone. S09 fixtures are copied from the website automatically whenever an admin opens the site (new matches open for predictions and fantasy; changed times are updated). Playoffs appear once both teams are known.</p>
       <button className="btn-ghost btn-sm" onClick={() => run(async () => { const k = await mg.syncFixtures(s09); return k ? `${k} match${k === 1 ? '' : 'es'} added or updated ✓` : 'Schedule already up to date ✓'; })}><RefreshCw size={14} /> Sync now</button></div>
     <Msg m={msg} />
+    <GapCheck list={fxAll} />
     <Section title="All prediction matches"><div className="space-y-2">{list.map(m => { const e = { ...m, ...(ed[m.match_id] || {}) }, dirty = !!ed[m.match_id];
       return <div key={m.match_id} className="card p-3">
         <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="block text-[14px]">{fixName(m.team_a)} v {fixName(m.team_b)}</b><span className="text-[11.5px] text-mute">{m.title || m.match_id} · {IST(m.starts_at)} IST</span></div>
@@ -102,12 +108,12 @@ function Matches() {
         <div className="mt-2 flex flex-wrap items-center gap-2"><input type="datetime-local" title="Start time in your phone’s time zone" className="input h-9 w-auto px-2 text-[13px]" value={toLocal(e.starts_at)} onChange={x => x.target.value && setEd({ ...ed, [m.match_id]: { ...ed[m.match_id], starts_at: fromLocal(x.target.value) } })} />
           <select className="select h-9 text-[13px]" value={e.result || ''} onChange={x => setEd({ ...ed, [m.match_id]: { ...ed[m.match_id], result: x.target.value || null } })}><option value="">No result</option><option value={m.team_a}>{m.team_a}</option><option value={m.team_b}>{m.team_b}</option></select>
           {dirty && <button className="btn-gold btn-sm" onClick={() => run(async () => { await mg.saveMatches([{ ...m, ...ed[m.match_id] }]); setEd({ ...ed, [m.match_id]: undefined as any }); return 'Match saved ✓'; })}>Save</button>}
-          <button className="ml-auto text-[12px] text-red" onClick={() => confirm('Delete this match and every vote on it?') && run(async () => { await mg.deleteMatch(m.match_id); return 'Match deleted ✓'; })}>Delete</button></div><BlackDayWarn at={e.starts_at} />
+          <button className="ml-auto text-[12px] text-red" onClick={() => confirm('Delete this match and every vote on it?') && run(async () => { await mg.deleteMatch(m.match_id); return 'Match deleted ✓'; })}>Delete</button></div><BlackDayWarn at={e.starts_at} />{dirty && <GapWarn m={{ id: m.match_id, a: e.team_a, b: e.team_b, at: Date.parse(e.starts_at) }} list={fxAll} />}
       </div>; })}{!list.length && <p className="text-[13px] text-mute">No matches yet.</p>}</div></Section>
     <Section title="Add a match by hand"><div className="card card-pad space-y-2">
       <input className="input h-10" placeholder="Title, e.g. Tri Series · Match 4" maxLength={80} value={nw.title} onChange={e => setNw({ ...nw, title: e.target.value })} />
       <div className="grid grid-cols-2 gap-2"><input className="input h-10" placeholder="Team A" maxLength={60} value={nw.a} onChange={e => setNw({ ...nw, a: e.target.value })} /><input className="input h-10" placeholder="Team B" maxLength={60} value={nw.b} onChange={e => setNw({ ...nw, b: e.target.value })} /></div>
-      <label className="block"><span className="label">Starts (your time)</span><input type="datetime-local" className="input h-10" value={nw.at} onChange={e => setNw({ ...nw, at: e.target.value })} /></label><BlackDayWarn at={nw.at} />
+      <label className="block"><span className="label">Starts (your time)</span><input type="datetime-local" className="input h-10" value={nw.at} onChange={e => setNw({ ...nw, at: e.target.value })} /></label><BlackDayWarn at={nw.at} /><GapWarn m={{ a: nw.a, b: nw.b, at: nw.at ? new Date(nw.at).getTime() : 0 }} list={fxAll} />
       <button className="btn-gold w-full" disabled={!nw.a.trim() || !nw.b.trim() || nw.a.trim() === nw.b.trim() || !nw.at} onClick={() => run(async () => { await mg.saveMatches([{ match_id: 'm-' + Date.now().toString(36), title: nw.title.trim() || null, team_a: nw.a.trim(), team_b: nw.b.trim(), starts_at: fromLocal(nw.at), open: true, result: null }]); setNw({ title: '', a: '', b: '', at: '' }); return 'Match added ✓'; })}>Add match</button>
     </div></Section>
   </>;
