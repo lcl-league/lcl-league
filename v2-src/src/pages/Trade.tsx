@@ -133,7 +133,7 @@ export default function Trade() {
           {w.status !== 'open' && <Btn kind="gold" onClick={() => { if (confirm('Open the trade window now?')) act(() => trade.status(w.id, 'open'), 'Window open.'); }}>Open now</Btn>}
           {w.status === 'open' && <Btn kind="red" onClick={() => { if (confirm('Close the trade window? Requests still waiting are cancelled.')) act(() => trade.status(w.id, 'closed'), 'Window closed.'); }}>Close window</Btn>}
           {trial && <Btn kind="red" onClick={() => { if (confirm('Delete this trial and everything in it?')) act(async () => { await trade.status(w.id, 'deleted'); setWin(null); setAs(''); }, 'Trial deleted.'); }}>Delete trial</Btn>}</div>
-        <AdminSetup s={s} onDone={id => setWin(id)} act={act} busy={busy} edit />
+        <AdminSetup s={s} onDone={id => setWin(id)} act={act} busy={busy} edit owners={owners} />
         <AdminSetup s={s} onDone={id => { setWin(id); setAs(''); }} act={act} busy={busy} startClosed />
       </div>}
     </>}
@@ -167,7 +167,7 @@ function Mine({ s, nm, P, myTeam, act, as_, Btn, trial }: { s: TState; nm: (k?: 
 }
 
 // Admins: make a window (real or trial), pick the teams, captains and vice-captains. Prices come from data/trade_prices.json and are locked.
-function AdminSetup({ s, onDone, act, busy, edit, startClosed }: { s: TState; onDone: (id: number) => void; act: (f: () => Promise<any>, d?: string) => void; busy: boolean; edit?: boolean; startClosed?: boolean }) {
+function AdminSetup({ s, onDone, act, busy, edit, startClosed, owners = {} }: { s: TState; onDone: (id: number) => void; act: (f: () => Promise<any>, d?: string) => void; busy: boolean; edit?: boolean; startClosed?: boolean; owners?: Record<string, { id: string }> }) {
   const [list, setList] = useState<TPlayer[] | null>(null), [open, setOpen] = useState(!edit && !startClosed);
   const w = edit ? s.win : undefined;
   const [f, setF] = useState({ name: w?.name || 'International trade window', trial: true, min: w?.min_release ?? 4, opens: w?.opens_at?.slice(0, 16) || '', closes: w?.closes_at?.slice(0, 16) || '' });
@@ -176,7 +176,7 @@ function AdminSetup({ s, onDone, act, busy, edit, startClosed }: { s: TState; on
   useEffect(() => { api.adminTeam().then(d => setAdmins((d?.admins || []).filter(a => !a.blocked).map(a => ({ id: a.id, name: a.name || 'Admin' })))).catch(() => { }); }, []);
   useEffect(() => { fetch(R + 'data/trade_prices.json?t=' + Date.now()).then(r => r.json()).then(d => setList(d.players)).catch(() => setList([])); }, []);
   const teams = useMemo(() => { const c: Record<string, number> = {}; (list || []).forEach(p => { c[p.team] = (c[p.team] || 0) + 1; }); return Object.entries(c).sort(); }, [list]);
-  useEffect(() => { if (!list) return; const o: typeof caps = {}; teams.forEach(([t, n]) => { const ex = s.teams.find(x => x.team === t); o[t] = { on: edit ? !!ex : n >= 10, c: ex?.captain || '', v: ex?.vc || '', a: '' }; }); setCaps(o); }, [list, teams, edit, s.teams]);
+  useEffect(() => { if (!list) return; const o: typeof caps = {}; teams.forEach(([t, n]) => { const ex = s.teams.find(x => x.team === t); o[t] = { on: edit ? !!ex : n >= 10, c: ex?.captain || '', v: ex?.vc || '', a: (edit && owners[t]?.id) || '' }; }); setCaps(o); }, [list, teams, edit, s.teams, owners]);
   if (!list) return null;
   const save = () => act(async () => {
     const top = (t: string, n: number) => list.filter(p => p.team === t).sort((a, b) => b.price - a.price)[n]?.k || '';
