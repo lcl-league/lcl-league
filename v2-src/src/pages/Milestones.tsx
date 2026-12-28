@@ -16,8 +16,8 @@ const what = (x: Up | Done) => x.lv && x.lv !== 'career' ? `${x.st} ${x.w}` : `c
 const STATS: [string, string][] = [['all', 'All'], ['r', 'Runs'], ['w', 'Wickets'], ['s6', 'Sixes'], ['f4', 'Fours'], ['m', 'Matches'], ['f50', 'Fifties'], ['f100', 'Hundreds'], ['w5', '5-wicket hauls'], ['potm', 'Player of the Match'], ['cw', 'Captain wins']];
 
 export default function Milestones() {
-  const { M } = useData();
-  const [sp, setSp] = useSearchParams(); const tab = (sp.get('tab') === 'done' ? 'done' : 'up') as 'up' | 'done';
+  const { M, s09 } = useData();
+  const [sp, setSp] = useSearchParams(); const tab = (['done', 'up'].includes(sp.get('tab') || '') ? sp.get('tab') : 'next') as 'next' | 'up' | 'done';
   const [d, setD] = useState<{ updated?: string; achieved: Done[]; upcoming: Up[] } | null>(null), [stat, setStat] = useState('all'), [lv, setLv] = useState('all'), [err, setErr] = useState(false);
   useEffect(() => { fetch(R + 'data/milestones.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).then(setD).catch(() => setErr(true)); }, []);
   const teamOf = useMemo(() => (raw: string) => { if (!M || !raw) return null; const n = raw.toUpperCase().replace(/GAINTS/, 'GIANTS'); return [...M.teams.values()].find((t: any) => t.name.toUpperCase().replace(/GAINTS/, 'GIANTS') === n || t.code === raw) || null; }, [M]);
@@ -29,11 +29,12 @@ export default function Milestones() {
   return <div className="space-y-5">
     <PageHead eyebrow="Admins only" title="Milestones" sub="Who is about to reach a milestone — in their career, internationally, for their country or LCL team, in a format, tournament, the LCL, this season or against one team; fifties, hundreds, five-wicket hauls, Player of the Match awards and captain wins too — and who just did (🥇 = first to get there this season) — for posters, shout-outs and commentary. Admins get a notification for every new milestone." />
     <div className="flex flex-wrap items-center gap-2">
-      <Seg label="View" value={tab} onChange={v => setSp(v === 'done' ? { tab: 'done' } : {})} options={[['up', `Upcoming (${d.upcoming.length})`], ['done', `Achieved (${d.achieved.length})`]]} />
+      <Seg label="View" value={tab} onChange={v => setSp(v === 'next' ? {} : { tab: v })} options={[['next', '📅 Next 6 matches'], ['up', `Upcoming (${d.upcoming.length})`], ['done', `Achieved (${d.achieved.length})`]]} />
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">{STATS.map(([k, l]) => <button key={k} onClick={() => setStat(k)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${stat === k ? 'border-gold bg-gold text-[#14100a]' : 'border-line text-sub'}`}>{l}</button>)}</div>
       <div className="flex w-full gap-1.5 overflow-x-auto no-scrollbar">{LEVELS.map(([k, l]) => <button key={k} onClick={() => setLv(k)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${lv === k ? 'border-gold bg-gold/15 text-gold' : 'border-line text-sub'}`}>{l}</button>)}</div>
     </div>
-    {tab === 'up' ? <div className="card divide-y divide-line/60">{up.map((x, i) => {
+    {tab === 'next' && <NextMatches s09={s09} up={up} team={team} />}
+    {tab === 'next' ? null : tab === 'up' ? <div className="card divide-y divide-line/60">{up.map((x, i) => {
       const step = x.step || (x.stat === 'r' ? 500 : 50), frac = Math.min(1, (x.v - (x.next - step)) / step);
       return <Link key={i} to={`/players/${x.s}`} className="block px-4 py-3 hover:bg-card2">
         <div className="flex items-center gap-2"><span className="text-[18px]">{ICON[x.stat]}</span><b className="truncate text-[14.5px]">{x.n}</b>{team(x.t)}
@@ -41,12 +42,38 @@ export default function Milestones() {
         <div className="mt-2 flex items-center gap-2"><div className="h-2 flex-1 overflow-hidden rounded-full bg-card2"><div className="h-full rounded-full bg-gold" style={{ width: `${Math.round(frac * 100)}%` }} /></div>
           <span className="shrink-0 text-[12px] tabular-nums text-sub">{x.v.toLocaleString()} / <b className="text-ink">{x.next.toLocaleString()}</b> {what(x)}</span></div>
       </Link>; })}{!up.length && <p className="p-4 text-[13px] text-mute">Nobody is close to a milestone right now.</p>}</div>
-      : <div className="card divide-y divide-line/60">{done.map(x => <div key={x.id} className="flex items-center gap-3 px-4 py-3">
-        <span className="text-[22px]">{ICON[x.stat]}</span>
-        <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><Link to={`/players/${x.s}`} className="truncate text-[14.5px] font-bold hover:text-gold">{x.n}</Link>{team(x.t)}</div>
-          <div className="text-[12.5px] text-sub">Reached <b className="text-gold">{x.v.toLocaleString()} {what(x)}</b>{x.first ? <span className="ml-1.5 rounded-full bg-gold px-2 py-0.5 text-[10.5px] font-extrabold text-[#14100a]">🥇 FIRST THIS SEASON</span> : null}{x.vs ? ` · ${x.vs}` : ''}</div></div>
-        <div className="shrink-0 text-right"><div className="text-[12px] text-mute">{dfmt(x.d)}</div>{x.mid && <Link to={`/matches/${encodeURIComponent(x.mid)}`} className="text-[12px] font-semibold text-gold hover:underline">Match ›</Link>}</div>
-      </div>)}{!done.length && <p className="p-4 text-[13px] text-mute">No milestones in the last 60 days.</p>}</div>}
+      : <div className="card overflow-x-auto"><table className="w-full min-w-[640px] text-left text-[13px]">
+        <thead><tr className="border-b border-line text-[11px] uppercase tracking-wide text-mute"><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5">Player</th><th className="px-3 py-2.5">Team</th><th className="px-3 py-2.5">Milestone</th><th className="px-3 py-2.5">Match</th></tr></thead>
+        <tbody className="divide-y divide-line/60">{done.map(x => <tr key={x.id} className="hover:bg-card2">
+          <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-sub">{dfmt(x.d)}</td>
+          <td className="px-3 py-2.5"><Link to={`/players/${x.s}`} className="font-bold hover:text-gold">{x.n}</Link></td>
+          <td className="px-3 py-2.5">{team(x.t)}</td>
+          <td className="px-3 py-2.5"><span className="mr-1">{ICON[x.stat]}</span><b className="text-gold">{x.v.toLocaleString()} {what(x)}</b>{x.first ? <span className="ml-1.5 whitespace-nowrap rounded-full bg-gold px-2 py-0.5 text-[10.5px] font-extrabold text-[#14100a]">🥇 FIRST THIS SEASON</span> : null}</td>
+          <td className="whitespace-nowrap px-3 py-2.5">{x.mid ? <Link to={`/matches/${encodeURIComponent(x.mid)}`} className="font-semibold text-gold hover:underline">{x.vs || 'Match'} ›</Link> : x.vs}</td>
+        </tr>)}</tbody></table>{!done.length && <p className="p-4 text-[13px] text-mute">No milestones in the last 60 days.</p>}</div>}
     <p className="text-center text-[11.5px] text-mute">Upcoming = within 60 runs, 5 wickets, 5 sixes, 6 fours or 3 matches of the next milestone at any level (every 500 runs; 50 wickets, fours, sixes and matches; 5 fifties; every hundred; 5 five-wicket hauls; 10 Player of the Match awards; 25 wins as captain — in a season every 100 runs and 10 wickets, fours and sixes), for players active in the last 45 days. Updated with each scorecard import{d.updated ? ` · ${dfmt(d.updated)}` : ''}.</p>
   </div>;
+}
+
+// the next 6 scheduled matches, each with both teams' players who are close to a milestone
+const norm = (t: string) => (t || '').toUpperCase().replace('GAINTS', 'GIANTS').trim();
+function NextMatches({ s09, up, team }: { s09: any; up: Up[]; team: (raw: string) => any }) {
+  const now = Date.now();
+  const fx = ((s09?.fixtures || []) as any[]).filter(f => f.start && f.teams_known !== false && Date.parse(f.start) > now - 4 * 36e5).sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(0, 6);
+  if (!fx.length) return <Empty title="No matches scheduled">The next fixtures appear here once they are in the schedule.</Empty>;
+  return <div className="space-y-4">{fx.map(f => <div key={f.id} className="card overflow-hidden">
+    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-card2 px-4 py-2.5"><b className="text-[14px]">{titleCase(f.a)} v {titleCase(f.b)}</b>
+      <span className="ml-auto text-[12px] text-sub">{new Date(f.start).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{f.title ? ` · ${f.title}` : ''}</span></div>
+    <div className="grid gap-px bg-line/60 sm:grid-cols-2">{[[f.a, f.b], [f.b, f.a]].map(([me, them]) => {
+      // "against a team" milestones only count when it is against today's opponent
+      const rows = up.filter(x => norm(x.t) === norm(me) && (x.lv !== 'vs' || norm(x.w || '').endsWith(norm(them))));
+      const by = new Map<string, Up[]>(); rows.forEach(x => by.set(x.k, [...(by.get(x.k) || []), x]));
+      return <div key={me} className="bg-card p-3"><div className="mb-2 flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-wide text-sub">{team(me)}<span>{titleCase(me)}</span><span className="ml-auto text-mute">{by.size} player{by.size === 1 ? '' : 's'}</span></div>
+        {[...by.values()].map(xs => <div key={xs[0].k} className="border-t border-line/50 py-2 first:border-0">
+          <Link to={`/players/${xs[0].s}`} className="text-[14px] font-bold hover:text-gold">{xs[0].n}</Link>
+          <div className="mt-1 flex flex-wrap gap-1.5">{xs.sort((a, b) => a.need - b.need).map((x, i) => <span key={i} className="rounded-lg bg-gold/10 px-2 py-1 text-[12px]">{ICON[x.stat]} <b className="text-gold">{x.need}</b> more for <b>{x.next.toLocaleString()}</b> {what(x)}</span>)}</div>
+        </div>)}
+        {!by.size && <p className="text-[12.5px] text-mute">No one close to a milestone.</p>}</div>;
+    })}</div>
+  </div>)}</div>;
 }
