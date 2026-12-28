@@ -131,6 +131,7 @@ export default function Trade() {
           {w.status === 'open' && <Btn kind="red" onClick={() => { if (confirm('Close the trade window? Requests still waiting are cancelled.')) act(() => trade.status(w.id, 'closed'), 'Window closed.'); }}>Close window</Btn>}
           {trial && <Btn kind="red" onClick={() => { if (confirm('Delete this trial and everything in it?')) act(async () => { await trade.status(w.id, 'deleted'); setWin(null); setAs(''); }, 'Trial deleted.'); }}>Delete trial</Btn>}</div>
         <AdminSetup s={s} onDone={id => setWin(id)} act={act} busy={busy} edit />
+        <AdminSetup s={s} onDone={id => { setWin(id); setAs(''); }} act={act} busy={busy} startClosed />
       </div>}
     </>}
   </div>;
@@ -159,8 +160,8 @@ function Mine({ s, nm, P, myTeam, act, as_, Btn, trial }: { s: TState; nm: (k?: 
 }
 
 // Admins: make a window (real or trial), pick the teams, captains and vice-captains. Prices come from data/trade_prices.json and are locked.
-function AdminSetup({ s, onDone, act, busy, edit }: { s: TState; onDone: (id: number) => void; act: (f: () => Promise<any>, d?: string) => void; busy: boolean; edit?: boolean }) {
-  const [list, setList] = useState<TPlayer[] | null>(null), [open, setOpen] = useState(!edit);
+function AdminSetup({ s, onDone, act, busy, edit, startClosed }: { s: TState; onDone: (id: number) => void; act: (f: () => Promise<any>, d?: string) => void; busy: boolean; edit?: boolean; startClosed?: boolean }) {
+  const [list, setList] = useState<TPlayer[] | null>(null), [open, setOpen] = useState(!edit && !startClosed);
   const w = edit ? s.win : undefined;
   const [f, setF] = useState({ name: w?.name || 'International trade window', trial: true, min: w?.min_release ?? 4, opens: w?.opens_at?.slice(0, 16) || '', closes: w?.closes_at?.slice(0, 16) || '' });
   const [caps, setCaps] = useState<Record<string, { on: boolean; c: string; v: string; a: string }>>({});
