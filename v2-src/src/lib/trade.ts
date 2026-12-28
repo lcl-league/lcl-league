@@ -6,13 +6,14 @@ export type TTeam = { team: string; captain: string | null; vc: string | null; w
 export type TPlayer = { k: string; name: string; team: string; home: string; price: number; role: string | null; info?: { m12?: number; r12?: number; w12?: number; sr12?: number | null; econ12?: number | null; last?: string } };
 export type TListing = { id: number; k: string; from_team: string; kind: 'release' | 'self'; status: 'pending' | 'listed' | 'rejected' | 'sold' | 'withdrawn'; price: number; by_key: string | null; created_at: string };
 export type TOffer = { id: number; listing: number; k: string; to_team: string; price: number; status: 'player' | 'admin' | 'approved' | 'declined' | 'expired' | 'cancelled' | 'rejected'; by_key: string | null; created_at: string; expires_at: string };
+export type TSwap = { id: number; from_team: string; to_team: string; give: string[]; gets: string[]; diff: number; status: 'captain' | 'players' | 'admin' | 'approved' | 'declined' | 'cancelled' | 'expired' | 'rejected'; by_key: string | null; created_at: string; expires_at: string; ok: Record<string, boolean> };
 export type TEvent = { id: number; kind: string; k: string | null; from_team: string | null; to_team: string | null; price: number | null; text: string; at: string };
 export type TState = { admin: boolean; me: string | null; myteam: string | null; win?: TWin; windows: { id: number; name: string; trial: boolean; status: string }[];
   teams: TTeam[]; players: TPlayer[]; listings: TListing[]; offers: TOffer[]; offerCount: Record<string, number>; events: TEvent[] };
 
 const TEST = import.meta.env.VITE_TEST_AUTH === '1';
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  if (TEST) { if (fn === 'trade_state') return (await import('./tradeFixture.json')).default as any; if (fn === 'trade_trial_admins') return {} as any; return 'Test mode: nothing saved.' as any; }
+  if (TEST) { if (fn === 'trade_state') return (await import('./tradeFixture.json')).default as any; if (fn === 'trade_trial_admins') return {} as any; if (fn === 'trade_swaps') return [] as any; return 'Test mode: nothing saved.' as any; }
   const { data, error } = await sb.rpc(fn, args);
   if (error) throw new Error(/function .* does not exist|schema cache/i.test(error.message) ? 'The trade window is not set up yet — run 47 trade window.sql in Supabase.' : friendly(error.message));
   return data as T;
@@ -27,6 +28,12 @@ export const trade = {
   answer: (id: number, yes: boolean, as: string | null) => rpc<void>('trade_answer', { p_offer: id, p_yes: yes, p_as: as }),
   trialAdmins: (win: number) => rpc<Record<string, { id: string; name: string; me: boolean }>>('trade_trial_admins', { p_win: win }).catch(() => ({} as Record<string, { id: string; name: string; me: boolean }>)),
   leavers: (win: number, n: number) => rpc<number>('admin_trade_trial_leavers', { p_win: win, p_n: n }),
+  swaps: (win: number, as: string | null) => rpc<TSwap[]>('trade_swaps', { p_win: win, p_as: as }).catch(() => [] as TSwap[]),
+  swapPropose: (win: number, give: string[], get: string[], as: string | null) => rpc<string>('trade_swap_propose', { p_win: win, p_give: give, p_get: get, p_as: as }),
+  swapCaptain: (id: number, yes: boolean, as: string | null) => rpc<void>('trade_swap_captain', { p_swap: id, p_yes: yes, p_as: as }),
+  swapPlayer: (id: number, yes: boolean, k: string | null, as: string | null) => rpc<void>('trade_swap_player', { p_swap: id, p_yes: yes, p_k: k, p_as: as }),
+  swapCancel: (id: number, as: string | null) => rpc<void>('trade_swap_cancel', { p_swap: id, p_as: as }),
+  decideSwap: (id: number, ok: boolean) => rpc<void>('admin_trade_swap', { p_swap: id, p_ok: ok }),
   save: (p: any) => rpc<number>('admin_trade_save', { p }),
   status: (win: number, s: string) => rpc<void>('admin_trade_status', { p_win: win, p_status: s }),
   decideListing: (id: number, ok: boolean) => rpc<void>('admin_trade_listing', { p_listing: id, p_ok: ok }),
