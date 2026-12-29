@@ -6,11 +6,13 @@ import { Avatar, Empty, Loading, PageHead, Section, Seg } from '../components/ui
 
 // Admin only: monthly and yearly leaderboards, Player of the Month/Year and Team of the Month/Year,
 // for each international format (T10, T20, ODI, Test) and for domestic cricket.
-type Scope = 'T10' | 'T20' | 'ODI' | 'Test' | 'Domestic';
-const SCOPES: [Scope, string][] = [['T10', 'T10'], ['T20', 'T20I'], ['ODI', 'ODI'], ['Test', 'Test'], ['Domestic', 'Domestic']];
+type Scope = 'T10' | 'T20' | 'ODI' | 'Test' | 'Intl' | 'Domestic' | 'All';
+const SCOPES: [Scope, string][] = [['T10', 'T10'], ['T20', 'T20I'], ['ODI', 'ODI'], ['Test', 'Test'], ['Intl', 'International'], ['Domestic', 'Domestic'], ['All', 'All cricket']];
+// does a match (category + format) belong to the chosen scope? International = all four formats; All = domestic + international
+const inScope = (scope: Scope, cat: string, fmt: string) => scope === 'All' ? true : scope === 'Intl' ? cat === 'International' : scope === 'Domestic' ? cat === 'Domestic' : cat === 'International' && fmt === scope;
 // team size: T10 = playing X + 3 subs; T20, ODI, Test = playing XI + 5 subs;
 // domestic = as many players as those matches were played with (LCL: 6 a side, 8 overs), + 2 subs
-const SIZE: Record<Scope, [number, number]> = { T10: [10, 3], Domestic: [6, 2], T20: [11, 5], ODI: [11, 5], Test: [11, 5] };
+const SIZE: Record<Scope, [number, number]> = { T10: [10, 3], Domestic: [6, 2], T20: [11, 5], ODI: [11, 5], Test: [11, 5], Intl: [11, 5], All: [11, 5] };
 const subsFor = (n: number): number => n >= 11 ? 5 : n >= 10 ? 3 : 2;
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -27,7 +29,7 @@ function collect(M: any, scope: Scope, inPeriod: (d: string) => boolean): Row[] 
     const o: Row = { p, m: 0, r: 0, b: 0, w: 0, balls: 0, rc: 0, potm: 0, s6: 0, f4: 0, f30: 0, f50: 0, f100: 0, w3: 0, w5: 0, hs: -1, bb: [0, 0], bat: 0, bowl: 0, pts: 0 };
     p.matches.forEach((x: any) => {
       const m = x.m; if (m.lite || !m.date || !inPeriod(m.date)) return;
-      if (scope === 'Domestic' ? m._cat !== 'Domestic' : m._cat !== 'International' || m.format !== scope) return;
+      if (!inScope(scope, m._cat, m.format)) return;
       o.m++; if (x.potm) { o.potm++; o.pts += 10; }
       x.bat.forEach(({ e }: any) => { o.r += e.r || 0; o.b += e.b || 0; o.s6 += e.s6 || 0; o.f4 += e.f4 || 0; if (e.r >= 100) o.f100++; else if (e.r >= 50) o.f50++; else if (e.r >= 30) o.f30++; if (e.r > o.hs) o.hs = e.r;
         const bp = (e.r || 0) + (e.f4 || 0) + 2 * (e.s6 || 0); o.bat += bp; o.pts += bp; });
@@ -67,7 +69,7 @@ export default function Periods() {
   const rows = useMemo(() => M && key ? collect(M, scope, d => d.startsWith(key)) : [], [M, scope, key]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {}; if (!M || !key) return c;
-    M.matches.forEach((m: any) => { if (m.lite || !m.date?.startsWith(key)) return; const k = m._cat === 'Domestic' ? 'Domestic' : m.format; c[k] = (c[k] || 0) + 1; });
+    M.matches.forEach((m: any) => { if (m.lite || !m.date?.startsWith(key)) return; const k = m._cat === 'Domestic' ? 'Domestic' : m.format; c[k] = (c[k] || 0) + 1; c.All = (c.All || 0) + 1; if (m._cat === 'International') c.Intl = (c.Intl || 0) + 1; });
     return c;
   }, [M, key]);
   // domestic team size: the usual players-per-side in this period's domestic matches (from the scorecards)
@@ -91,7 +93,7 @@ export default function Periods() {
       const cat = t.category || ms[0]._cat;
       const fm: Record<string, number> = {}; ms.forEach((m: any) => { fm[m.format] = (fm[m.format] || 0) + 1; });
       const main = Object.entries(fm).sort((a, b) => b[1] - a[1])[0][0];
-      if (scope === 'Domestic' ? cat !== 'Domestic' : cat !== 'International' || main !== scope) return;
+      if (!inScope(scope, cat, main)) return;
       let a: any = null; try { a = LCL.awards(M, t).list.find((x: any) => x.id === 'pot' && !/so far/i.test(x.name)); } catch { /* */ }
       if (!a?.p) return;
       const o = by.get(a.p) || { p: a.p, n: 0, tours: [] }; o.n++; o.tours.push(t.name); by.set(a.p, o);
@@ -110,7 +112,7 @@ export default function Periods() {
       {mode === 'month' ? <select aria-label="Month" className="select" value={key} onChange={e => setPm(e.target.value)}>{periods.months.map(k => <option key={k} value={k}>{MON[+k.slice(5, 7) - 1]} {k.slice(0, 4)}</option>)}</select>
         : <select aria-label="Year" className="select" value={key} onChange={e => setPy(e.target.value)}>{periods.years.map(k => <option key={k}>{k}</option>)}</select>}
     </div>
-    <div className="seg !flex">{SCOPES.map(([k, l]) => <button key={k} aria-pressed={scope === k} className="!flex-1" onClick={() => setScope(k)}>{l}<small className="ml-1 opacity-60">{counts[k] || 0}</small></button>)}</div>
+    <div className="seg !flex overflow-x-auto no-scrollbar">{SCOPES.map(([k, l]) => <button key={k} aria-pressed={scope === k} className="!flex-1 shrink-0 whitespace-nowrap" onClick={() => setScope(k)}>{l}<small className="ml-1 opacity-60">{counts[k] || 0}</small></button>)}</div>
     {!rows.length ? <Empty title={`No ${sn} matches in ${label}`} icon="📅">Pick another {mode} or format — the small number on each tab is how many matches were played.</Empty> : <>
       {pop && <Section title={`${sn} Player of the ${word}`} eyebrow={label}>
         <Link to={`/players/${pop.p.slug}`} className="card relative flex items-center gap-4 overflow-hidden p-5 hover:border-gold/50">
