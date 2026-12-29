@@ -85,16 +85,16 @@ function NextMatches({ s09, up, team }: { s09: any; up: Up[]; team: (raw: string
 }
 
 // "Make poster": builds a milestone poster in the poster studio (saved in My Creations) and opens it for editing
-type PosterIn = { k: string; n: string; v: number; what: string; sub: string; first?: boolean; watch?: boolean; t: string };
+type PosterIn = { k: string; n: string; v: number; what: string; sub: string; first?: boolean; watch?: boolean; head?: string; anon?: boolean; t: string };
 export function PosterBtn({ x, small }: { x: PosterIn; small?: boolean }) {
   const { M, s09, fixtures } = useData(); const nav = useNavigate(); const [busy, setBusy] = useState(false);
   const go = async () => {
     if (!M || busy) return; setBusy(true);
     try {
       const [{ buildPoster, sponsorLayers }, { renderProject, W, H }, { store, favs }, { sponsorLogosData }] = await Promise.all([import('../studio/templates'), import('../studio/model'), import('../studio/store'), import('../lib/extras')]);
-      const id = ('ms-' + x.k + '-' + x.v + '-' + x.what).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 80);
-      const meta: any = { cat: 'milestone', style: favs.get()[0] || 'broadcast', seed: 7, pp: x.k, mode: 'cut', ms: { v: x.v, what: x.what, sub: x.sub, first: x.first, watch: x.watch, team: x.t } };
-      const p: any = { id, name: `${x.n} · ${x.v.toLocaleString()} ${x.what}`, w: W, h: H, layers: [...buildPoster(M, s09, fixtures, meta), ...sponsorLayers(await sponsorLogosData('posters').catch(() => []))], meta, updated: Date.now() };
+      const id = ((x.anon ? 'htw-' + Date.now().toString(36) : 'ms-' + x.k) + '-' + x.v + '-' + x.what).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 80);
+      const meta: any = { cat: 'milestone', style: favs.get()[0] || 'broadcast', seed: 7, pp: x.anon ? '' : x.k, mode: 'cut', ms: { v: x.v, what: x.what, sub: x.sub, first: x.first, watch: x.watch, head: x.head, anon: x.anon, team: x.anon ? '' : x.t } };
+      const p: any = { id, name: `${x.anon ? 'History to Watch' : x.n} · ${x.v.toLocaleString()} ${x.what}`, w: W, h: H, layers: [...buildPoster(M, s09, fixtures, meta), ...sponsorLayers(await sponsorLogosData('posters').catch(() => []))], meta, updated: Date.now() };
       p.thumb = await renderProject(p, .28, 'image/jpeg', .8); await store.put(p);
       nav('/studio/' + id);
     } catch { setBusy(false); alert('Could not make the poster. Please try again.'); }

@@ -152,6 +152,7 @@ def main():
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'players_json.mjs')], check=False)   # player list for profile links
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'milestones_json.mjs')], check=False)  # admin milestones + alerts
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'trade_prices.mjs')], check=False)  # international trade prices
+    subprocess.run(['node', os.path.join(ROOT, 'tools', 'legacy_json.mjs')], check=False)  # Legacy Hub: speed rankings, records, history
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'rankings_top.mjs')], check=False)     # ranking #1s + admin alerts
     json.dump(st, open(STATE, 'w'), indent=1, ensure_ascii=False)
     print('CHANGED')

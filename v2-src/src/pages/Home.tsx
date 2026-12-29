@@ -1,3 +1,4 @@
+import { LegacyHomeCard } from '../components/LegacyBits';
 import { LinkProfileCard } from '../components/Growth';
 import { LiveHomeCard } from '../components/LiveMode';
 import { WhatsNewCard } from './Guide';
@@ -204,6 +205,7 @@ export default function Home() {
       </Section>
 
       {/* bottom */}
+      <LegacyHomeCard />
       <div className="grid gap-6 lg:grid-cols-2">
         {isAdmin && <Section title="Player milestones" eyebrow="Latest feats" action={<More to="/records" />}>
           <div className="card divide-y divide-line/70">{feats.map((x: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(x.m.id)}`} className="flex items-center gap-3 p-3 hover:bg-card2">

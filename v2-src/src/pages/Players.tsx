@@ -1,3 +1,4 @@
+import { PlayerLegacy } from '../components/LegacyBits';
 import { PlayerShowcase } from '../components/Showcase';
 import { DismissalCard } from '../components/Week';
 import { StumpsCheck } from '../components/StumpsCheck';
@@ -225,6 +226,7 @@ export function PlayerProfile() {
       ]} empty="No tournament scorecards yet." />}
       {tab === 'achievements' && <div className="grid gap-4 lg:grid-cols-2">
         <PlayerCabinet p={p} C={data.cab} />
+        <PlayerLegacy k={p.key} />
         {isAdmin && <Section title="Milestones" eyebrow="Admins only"><div className="card divide-y divide-line/70">
           {data.miles.filter((x: any) => x.scope.kind === 'career').map((x: any, i: number) => <div key={i} className="px-4 py-3"><div className="flex justify-between text-[13.5px]"><b>{x.title}</b><span className="tabular-nums">{n0(x.value)} <span className="text-mute">/ {n0(x.next)}</span></span></div><div className="mt-1.5 h-1.5 rounded-full bg-card2"><div className="h-1.5 rounded-full bg-gold" style={{ width: `${Math.min(100, (x.value - x.reached) / (x.next - x.reached) * 100)}%` }} /></div><div className="mt-1 text-[11.5px] text-mute">{n0(x.need)} more to reach {n0(x.next)}</div></div>)}
         </div></Section>}
