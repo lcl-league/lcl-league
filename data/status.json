@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28T05:42:51.000Z",
+ "updated": "2026-12-29T04:57:30.000Z",
  "fixtures": [
   {
    "id": "s-2026-11-05-indiaa-irelandd",
@@ -1658,6 +1658,24 @@
     "PUNJAB KINGS",
     "DELHI CAPITALS"
    ]
+  },
+  {
+   "id": "krer5636",
+   "date": "2026-12-28T21:22",
+   "tournament": "LCL S09",
+   "teams": [
+    "KOLKATA KNIGHT RIDERS",
+    "MUMBAI INDIANS"
+   ]
+  },
+  {
+   "id": "shve9737",
+   "date": "2026-12-28T21:30",
+   "tournament": "LCL S09",
+   "teams": [
+    "LUCKNOW SUPER GAINTS",
+    "GUJARAT TITANS"
+   ]
   }
  ],
  "home": {
@@ -1668,10 +1686,10 @@
    {
     "name": "Gujarat Titans",
     "code": "GT",
-    "p": 11,
+    "p": 12,
     "w": 9,
     "pts": 18,
-    "nrr": 3.67
+    "nrr": 3.193
    },
    {
     "name": "Delhi Capitals",
@@ -1682,20 +1700,20 @@
     "nrr": 3.564
    },
    {
-    "name": "Mumbai Indians",
-    "code": "MI",
-    "p": 10,
-    "w": 7,
-    "pts": 14,
-    "nrr": 3.749
-   },
-   {
     "name": "Lucknow Super Giants",
     "code": "LSG",
-    "p": 10,
+    "p": 11,
+    "w": 8,
+    "pts": 16,
+    "nrr": 0.773
+   },
+   {
+    "name": "Mumbai Indians",
+    "code": "MI",
+    "p": 11,
     "w": 7,
     "pts": 14,
-    "nrr": 0.798
+    "nrr": 3.042
    },
    {
     "name": "Sunrisers Hyderabad",
@@ -1714,20 +1732,20 @@
     "nrr": -0.724
    },
    {
+    "name": "Kolkata Knight Riders",
+    "code": "KKR",
+    "p": 12,
+    "w": 4,
+    "pts": 8,
+    "nrr": -1.678
+   },
+   {
     "name": "Punjab Kings",
     "code": "PK",
     "p": 10,
     "w": 3,
     "pts": 6,
     "nrr": -1.374
-   },
-   {
-    "name": "Kolkata Knight Riders",
-    "code": "KKR",
-    "p": 11,
-    "w": 3,
-    "pts": 6,
-    "nrr": -2.104
    },
    {
     "name": "Chennai Super Kings",
