@@ -74,6 +74,7 @@ export function TeamProfile() {
         </div>
       </section>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><Stat label="Played" value={d.r.p} /><Stat label="Won" value={d.r.w} accent /><Stat label="Lost" value={d.r.l} /><Stat label="Win %" value={`${Math.round(d.r.pct * 100)}%`} /></div>
+      {t.category === 'International' && <Link to={`/international-years?team=${encodeURIComponent(t.name)}`} className="block rounded-xl border border-gold/40 bg-gold/5 px-4 py-2.5 text-[13.5px] font-semibold text-gold">📅 {t.name} year by year — T10, T20I, ODI & Test →</Link>}
       <div className="seg w-full">{([['overview', 'Overview'], ['squad', 'Squad'], ['fixtures', `Fixtures${up.length ? ` (${up.length})` : ''}`], ['results', 'Results'], ['stats', 'Statistics'], ['records', 'Records'], ['history', 'History']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
 
       {tab === 'overview' && <div className="grid gap-4 lg:grid-cols-[1fr_340px]">

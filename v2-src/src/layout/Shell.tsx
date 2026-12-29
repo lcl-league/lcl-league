@@ -29,7 +29,7 @@ import { photoOf, useData } from '../lib/data';
 
 export const NAV: [string, string, any][] = [
   ['/', 'Home', Home], ['/matches', 'Matches', CalendarDays], ['/calendar', 'Calendar', CalendarRange], ['/umpires', 'Umpire duties', Gavel], ['/tournaments', 'Tournaments', Trophy],
-  ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/stats', 'Statistics', BarChart3],
+  ['/teams', 'Teams', Shield], ['/players', 'Players', Users], ['/rankings', 'Rankings', Medal], ['/international-years', 'International year by year', CalendarRange], ['/stats', 'Statistics', BarChart3],
   ['/records', 'Records', Activity], ['/grounds', 'Grounds', MapPin], ['/hall-of-fame', 'Hall of Fame', Landmark], ['/news', 'News', Newspaper], ['/week', 'Weekly Roundup', CalendarCheck], ['/season-guide', 'Season guide', BookOpen], ['/finale', 'Season Finale', Trophy], ['/awards', 'Awards Race', Award], ['/compare', 'Head to Head', Swords], ['/auction-center', 'Auction Center', Gavel], ['/auction', 'Auction recap', Gavel], ['/rules', 'Rule Book', ScrollText], ['/family', 'Family Corner', HeartHandshake], ['/studio', 'Creative Studio', Wand2]
 ];
 const GAMES: [string, string, any][] = [['/today', 'Match Day', CalendarCheck], ['/my-team', 'My Team', UsersRound], ['/fantasy?tab=gold', 'Gold & Rewards', Coins], ['/spend', 'Gold shop', ShoppingBag], ['/fantasy', 'Match Fantasy', Star], ['/play', 'Predictions', Target], ['/play?tab=board', 'Leaderboard', Trophy], ['/leagues', 'Mini-leagues', Users], ['/top4', 'Top 4 Pick', ListOrdered], ['/playoff-picks', 'Playoff picks', Trophy], ['/quiz', 'Quiz', Brain]];
