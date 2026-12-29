@@ -137,6 +137,14 @@ export const api = {
   async setPassword(password: string) { ok(await sb.auth.updateUser({ password })); },
   async changePassword(cur: string, next: string) {
     const s = await this.session(); if (!s) throw new Error('Please sign in again.');
+    // the server checks the current password (supabase/change_password.sql, 59)
+    const r = await sb.rpc('change_my_password', { p_current: cur, p_new: next });
+    if (!r.error) {
+      if (r.data === 'wrong') throw new Error('Your current password is not correct.');
+      if (r.data === 'locked') throw new Error('Too many wrong tries. Please wait 15 minutes and try again.');
+      if (r.data === 'ok') return;
+    } else if (!/function .* does not exist|schema cache/i.test(r.error.message)) throw new Error(friendly(r.error.message.replace(/^.*?:\s*/, '')));
+    // older server without that function: check on this device
     const { error } = await sb.auth.signInWithPassword({ email: s.user.email || '', password: cur });
     if (error) throw new Error('Your current password is not correct.');
     ok(await sb.auth.updateUser({ password: next }));
