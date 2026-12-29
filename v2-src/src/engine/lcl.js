@@ -1119,6 +1119,15 @@ const LCL = (() => {
       push('dom', 'dom', 'Domestic', dom, 'stumps');
       [...comps.entries()].forEach(([nm, s]) => push('comp:' + nm, 'comp', nm, s, 'stumps', { parent: 'dom' }));
     }
+    // no STUMPS career card for this player: Career, International, each format and Domestic come from his scorecards
+    if (!(p.fmt && Object.keys(p.fmt).length)) {
+      const all = p.matches.filter(x => !x.m.lite);
+      push('career', 'career', 'Career', fromMatches(all), 'scorecards');
+      push('intl', 'intl', 'International', fromMatches(all.filter(x => x.m._cat === 'International')), 'scorecards');
+      [...new Set(all.filter(x => x.m._cat === 'International').map(x => x.m.format))].sort((a, b) => (INTL_ORDER.indexOf(a) + 1 || 99) - (INTL_ORDER.indexOf(b) + 1 || 99))
+        .forEach(fm => push('fmt:' + fm, 'fmt', FMT_NAME(fm), fromMatches(all.filter(x => x.m._cat === 'International' && x.m.format === fm)), 'scorecards', { parent: 'intl' }));
+      push('dom', 'dom', 'Domestic', fromMatches(all.filter(x => x.m._cat === 'Domestic')), 'scorecards');
+    }
     // scorecard-based levels
     const sc = p.matches.filter(x => !x.m.lite);
     const groups = (filt, key) => { const g = new Map(); sc.filter(filt).forEach(x => { const k = key(x); if (k == null) return; g.set(k, (g.get(k) || []).concat([x])); }); return g; };
