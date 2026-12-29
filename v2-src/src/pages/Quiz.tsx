@@ -1,3 +1,4 @@
+import QuizWatch from '../components/QuizWatch';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -56,14 +57,16 @@ export default function Quiz() {
     quizPublic.period(d0, far).then(setNight); quizPublic.period(m0, far).then(setMonth); }, [play]);
   useEffect(() => { if (!night.length && month.length) setBt('month'); }, [night.length, month.length]);
   // practice: real questions from finished quizzes, on this phone only — no points, no Gold
-  const [practice, setPractice] = useState<Adapter | null>(null), [pBusy, setPBusy] = useState(false);
+  const [practice, setPractice] = useState<Adapter | null>(null), [pBusy, setPBusy] = useState(false), [watch, setWatch] = useState(false);
   const startPractice = async () => { setPBusy(true); try { const qs = await quizPublic.practice(10); if (qs.length >= 3) setPractice(demoAdapter(qs, profile?.full_name || 'You', 5000, 'Practice — LCL Quiz')); } finally { setPBusy(false); } };
   const photoFor = (name: string, player: string | null) => { if (!M || !player) return null; const p = P(M, player); return p ? photoOf(M, p) : null; };
   const who = `${profile?.full_name || 'LCL member'} · ${String(profile?.mobile || '').slice(-4)}`;
   // admins: a demo with real LCL questions and sample cricket questions, on this phone only
   const demo = useMemo(() => sp.get('demo') === '1' && isAdmin && M ? demoAdapter([...makeLclQuestions(M, s09, [], 4).map(q => ({ ...q, session: 1 })), ...DEMO_CRICKET], profile?.full_name || 'You') : null, [sp, isAdmin, M]);
   if (practice) return <QuizGame a={practice} who={who} photoFor={photoFor} onExit={() => setPractice(null)} />;
+  if (demo && sp.get('watch') === '1') return <QuizWatch a={demo} onExit={() => setSp({})} />;   // admins: preview the watch view
   if (demo) return <QuizGame a={demo} who={who} photoFor={photoFor} onExit={() => setSp({})} />;
+  if (a && watch && session) return <QuizWatch a={a} onExit={() => setWatch(false)} />;
   if (a && play) return <QuizGame a={a} who={who} photoFor={photoFor} onExit={() => { setPlay(false); loadQuiz().then(setA); }} />;
 
   const st = !session ? 'out' : !ready ? 'wait' : link?.status === 'approved' || isAdmin ? 'ok' : link?.status === 'pending' ? 'pending' : 'none';
@@ -89,6 +92,9 @@ export default function Quiz() {
         : en && !en.entered ? (en.open ? <div><button className="btn-gold h-12 px-8 text-[16px]" disabled={!!enBusy} onClick={enter}>{!en.champion && en.pass_end && new Date(ev.at ?? ev.starts).toISOString().slice(0, 10) <= en.pass_end ? 'Enter with my quiz pass' : `Pay ${en.fee} Gold & enter`}</button>{en.coins != null && <p className="mt-1.5 text-[12.5px] text-mute">You have {en.coins} Gold</p>}</div> : <p className="text-[13.5px] text-sub">Entry for this quiz is closed.</p>)
         : live ? <button className="btn-gold h-12 px-8 text-[16px]" onClick={() => { try { document.documentElement.requestFullscreen?.(); } catch { /* */ } setPlay(true); }}>Join the quiz</button>
         : <p className="text-[13.5px] text-sub">{en?.entered ? <>✅ You are in. </> : ''}The <b className="text-ink">Join</b> button appears 10 minutes before the start.</p>}</div>
+      {ev && now >= ev.starts - 60e3 && !over && (st !== 'ok' || (en && !en.entered)) && <div className="mt-3">{session
+        ? <button className="btn-ghost h-11 px-6" onClick={() => setWatch(true)}>👀 Watch live — leaderboard & answers</button>
+        : <Link to="/account" className="text-[13px] font-semibold text-gold underline">Sign in to watch live</Link>}</div>}
       {enMsg && <p className={`mt-2 text-[13px] ${enMsg.bad ? 'text-red' : 'text-pitch'}`}>{enMsg.t}</p>}
       {en && st === 'ok' && <div className="mt-5 border-t border-line pt-4"><div className="eyebrow">🎟️ Quiz pass — every daily quiz, no need to pay each time</div>
         {en.pass_end && <p className="mt-1 text-[13px] font-semibold text-pitch">Your pass is valid until {new Date(en.pass_end + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.</p>}
