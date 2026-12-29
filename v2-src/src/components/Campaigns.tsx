@@ -1,3 +1,4 @@
+import { busyPage } from '../lib/popups';
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
@@ -33,7 +34,7 @@ export default function Campaigns() {
     if (!session || !list.length || sessionStorage.getItem('lcl.cp.shown') || ADMIN_PAGES.test(location.hash.replace(/^#/, '').split('?')[0])) return;
     const c = list.find(x => x.popup && !seen(x) && !legacySeen(x)); if (!c) return;
     let t = 0;
-    const tryOpen = () => { if (document.querySelector('[role="dialog"][aria-modal="true"]')) { t = window.setTimeout(tryOpen, 2000); return; } sessionStorage.setItem('lcl.cp.shown', '1'); mark(c); setOpen(c); community.hit(c.id, 'view'); };
+    const tryOpen = () => { if (busyPage() || document.querySelector('[role="dialog"][aria-modal="true"]')) { t = window.setTimeout(tryOpen, 2000); return; } sessionStorage.setItem('lcl.cp.shown', '1'); mark(c); setOpen(c); community.hit(c.id, 'view'); };
     t = window.setTimeout(tryOpen, 3000);
     return () => clearTimeout(t);
   }, [session, list]);

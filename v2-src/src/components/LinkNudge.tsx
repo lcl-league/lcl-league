@@ -1,3 +1,4 @@
+import { busyPage } from '../lib/popups';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -20,7 +21,7 @@ export default function LinkNudge() {
     const lp = (profile as any)?.lcl_player; if (lp === false || lp === null) return;   // a fan, or the sign-in question (PlayerGate) handles it
     try { if (localStorage.getItem(kNo) || localStorage.getItem(kDay) === today()) return; } catch { return; }
     let t = 0;
-    const tryOpen = () => { if (document.querySelector('[role="dialog"][aria-modal="true"]')) { t = window.setTimeout(tryOpen, 2500); return; } try { localStorage.setItem(kDay, today()); } catch { /* */ } setOpen(true); };
+    const tryOpen = () => { if (busyPage() || document.querySelector('[role="dialog"][aria-modal="true"]')) { t = window.setTimeout(tryOpen, 2500); return; } try { localStorage.setItem(kDay, today()); } catch { /* */ } setOpen(true); };
     t = window.setTimeout(tryOpen, 2500);
     return () => clearTimeout(t);
   }, [uid, ready, link, (profile as any)?.lcl_player]);

@@ -1,3 +1,4 @@
+import MatchMilestones from '../components/MatchMilestones';
 import { PeriodPick, inPeriod } from '../components/PeriodPick';
 import { Suspense, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -143,6 +144,7 @@ export function MatchDetail() {
             </div>
           </div>)}
           {hats.map((h: any, i: number) => <div key={i} className="card card-pad border-gold/40 bg-gold/10 text-[14px]"><b className="text-gold">Hat-trick!</b> <PlayerLink p={h.p} name={h.name} /> took {h.victims.join(', ')} with consecutive deliveries.</div>)}
+          <MatchMilestones mid={m.id} />
         </div>
         <div className="space-y-4">
           <div className="card card-pad text-center">

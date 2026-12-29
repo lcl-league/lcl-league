@@ -1,3 +1,4 @@
+import { busyPage } from '../lib/popups';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShieldAlert, X } from 'lucide-react';
@@ -24,7 +25,7 @@ export function AdminPending() {
       setL(r);
       let seen = '', snooze = 0; try { seen = localStorage.getItem(K) || ''; snooze = +(localStorage.getItem(SNOOZE) || 0); } catch { /* */ }
       // pop up for anything new, or again after a 2-hour snooze if it's still waiting
-      if (r.length && (sig(r) !== seen || Date.now() > snooze)) setPop(true);
+      if (r.length && (sig(r) !== seen || Date.now() > snooze) && !busyPage()) setPop(true);
     } finally { busy.current = false; }
   };
   useEffect(() => {
