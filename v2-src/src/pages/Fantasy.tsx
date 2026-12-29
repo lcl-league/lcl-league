@@ -114,7 +114,7 @@ function Builder({ M, G, m, mine, feed, onSaved, back, code }: { M: Model; G: Ga
     <div className="flex flex-wrap items-center gap-1.5">{teamTabs.map(n => <button key={n} onClick={() => setNo(n)} className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${n === no ? 'border-gold bg-gold text-[#14100a]' : 'border-line bg-card2 text-sub'}`}>Team {n}{nos.includes(n) ? '' : ' · new'}</button>)}
       {nos.length < 4 && nos.includes(no) && <button onClick={() => setNo([1, 2, 3, 4].find(x => !nos.includes(x))!)} className="flex items-center gap-1 rounded-full border border-dashed border-line px-3 py-1.5 text-[12.5px] text-sub"><Plus size={13} /> New team</button>}
       {saved && nos.length > 1 && <button onClick={del} disabled={busy} className="ml-auto flex items-center gap-1 text-[12px] text-red"><Trash2 size={13} /> Delete</button>}</div>
-    <div className="sticky top-[64px] z-20 card flex items-center gap-3 p-3 shadow-card">
+    <div className="sticky top-[calc(64px+var(--sat))] z-20 card flex items-center gap-3 p-3 shadow-card">
       <span className="score text-[26px] leading-none">{all.length}<small className="text-[14px] text-mute">/{S.R.total}</small></span>
       <span className={`min-w-0 flex-1 text-[12.5px] leading-tight ${msg?.bad ? 'text-red' : S.hint ? 'font-semibold text-gold' : 'text-sub'}`}>{msg?.t || S.hint || `C: ${pname(ix, d.c)} · VC: ${pname(ix, d.vc)}`}</span>
       <button className="btn-gold btn-sm shrink-0" disabled={!S.ready || !dirty || busy} onClick={save}>{busy ? 'Saving…' : saved ? (dirty ? 'Update' : 'Saved ✓') : 'Save team'}</button>

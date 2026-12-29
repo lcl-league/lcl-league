@@ -407,7 +407,7 @@ export default function AuctionRoom() {
     {a.announcement && <div className="rounded-xl border border-blue/40 bg-blue/10 p-3 text-[14px]"><b className="text-blue">📢 Admin: </b>{a.announcement}</div>}</>;
 
   const showPurse = a.status === 'live' && (purse || ((!s.lot || !['live', 'rtm'].includes(s.lot.status)) && !(a.lot_closed_at && serverNow - Date.parse(a.lot_closed_at) < 10000)));
-  if (tv) return createPortal(<div className="fixed inset-0 z-[120] overflow-y-auto bg-[#050b18] p-8 text-ink">
+  if (tv) return createPortal(<div className="fixed inset-0 z-[120] overflow-y-auto bg-[#050b18] p-8 pt-[calc(var(--sat)+2rem)] text-ink">
     <div className="flex items-center gap-4"><img src={R + "data/brand/lcl-icon.png"} alt="" className="h-16 w-16" /><div className="flex-1"><div className="text-[18px] font-bold uppercase tracking-[.3em] text-gold">LCL Auction</div><div className="font-disp text-[44px] font-extrabold uppercase leading-none">{a.name}</div></div>
       {langBtn}<button className={`btn-ghost ${voice ? 'text-gold' : ''}`} onClick={() => { const v = !voice; setVoice(v); if (v) { if (lang === 'ml' && !hasMlVoice()) alert('This device has no Malayalam voice, so the auctioneer will speak Malayalam with an English voice (or you can switch to EN).'); say(lang === 'ml' ? 'ലേലക്കാരന്റെ ശബ്ദം ഓൺ.' : 'Auctioneer voice on.'); } else try { speechSynthesis.cancel(); } catch { /* */ } }}>{voice ? <Mic size={18} /> : <MicOff size={18} />} Auctioneer voice</button>
       <button className={`btn-ghost ${purse ? 'text-gold' : ''}`} onClick={() => setPurse(!purse)} title="Show the purse board all the time (it also shows by itself between players)">💰 Purse board</button><button className="btn-ghost" onClick={() => document.documentElement.requestFullscreen?.()}><Maximize size={18} /> Full screen</button><button className="btn-ghost" onClick={() => setSp({})}>Exit TV</button></div>
@@ -435,6 +435,6 @@ export default function AuctionRoom() {
     {tab === 'admin' && admin && <AuctionAdmin id={id} s={s} take={take} reload={reload} lots={lots} />}
     {captain && tab === 'live' && a.status !== 'completed' && <CaptainPanel s={s} id={id} take={take} targets={mine.targets} />}
     <Result s={s} M={M} /><SetIntro s={s} />
-    {toast && createPortal(<div className="fixed inset-x-0 top-20 z-[132] mx-auto w-fit rounded-full border border-gold bg-[#0b1328] px-5 py-2.5 text-[14px] font-bold text-gold shadow-xl">{toast}</div>, document.body)}
+    {toast && createPortal(<div className="fixed inset-x-0 top-[calc(80px+var(--sat))] z-[132] mx-auto w-fit rounded-full border border-gold bg-[#0b1328] px-5 py-2.5 text-[14px] font-bold text-gold shadow-xl">{toast}</div>, document.body)}
   </div>;
 }

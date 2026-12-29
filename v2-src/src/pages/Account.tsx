@@ -341,7 +341,7 @@ export function Admin() {
         <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Scorecards awaited</div><div className={`score text-[34px] ${awaiting.length ? 'text-gold' : ''}`}>{awaiting.length}</div></div>
         {ov?.totals && <div className="card card-pad"><div className="text-[11px] font-bold uppercase tracking-wider text-mute">Alerts pushed</div><div className="score text-[34px]">{ov.totals.pushed}</div></div>}
       </div>
-      <div className="seg sticky top-[68px] z-30 w-full !flex overflow-x-auto no-scrollbar">{ATABS.map(([k, l]) => <button key={k} aria-pressed={atab === k} className="!flex-1 whitespace-nowrap" onClick={() => setAtab(k)}>{l}</button>)}</div>
+      <div className="seg sticky top-[calc(68px+var(--sat))] z-30 w-full !flex overflow-x-auto no-scrollbar">{ATABS.map(([k, l]) => <button key={k} aria-pressed={atab === k} className="!flex-1 whitespace-nowrap" onClick={() => setAtab(k)}>{l}</button>)}</div>
       <div className={atab === 'today' ? 'space-y-5' : 'hidden'}>
       <div id="a-shared" className="scroll-mt-24">
         <SharedScorecard />

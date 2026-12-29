@@ -130,7 +130,7 @@ export default function Shell() {
       <PushNudge />
       <LinkNudge />
       {/* top bar */}
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
+      <header className="pt-safe sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-3 sm:px-5">
           <button className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={21} /></button>
           <Link to="/" className="flex items-center gap-2.5 mr-auto">
@@ -163,7 +163,7 @@ export default function Shell() {
       {menu && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMenu(false)} />
-          <div className="absolute inset-y-0 left-0 w-[84%] max-w-[320px] overflow-y-auto bg-bg p-3 shadow-glass page-enter">
+          <div className="absolute inset-y-0 left-0 w-[84%] max-w-[320px] overflow-y-auto bg-bg p-3 pt-[calc(var(--sat)+0.75rem)] shadow-glass page-enter">
             <div className="mb-2 flex items-center justify-between px-1">
               <div className="flex items-center gap-2.5"><Avatar src={photo} name={profile?.full_name || 'You'} size={40} /><div className="leading-tight"><div className="font-semibold">{profile?.full_name || 'LCL fan'}</div><div className="text-[12px] text-mute">{isAdmin ? ((profile as any)?.head_admin ? 'Head admin' : 'Administrator') : 'Member'}{me ? ` · ${me.name}` : ''}</div></div></div>
               <button className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" onClick={() => setMenu(false)} aria-label="Close menu"><X size={20} /></button>

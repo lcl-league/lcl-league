@@ -453,7 +453,7 @@ function RoomTabs({ tab, setTab, s, cap, adm }: any) {
   T.push(['ump', '🧑‍⚖️ Umpire']);
   if (x.test && !['scheduled', 'toss', 'xi'].includes(x.status)) T.push(['teams', '👥 Teams']);
   T.push(['rules', '📘 Rules']);
-  return <div className="no-scrollbar sticky top-[60px] z-20 -mx-3 flex gap-1 overflow-x-auto bg-bg/95 px-3 py-1.5 backdrop-blur">{T.map(([k, l]) =>
+  return <div className="no-scrollbar sticky top-[calc(60px+var(--sat))] z-20 -mx-3 flex gap-1 overflow-x-auto bg-bg/95 px-3 py-1.5 backdrop-blur">{T.map(([k, l]) =>
     <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${tab === k ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>{tr(l)}</button>)}</div>;
 }
 function QuickBar({ s, id, act, busy, cap, setTab }: any) {
@@ -503,7 +503,7 @@ function TurnBar({ s, cap, nm, left }: any) {
     const io = new IntersectionObserver(([e]) => setSeen(e.intersectionRatio >= 0.4), { rootMargin: '-80px 0px 0px 0px', threshold: [0, 0.2, 0.4, 0.6, 1] }); io.observe(el); return () => io.disconnect(); }, []);
   if (!what || seen) return null;
   return createPortal(<button onClick={() => document.getElementById('mr-act')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-    className="fixed inset-x-3 top-[68px] z-40 mx-auto flex max-w-[560px] items-center justify-between gap-2 rounded-2xl bg-gold px-4 py-2.5 text-left text-deep shadow-xl">
+    className="fixed inset-x-3 top-[calc(68px+var(--sat))] z-40 mx-auto flex max-w-[560px] items-center justify-between gap-2 rounded-2xl bg-gold px-4 py-2.5 text-left text-deep shadow-xl">
     <b className="text-[14px]">🎯 {isMl() ? 'നിങ്ങളുടെ ഊഴം' : 'Your turn'}: {what} ↑</b>{x.status === 'live' && <span className="score text-[18px]">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}</button>, document.body);   // on <body>: the page's animated wrapper would break position:fixed
 }
 // report a problem: everyone can write, the admins (umpires) read and decide

@@ -19,7 +19,7 @@ export default function NotifBell({ unread }: { unread: number }) {
     <button onClick={() => setOpen(!open)} aria-expanded={open} className="relative grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
       <Bell size={20} />{unread > 0 && <span className="absolute right-1 top-1 grid min-w-[18px] h-[18px] place-items-center rounded-full bg-red px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
     </button>
-    {open && <div className="fixed inset-x-2 top-[62px] z-[60] overflow-hidden rounded-2xl border border-line bg-card shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[360px]">
+    {open && <div className="fixed inset-x-2 top-[calc(62px+var(--sat))] z-[60] overflow-hidden rounded-2xl border border-line bg-card shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[360px]">
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
         <b className="text-[14px]">Notifications{unread ? ` · ${unread} unread` : ''}</b>
         <button className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-gold hover:bg-card2 disabled:opacity-50" disabled={busy || !(list || []).some(n => !n.read) && !unread} onClick={allRead}><CheckCheck size={16} />Mark all read</button>

@@ -35,7 +35,7 @@ export default function MatchPhotos({ match }: { match: string }) {
           {U[p.path] ? <img src={U[p.path]} alt={p.caption || `Match photo ${i + 1}`} loading="lazy" className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.03]" /> : <div className="aspect-[4/3] w-full" />}
           {p.caption && <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-[11.5px] text-white">{p.caption}</span>}
         </button>)}</div>}
-    {cur && createPortal(<div className="fixed inset-0 z-[90] flex flex-col bg-black/95" onClick={() => setOpen(null)}>
+    {cur && createPortal(<div className="pt-safe fixed inset-0 z-[90] flex flex-col bg-black/95" onClick={() => setOpen(null)}>
       <div className="flex items-center justify-between p-3 text-white" onClick={e => e.stopPropagation()}>
         <span className="text-[13px] text-white/70">{(open ?? 0) + 1} / {L!.length}</span>
         <div className="flex gap-2">

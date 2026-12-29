@@ -219,7 +219,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
       {err && <p className="mt-2 text-center text-[12px] text-red">{err}</p>}
     </div>;
   }
-  return createPortal(<div className="quiz-shield fixed inset-0 z-[95] flex flex-col bg-bg text-ink" onContextMenu={block} onCopy={block} onCut={block} onDragStart={block}>
+  return createPortal(<div className="quiz-shield pt-safe fixed inset-0 z-[95] flex flex-col bg-bg text-ink" onContextMenu={block} onCopy={block} onCut={block} onDragStart={block}>
     <div className="flex items-center gap-3 border-b border-line px-4 py-3">
       <span className="text-[20px]">🧠</span><b className="min-w-0 flex-1 truncate">{a.ev.title}</b>
       {lv && phase.k !== 'final' && <span className="rounded-full bg-pitch/15 px-2.5 py-0.5 text-[12px] font-bold text-pitch" title="Players online now">👥 {lv.online}</span>}

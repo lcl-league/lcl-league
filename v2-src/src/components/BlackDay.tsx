@@ -5,7 +5,7 @@ import { BLACK_DAY, isBlackDay } from '../lib/memorial';
 export function BlackDayScreen({ admin }: { admin: boolean }) {
   const [, force] = useState(0);
   const years = new Date().getFullYear() - BLACK_DAY.since;
-  return <div className="fixed inset-0 z-[100] grid place-items-center overflow-auto bg-black px-6 py-10 text-center text-white">
+  return <div className="fixed inset-0 z-[100] grid place-items-center overflow-auto bg-black px-6 py-10 pt-[calc(var(--sat)+2.5rem)] text-center text-white">
     <div className="max-w-md">
       <div className="text-[64px] leading-none">🕯️</div>
       <div className="mt-6 text-[13px] font-bold uppercase tracking-[.3em] text-white/50">22 August · LCL Black Day</div>

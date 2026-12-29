@@ -30,7 +30,7 @@ export default function Arena() {
     <div className="flex items-end justify-between gap-3"><div className="min-w-0"><h1 className="text-[24px] font-black leading-tight">🔥 {t('Challenge Arena')}</h1>
       <p className="text-[12.5px] text-mute">Predict real S09 matches against other members. Just for fun — no money.</p></div>
       <button onClick={() => go('rules')} className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold ${tab === 'rules' ? 'bg-gold text-deep' : 'bg-card2 text-sub'}`}>❓ How it works</button></div>
-    <div className="sticky top-[64px] z-20 -mx-3 bg-bg/95 px-3 py-1 backdrop-blur"><div className="grid grid-cols-5 gap-1 rounded-2xl bg-card2 p-1">{TABS.map(([k, ic, l]) => <button key={k} onClick={() => go(k)}
+    <div className="sticky top-[calc(64px+var(--sat))] z-20 -mx-3 bg-bg/95 px-3 py-1 backdrop-blur"><div className="grid grid-cols-5 gap-1 rounded-2xl bg-card2 p-1">{TABS.map(([k, ic, l]) => <button key={k} onClick={() => go(k)}
       className={`flex flex-col items-center rounded-xl py-1.5 text-[11px] font-semibold leading-tight ${tab === k ? 'bg-gold text-deep' : k === 'create' ? 'text-gold' : 'text-sub'}`}><span className="text-[18px]">{ic}</span>{t(l)}</button>)}</div></div>
     {tab === 'feed' && <Tour go={go} />}
     {tab === 'chat' && <ChatTab />}

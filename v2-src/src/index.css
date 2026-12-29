@@ -62,6 +62,8 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 
 /* navy hero backdrops */
 .hero-navy { background: radial-gradient(1200px 400px at 80% -10%, rgb(37 99 235 / .35), transparent 60%), radial-gradient(700px 300px at 0% 120%, rgb(245 185 66 / .18), transparent 60%), linear-gradient(135deg, #071426 0%, #0b1f3f 55%, #0b1220 100%); color: #fff; }
+:root { --sat: env(safe-area-inset-top, 0px); }   /* iPhone notch / status bar when opened from the home screen */
+.pt-safe { padding-top: var(--sat); }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 
 /* rule book content (HTML from data/rules.json) */
