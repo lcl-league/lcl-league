@@ -15,6 +15,7 @@ import { LiveBar, LiveGate } from '../components/LiveMode';
 import { MaintGate } from '../components/Maintenance';
 import { useArenaCan } from '../lib/arena';
 import LinkNudge from '../components/LinkNudge';
+import PlayerGate from '../components/PlayerGate';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { R } from '../lib/root';
 import FirstLoad from '../components/FirstLoad';
@@ -127,6 +128,7 @@ export default function Shell() {
       <AdminPending />
       <PushNudge />
       <LinkNudge />
+      <PlayerGate />
       {/* top bar */}
       <header className="pt-safe sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-3 sm:px-5">

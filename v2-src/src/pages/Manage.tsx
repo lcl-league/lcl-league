@@ -9,6 +9,7 @@ import { useData } from '../lib/data';
 import { ago, cleanRole } from '../lib/format';
 import { COUNTRIES, realEmail } from '../lib/supabase';
 import { Empty, Loading, PageHead, Section } from '../components/ui';
+import { sb } from '../lib/supabase';
 import { mg, NAUD, NCAT, NPAGES, type Member, type PMatchRow, type SquadRow } from '../lib/manage';
 
 // Management tools for admins (and squads + fan votes for team owners).
@@ -77,6 +78,9 @@ function Members() {
             <button className="btn-ghost btn-sm" disabled={!!busy} onClick={() => { if (!confirm(`Create a temporary password for ${u.full_name}?`)) return; act('rt', async () => { const x = await mg.adminUser({ action: 'reset_password', user_id: u.id, mode: 'temp' }); if (x?.temp_password) setTemp({ name: u.full_name, pw: x.temp_password }); }); }}><KeyRound size={13} /> Temporary password</button>
             {!me && <button className="btn-sm rounded-lg border border-red/50 px-3 font-semibold text-red" disabled={!!busy} onClick={() => { const t = prompt(`Delete ${u.full_name} for good, with their profile, picks and teams? This can’t be undone (use Block to only stop sign-in).\n\nType DELETE to confirm`); if ((t || '').trim() !== 'DELETE') return; act('del', async () => { await mg.adminUser({ action: 'delete', user_id: u.id }); setOpen(null); return 'Account deleted ✓'; }); }}><Trash2 size={13} className="mr-1 inline" />Delete</button>}
           </div>
+          {!me && 'lcl_player' in (u as any) && <div className="flex flex-wrap items-center gap-2 text-[12.5px]"><span className="text-mute">LCL player?</span>
+            <select className="select h-9" value={(u as any).lcl_player == null ? '' : (u as any).lcl_player ? 'yes' : 'no'} disabled={!!busy} onChange={e => { const v = e.target.value; act('lp', async () => { const r = await sb.rpc('admin_set_lcl_player', { p_user: u.id, p_yes: v === '' ? null : v === 'yes' }); if (r.error) throw new Error(r.error.message); (u as any).lcl_player = v === '' ? null : v === 'yes'; return v === '' ? 'They will be asked again ✓' : v === 'yes' ? 'Marked as a player — they must link their profile ✓' : 'Marked as a fan ✓'; }); }}>
+              <option value="">Not answered (ask again)</option><option value="yes">Yes — player (must link profile)</option><option value="no">No — fan</option></select></div>}
           <p className="text-[11px] text-mute">Joined {ago(u.created_at)}{u.last_seen ? ` · last seen ${ago(u.last_seen)}` : ''} · gift coins from the Admin page</p>
         </div>}
       </div>; })}{!list.length && <p className="p-3 text-[13px] text-mute">No matching accounts.</p>}</div>
