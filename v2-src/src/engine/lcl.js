@@ -589,6 +589,26 @@ const LCL = (() => {
       bowl.sr = bowl.w ? bowl.balls / bowl.w : null;
       rows.push({ p, m: mcount, potm, bat, bowl });
     });
+    // whole-career views (no tournament / team / ground / year / month picked): use the official STUMPS career totals,
+    // so the Statistics page, records and the player's own profile always show the same numbers
+    const act = k => f[k] && f[k] !== 'all';
+    if (!act('tour') && !act('team') && !act('ground') && !act('year') && !act('month')) {
+      const cat = f.cat && f.cat !== 'all' ? f.cat : null, fm = f.fmt && f.fmt !== 'all' ? f.fmt : null;
+      const sid = !cat && !fm ? 'career' : !fm ? (cat === 'International' ? 'intl' : 'dom') : FMT_CAT(fm) === 'International' && cat !== 'Domestic' ? 'fmt:' + fm : null;
+      if (sid) {
+        const byKey = new Map(rows.map((r, i) => [r.p.key, i]));
+        model.players.forEach(p => {
+          const sc = playerScopes(model, p).find(o => o.id === sid); if (!sc || sc.src !== 'stumps' || !sc.s.m) return;
+          const s = sc.s, i = byKey.get(p.key), old = i == null ? null : rows[i];
+          const bat = { ...(old ? old.bat : {}), m: s.m, inn: s.inn, no: s.no, r: s.r, b: s.b, hs: s.hs, hsNo: s.hsNo, f4: s.f4, s6: s.s6, f50: s.f50, f100: s.f100,
+            avg: s.inn - s.no > 0 ? s.r / (s.inn - s.no) : null, sr: s.b ? s.r / s.b * 100 : null };
+          const bowl = { ...(old ? old.bowl : {}), inn: s.winn, balls: s.balls, r: s.rc, w: s.w, bw: s.bw, br: s.br, w5: s.w5,
+            avg: s.w ? s.rc / s.w : null, econ: s.balls ? s.rc / (s.balls / 6) : null, sr: s.w ? s.balls / s.w : null };
+          const row = { p, m: s.m, potm: sid === 'career' && s.potm != null ? s.potm : old ? old.potm : 0, bat, bowl, official: true };
+          if (i == null) rows.push(row); else rows[i] = row;
+        });
+      }
+    }
     return rows;
   }
 
