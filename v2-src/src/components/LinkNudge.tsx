@@ -8,7 +8,7 @@ import { useMyLink } from './PlayerLink';
 // "I'm not an LCL player" stops it for good on this phone.
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 export default function LinkNudge() {
-  const { session, isAdmin } = useAuth();
+  const { session, isAdmin, profile } = useAuth();
   const { link, ready } = useMyLink();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
@@ -17,12 +17,13 @@ export default function LinkNudge() {
   useEffect(() => {
     if (!uid || !ready || link === undefined) return;                        // not signed in / links not installed
     if (link && link.status !== 'rejected') return;                          // linked, or request waiting for approval
+    const lp = (profile as any)?.lcl_player; if (lp === false || lp === null) return;   // a fan, or the sign-in question (PlayerGate) handles it
     try { if (localStorage.getItem(kNo) || localStorage.getItem(kDay) === today()) return; } catch { return; }
     let t = 0;
     const tryOpen = () => { if (document.querySelector('[role="dialog"][aria-modal="true"]')) { t = window.setTimeout(tryOpen, 2500); return; } try { localStorage.setItem(kDay, today()); } catch { /* */ } setOpen(true); };
     t = window.setTimeout(tryOpen, 2500);
     return () => clearTimeout(t);
-  }, [uid, ready, link]);
+  }, [uid, ready, link, (profile as any)?.lcl_player]);
   if (!open) return null;
   const close = () => setOpen(false);
   return createPortal(<div className="fixed inset-0 z-[85] grid place-items-center bg-black/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="ln-title" onClick={e => { if (e.target === e.currentTarget) close(); }}>

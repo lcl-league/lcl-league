@@ -6,13 +6,15 @@ import { useData } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { trade, type TOffer, type TPlayer, type TState, type TSwap } from '../lib/trade';
 import { api } from '../lib/supabase';
-import { Empty, Loading, PageHead, Seg } from '../components/ui';
+import { Avatar, Empty, Loading, PageHead, Seg } from '../components/ui';
 
 // International trade window: captains release players, players can list themselves, captains buy with their wallet,
 // the player accepts, admins approve. Admins can run a TRIAL window and act as any captain or player to see how it works.
 const FLAG: Record<string, string> = { India: '🇮🇳', Australia: '🇦🇺', England: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', Ireland: '🇮🇪', 'New Zealand': '🇳🇿', 'South Africa': '🇿🇦', 'Sri Lanka': '🇱🇰', Afghanistan: '🇦🇫' };
 const cr = (n: number) => `${(+n).toFixed(2).replace(/\.00$/, '')} Cr`;
 const when = (t: string) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const until = (t?: string | null) => { if (!t) return ''; const ms = Date.parse(t) - Date.now(); if (ms <= 0) return ''; const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+const dayOf = (t: string) => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 const left = (t: string) => { const h = (Date.parse(t) - Date.now()) / 36e5; return h <= 0 ? 'expired' : h < 1 ? `${Math.round(h * 60)} min left` : `${Math.floor(h)}h left`; };
 const OFFER: Record<string, string> = { player: '⏳ Waiting for the player', admin: '🛡️ Waiting for admins', approved: '✅ Approved', declined: '👎 Player declined', expired: '⌛ Expired', cancelled: '✖️ Cancelled', rejected: '❌ Admins said no' };
 const LIST: Record<string, string> = { pending: '🛡️ Waiting for admins', listed: '🟢 On the trade list', sold: '✅ Sold', rejected: '❌ Admins said no', withdrawn: '↩️ Taken back' };
@@ -29,6 +31,7 @@ export default function Trade() {
   const [owners, setOwners] = useState<Record<string, { id: string; name: string; me: boolean }>>({});
   useEffect(() => { if (s?.win?.trial) trade.trialAdmins(s.win.id).then(setOwners); else setOwners({}); }, [s?.win?.id, s?.win?.trial]);
   const [swaps, setSwaps] = useState<TSwap[]>([]), [swapFor, setSwapFor] = useState<string | null>(null);
+  const [q, setQ] = useState(''), [ft, setFt] = useState('all'), [sort, setSort] = useState<'new' | 'hi' | 'lo'>('new'), [how, setHow] = useState(false);
   const load = useCallback(() => trade.state(win, as || null).then(async x => { setS(x); setErr(''); setSwaps(x.win ? await trade.swaps(x.win.id, as || null) : []); }).catch(e => setErr(e.message)), [win, as]);
   useEffect(() => { load(); const i = setInterval(load, 30000); return () => clearInterval(i); }, [load]);
   const act = async (f: () => Promise<any>, done?: string) => { setBusy(true); setMsg(''); try { const r = await f(); setMsg('✓ ' + (typeof r === 'string' ? r : done || 'Done.')); await load(); } catch (e: any) { setMsg('⚠️ ' + e.message); } setBusy(false); };
@@ -49,6 +52,7 @@ export default function Trade() {
   const names = (ks: string[]) => ks.map(k => nm(k)).join(' + ');
 
   const Pl = ({ p, right }: { p: TPlayer; right?: React.ReactNode }) => <div className="flex items-center gap-3 py-2.5">
+    <Avatar p={M?.players.get(p.k) as any} name={p.name} size={38} />
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-1.5">{slug(p.k) ? <Link to={`/players/${slug(p.k)}`} className="font-bold hover:text-gold">{p.name}</Link> : <b>{p.name}</b>}
         {s.teams.some(t => t.team === p.team && t.captain === p.k) && <span className="rounded bg-gold/20 px-1.5 text-[10.5px] font-bold text-gold">C</span>}
@@ -56,13 +60,16 @@ export default function Trade() {
         {p.home !== p.team && <span className="text-[11px] text-mute">from {FLAG[p.home]} {p.home}</span>}</div>
       <div className="text-[12px] text-sub">{p.role || '—'}{p.info?.m12 ? ` · ${p.info.m12} intl matches, ${p.info.r12} runs, ${p.info.w12} wkts (12 mo)` : ''}</div>
     </div>
-    <b className="shrink-0 text-[15px] tabular-nums text-gold">{cr(p.price)}</b>{right}</div>;
+    <span className="shrink-0 rounded-lg border border-gold/40 bg-gold/10 px-2 py-0.5 text-[13.5px] font-extrabold tabular-nums text-gold">{cr(p.price)}</span>{right}</div>;
 
   const Btn = ({ onClick, children, kind = 'ghost' }: { onClick: () => void; children: React.ReactNode; kind?: 'ghost' | 'gold' | 'red' }) =>
     <button disabled={busy} onClick={onClick} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-bold disabled:opacity-50 ${kind === 'gold' ? 'bg-gold text-[#14100a]' : kind === 'red' ? 'border border-red/50 text-red' : 'border border-line text-ink hover:border-gold'}`}>{children}</button>;
 
   return <div className="space-y-4">
-    <PageHead eyebrow="International" title="Trade window" sub="Captains release players into the trade window and buy others with their team wallet. A buy request goes to the player first, then to admins. Prices are fixed (5–10 Cr), based on each player's performance and activity." />
+    <PageHead eyebrow="International" title="Trade window" sub="Release players, buy and swap with your team wallet. Fixed prices from 5 to 10 Cr, set by each player's performance and activity." />
+    <div className="card overflow-hidden"><button onClick={() => setHow(!how)} className="flex w-full items-center justify-between px-4 py-2.5 text-[13px] font-semibold"><span>📘 How a trade works</span><span className="text-mute">{how ? '▲' : '▼'}</span></button>
+      {how && <ol className="grid gap-2 border-t border-line/60 p-3 text-[12.5px] sm:grid-cols-4">{[['📤', 'Release', 'Captain releases a player (or a player asks to leave). Admins approve; his price goes into the team wallet.'], ['🛒', 'Buy or swap', 'Another captain sends a buy or swap request. The money is held from his wallet.'], ['✋', 'Player agrees', 'The player accepts or declines in “My requests”.'], ['🛡️', 'Admins approve', 'Admins check and approve. The move appears in the Trade feed.']].map(([i, t, d], n) =>
+        <li key={n} className="rounded-xl bg-card2 p-2.5"><div className="text-[18px]">{i}</div><b className="block">{n + 1}. {t}</b><span className="text-sub">{d}</span></li>)}</ol>}</div>
     {s.windows.length > 1 && <div className="flex flex-wrap gap-1.5">{s.windows.map(x => <button key={x.id} onClick={() => setWin(x.id)} className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${w?.id === x.id ? 'border-gold bg-gold/15 text-gold' : 'border-line text-sub'}`}>{x.trial ? '🧪 ' : ''}{x.name} · {x.status}</button>)}</div>}
     {!w ? <><Empty title="No trade window yet" icon="🔁">The next trade window opens between tournaments. Admins announce it here.</Empty>{isAdmin && <AdminSetup s={s} onDone={id => { setWin(id); go('admin'); }} act={act} busy={busy} />}{msg && <p className="text-[13px]">{msg}</p>}</> : <>
       <div className={`card card-pad flex flex-wrap items-center gap-2 ${trial ? 'border-purple-400/50' : ''}`}>
@@ -70,6 +77,9 @@ export default function Trade() {
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${w.status === 'open' ? 'bg-pitch/20 text-pitch' : 'bg-card2 text-sub'}`}>{w.status === 'open' ? 'OPEN' : w.status === 'setup' ? (s.admin ? 'BEING PREPARED · hidden from fans' : 'NOT OPEN YET') : 'CLOSED'}</span>
         {trial && <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[11px] font-bold text-purple-300">TRIAL · admins only · nothing is real · players accept automatically · head admin approves</span>}
         <span className="ml-auto text-[12px] text-sub">{w.opens_at ? `Opens ${when(w.opens_at)}` : ''}{w.closes_at ? ` · closes ${when(w.closes_at)}` : ''} · each team must release {w.min_release}+ before buying</span>
+        {w.status === 'open' && until(w.closes_at) && <div className="w-full text-[12.5px]">⏳ Closes in <b className="text-gold">{until(w.closes_at)}</b></div>}
+        <div className="grid w-full grid-cols-4 gap-2 pt-1 text-center">{([['Listed', listed.length], ['Transfers', s.events.filter(e => e.kind === 'sold').length], ['Swaps', s.events.filter(e => e.kind === 'swap').length], ['Spent', cr(s.events.filter(e => e.kind === 'sold').reduce((a, e) => a + (+(e.price || 0)), 0))]] as [string, any][]).map(([l, v]) =>
+          <div key={l} className="rounded-xl bg-card2 px-1 py-2"><b className="block text-[16px] tabular-nums">{v}</b><span className="text-[10.5px] uppercase tracking-wide text-mute">{l}</span></div>)}</div>
       </div>
       {trial && s.admin && <div className="card card-pad flex flex-wrap items-center gap-2 border-purple-400/50 bg-purple-500/10 text-[13px]">
         {Object.entries(owners).find(([, o]) => o.me) ? <div className="w-full"><b>🧑‍✈️ Your sample team:</b> {(() => { const [t] = Object.entries(owners).find(([, o]) => o.me)!; return <>{FLAG[t]} {t} — you are its captain. Release 4 players, buy from other admins' teams, and answer requests for your players in "My requests".</>; })()}</div> : null}
@@ -83,6 +93,8 @@ export default function Trade() {
       {myTeam && <div className="card card-pad flex flex-wrap items-center gap-3 border-gold/40 text-[13px]">
         <span className="text-[22px]">{FLAG[myTeam.team]}</span><div><div className="eyebrow">Your team wallet · {myTeam.team}</div><b className="text-[20px] text-gold">{cr(myTeam.wallet ?? 0)}</b> <span className="text-sub">free{myTeam.held ? ` · ${cr(myTeam.held)} held for requests` : ''}</span></div>
         <div className="ml-auto text-right"><div className="eyebrow">Released</div><b className={myTeam.released >= w.min_release ? 'text-pitch' : 'text-red'}>{myTeam.released} / {w.min_release}</b></div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-card2"><div className={`h-full rounded-full ${myTeam.released >= w.min_release ? 'bg-pitch' : 'bg-gold'}`} style={{ width: `${Math.min(100, myTeam.released / Math.max(1, w.min_release) * 100)}%` }} /></div>
+        {myTeam.released < w.min_release && <p className="w-full text-[12px] text-sub">Release {w.min_release - myTeam.released} more player{w.min_release - myTeam.released === 1 ? '' : 's'} before you can buy.</p>}
       </div>}
       {s.admin && !swapOk && <div className="rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-[13px]">⚠️ <b>Swaps are not switched on yet.</b> Run <b>52 trade swaps.sql</b> in Supabase once.</div>}
       {s.admin && head && s.seeall !== false && tab !== 'admin' && pendL.length + pendO.length + pendS.length > 0 && <button onClick={() => go('admin')} className="w-full rounded-xl border border-red/40 bg-red/10 px-3 py-2 text-left text-[13px]">🛡️ <b>{pendL.length + pendO.length + pendS.length} waiting for your approval</b> ({pendL.length} releases / leave requests, {pendO.length} transfers, {pendS.length} swaps) — <u>open Admin</u></button>}
@@ -93,7 +105,12 @@ export default function Trade() {
       {swapFor && myTeam && <SwapBox s={s} want={swapFor} myTeam={myTeam.team} wallet={myTeam.wallet ?? 0} onClose={() => setSwapFor(null)} busy={busy}
         onSend={(give, get) => { act(() => trade.swapPropose(w.id, give, get, as_)); setSwapFor(null); }} />}
 
-      {tab === 'list' && <div className="card divide-y divide-line/60 px-4">{listed.map(l => { const p = P.get(l.k)!; const mine = myTeam && s.offers.find(o => o.listing === l.id && o.to_team === myTeam.team && ['player', 'admin'].includes(o.status));
+      {tab === 'list' && listed.length > 0 && <div className="flex flex-wrap gap-2">
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Search player" className="input h-10 w-full text-[13px] sm:w-auto sm:flex-1" />
+        <select value={ft} onChange={e => setFt(e.target.value)} className="select h-10 min-w-0 flex-1 sm:flex-none sm:w-auto" aria-label="Team"><option value="all">All teams</option>{[...new Set(listed.map(l => l.from_team))].map(t => <option key={t} value={t}>{FLAG[t]} {t}</option>)}</select>
+        <select value={sort} onChange={e => setSort(e.target.value as any)} className="select h-10 min-w-0 flex-1 sm:flex-none sm:w-auto" aria-label="Sort"><option value="new">Newest</option><option value="hi">Price: high to low</option><option value="lo">Price: low to high</option></select></div>}
+      {tab === 'list' && <div className="card divide-y divide-line/60 px-4">{listed.filter(l => (ft === 'all' || l.from_team === ft) && (!q.trim() || nm(l.k).toLowerCase().includes(q.trim().toLowerCase())))
+        .sort((a, b) => sort === 'hi' ? b.price - a.price : sort === 'lo' ? a.price - b.price : b.created_at.localeCompare(a.created_at)).map(l => { const p = P.get(l.k)!; const mine = myTeam && s.offers.find(o => o.listing === l.id && o.to_team === myTeam.team && ['player', 'admin'].includes(o.status));
         return <div key={l.id}><div className="pt-2 text-[11px] text-mute">{FLAG[l.from_team]} {l.from_team} · {l.kind === 'self' ? 'asked to be traded' : 'released'}{offersTo(l.id) ? ` · ${offersTo(l.id)} request${offersTo(l.id) > 1 ? 's' : ''}` : ''}</div>
           <Pl p={p} right={myTeam && myTeam.team !== l.from_team && w.status === 'open' ? (mine ? <span className="text-[11.5px] text-sub">{OFFER[mine.status]}</span> : <><Btn kind="gold" onClick={() => { if (confirm(`Ask to buy ${p.name} for ${cr(l.price)}? The money is held from your wallet until he answers.`)) act(() => trade.buy(l.id, as_)); }}>Buy</Btn><Btn onClick={() => setSwapFor(p.k)}>🔄 Swap</Btn></>) : null} /></div>; })}
         {!listed.length && <p className="py-6 text-center text-[13px] text-mute">No one is on the trade list yet. Captains release players from the Teams tab.</p>}</div>}
@@ -112,10 +129,10 @@ export default function Trade() {
 
       {tab === 'mine' && <Mine s={s} nm={nm} P={P} myTeam={myTeam?.team} act={act} as_={as_} Btn={Btn} trial={trial} swaps={swaps} names={names} />}
 
-      {tab === 'feed' && <div className="card divide-y divide-line/60">{s.events.map(e => <div key={e.id} className="flex gap-3 px-4 py-3">
+      {tab === 'feed' && <div className="card divide-y divide-line/60">{s.events.map((e, i) => <div key={e.id}>{(i === 0 || dayOf(s.events[i - 1].at) !== dayOf(e.at)) && <div className="bg-card2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-mute">{dayOf(e.at)}</div>}<div className="flex gap-3 px-4 py-3">
         <span className="text-[20px]">{e.kind === 'sold' ? '🔁' : e.kind === 'swap' ? '🤝' : e.kind === 'release' ? '📤' : '🙋'}</span>
         <div className="min-w-0 flex-1"><div className={`text-[13.5px] ${e.kind === 'sold' ? 'font-bold' : ''}`}>{e.kind === 'sold' && e.from_team && e.to_team ? <>{FLAG[e.from_team]} → {FLAG[e.to_team]} </> : null}{e.text}</div>
-          <div className="text-[11.5px] text-mute">{when(e.at)}</div></div></div>)}
+          <div className="text-[11.5px] text-mute">{new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div></div>{e.price ? <span className="self-center rounded-lg bg-gold/10 px-2 py-0.5 text-[12.5px] font-bold text-gold">{cr(e.price)}</span> : null}</div></div>)}
         {!s.events.length && <p className="p-6 text-center text-[13px] text-mute">Every approved release and transfer appears here.</p>}</div>}
 
       {tab === 'admin' && s.admin && s.seeall !== false && <div className="space-y-4">

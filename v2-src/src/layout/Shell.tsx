@@ -135,7 +135,7 @@ export default function Shell() {
           <button className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={21} /></button>
           <Link to="/" className="flex items-center gap-2.5 mr-auto">
             <img src={LOGO} alt="" className="h-9 w-9 rounded-xl ring-1 ring-gold/40" />
-            <span className="leading-none"><span className="block font-disp text-[22px] font-extrabold tracking-wide">LCL</span><span className="hidden text-[10px] font-semibold uppercase tracking-[.2em] text-mute sm:block">Legendary Cricket League</span></span>
+            <span className="leading-none"><span className="hidden font-disp text-[22px] font-extrabold tracking-wide min-[400px]:block">LCL</span><span className="hidden text-[10px] font-semibold uppercase tracking-[.2em] text-mute sm:block">Legendary Cricket League</span></span>
           </Link>
           <Link to="/search" className="hidden md:flex h-10 w-72 items-center gap-2 rounded-xl border border-line bg-card2 px-3 text-[13px] text-mute hover:border-gold/50"><Search size={16} />Search players, teams, matches…<kbd className="ml-auto rounded border border-line px-1.5 text-[10px]">/</kbd></Link>
           <Link to="/search" className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 md:hidden" aria-label="Search"><Search size={20} /></Link>
