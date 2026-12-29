@@ -12,7 +12,6 @@ import Welcome from '../components/Welcome';
 import Campaigns from '../components/Campaigns';
 import { QuizRatePopup } from '../components/QuizRate';
 import { LiveBar, LiveGate } from '../components/LiveMode';
-import { ShareFab } from '../components/ShareGuard';
 import { MaintGate } from '../components/Maintenance';
 import { useArenaCan } from '../lib/arena';
 import LinkNudge from '../components/LinkNudge';
@@ -125,7 +124,6 @@ export default function Shell() {
       <Welcome />
       <Campaigns />
       <QuizRatePopup />
-      <ShareFab />
       <AdminPending />
       <PushNudge />
       <LinkNudge />

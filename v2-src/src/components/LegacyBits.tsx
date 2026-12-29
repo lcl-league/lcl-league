@@ -8,10 +8,16 @@ export function LegacyHomeCard(): ReactNode {
   const [p, setP] = useState<LPost[] | null>(null);
   useEffect(() => { legacyApi.pub().then(x => setP(x.posts)); }, []);
   if (!p?.length) return null;
-  const top = p.find(x => x.featured) || p[0];
-  return <Link to={top.kind === 'watch' ? '/legacy?tab=watch' : '/legacy'} className="card block p-4 hover:border-gold/60">
-    <p className="text-[11px] font-bold uppercase tracking-wider text-gold">{top.kind === 'watch' ? '👀 History to watch' : top.featured ? '⭐ Achievement of the week' : '🚨 Breaking news'}</p>
-    <b className="mt-1 block text-[15px]">{top.title}</b><span className="mt-1 inline-block text-[12px] font-semibold text-gold">Open the Legacy Hub →</span></Link>;
+  const recent = p.filter(x => x.published_at && Date.now() - Date.parse(x.published_at) < 21 * 864e5);
+  const list = [...recent.filter(x => x.featured), ...recent.filter(x => !x.featured)].slice(0, 3);
+  if (!list.length) return null;
+  const line = (b: string) => b.split('\n').map(l => l.replace(/\*/g, '').trim()).filter(l => l && !/^#|BREAKING NEWS|LCL MILESTONE|HISTORY TO WATCH|CHAMPIONS/.test(l))[0] || '';
+  return <div className="card overflow-hidden">
+    <div className="flex items-center justify-between border-b border-line/60 px-4 py-2.5"><b className="text-[12px] font-bold uppercase tracking-wider text-gold">🏛️ LCL Legacy</b><Link to="/legacy" className="text-[12px] font-semibold text-gold">See all →</Link></div>
+    {list.map(x => <Link key={x.id} to={x.kind === 'watch' ? '/legacy?tab=watch' : '/legacy'} className="block border-b border-line/40 px-4 py-3 last:border-0 hover:bg-card2">
+      <p className="text-[10.5px] font-bold uppercase tracking-wider text-mute">{x.kind === 'watch' ? '👀 History to watch' : x.featured ? '⭐ Achievement of the week' : x.kind === 'fastest' ? '⚡ Breaking news' : x.kind === 'record' ? '🔥 New record' : x.kind === 'tournament' ? '🏆 Champions' : '🏏 Milestone'}</p>
+      <b className="mt-0.5 block text-[14.5px] leading-snug">{line(x.body) || x.title}</b></Link>)}
+  </div>;
 }
 export function PlayerLegacy({ k }: { k: string }) {
   const [d, setD] = useState<LegacyData | null>(null), [defs, setDefs] = useState<Badge[]>(DEFAULT_BADGES);

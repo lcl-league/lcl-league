@@ -14,7 +14,8 @@ export type LEvent = { key: string; kind: 'milestone' | 'fastest' | 'record' | '
   stat?: string; t?: number; v?: number; unit?: string; text0?: string; speed?: { pos: number; of: number; fastest: number; fastestBy: string; v: number; before: number } | null };
 export type LWatch = { k: string; n: string; s: string; team: string; scope: string; scopeLabel: string; stat: string; cur: number; next: number; need: number; hook: string | null; inn: number | null; achievers: number };
 export type LPlayer = { st: Record<string, number>; complete: boolean; fastest?: { scope: string; title: string; rank: number; v: number; unit: string }[]; records?: string[]; titles?: string[]; pot?: string[]; ms?: { stat: string; t: number; label: string; date: string }[] };
-export type LegacyData = { updated: string; lastDate: string; scopes: LScope[]; incomplete: Record<string, number>; speed: Record<string, Record<string, LSpeed>>; records: LRecord[]; history: LHist[]; events: LEvent[]; players: Record<string, LPlayer>; watch: LWatch[] };
+export type LegacyData = { updated: string; lastDate: string; scopes: LScope[]; incomplete: Record<string, number>; speed: Record<string, Record<string, LSpeed>>; records: LRecord[]; history: LHist[]; events: LEvent[]; players: Record<string, LPlayer>; watch: LWatch[];
+  drafts?: { key: string; kind: string; title: string; body: string; player_key: string | null; card: any }[]; watchDrafts?: { key: string; stat: string; need: number; title: string; body: string; player_key: string; card: any }[] };
 
 export type LPost = { id: number; key: string | null; kind: string; title: string; body: string; card: any; player_key?: string | null; status: 'draft' | 'approved' | 'published' | 'archived'; featured: boolean; created_at?: string; updated_at?: string; published_at: string | null };
 export type Badge = { id: string; icon: string; name: string; stat: string; t: number; on?: boolean };
@@ -63,6 +64,11 @@ export const legacyApi = {
       Object.assign(o, { ...p, status: st, updated_at: now, published_at: st === 'published' && o.status !== 'published' ? now : o.published_at }); tput(d); return o.id;
     }
     return rpc<number>('admin_legacy_save', { p });
+  },
+  // one tap: approve and publish (the server records both steps)
+  async approvePublish(id: number) {
+    if (TEST) { const d = tget(); const o = d.posts.find(x => x.id === id); if (o?.status === 'draft') await legacyApi.save({ id, status: 'approved' }); await legacyApi.save({ id, status: 'published' }); return; }
+    await rpc('admin_legacy_approve_publish', { p_id: id });
   },
   async settings(s: LSettings) { if (TEST) { const d = tget(); d.settings = { ...d.settings, ...s }; d.audit.unshift({ post: null, action: 'settings changed', at: new Date().toISOString(), by: 'You' }); tput(d); return; } await rpc('admin_legacy_settings', { p: s }); },
 };

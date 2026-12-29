@@ -190,6 +190,29 @@ for (const p of P) {
   }
 }
 
+// ---- ready-made announcement drafts (Supabase picks these up every 10 minutes; an admin only checks and approves) ----
+const NOTABLE = { r: 1000, w: 100, m: 100, s6: 100, f4: 250, f100: 1, w5: 1, potm: 25, f50: 10 };
+const notable = e => e.kind !== 'milestone' || (NOTABLE[e.stat] != null && e.t >= NOTABLE[e.stat]);
+const TAGS = '\n\n#LCL #LegendaryCricketLeague #LCLLegacy';
+function eventText(e) {
+  if (e.kind === 'record' || e.kind === 'first' || e.kind === 'champion') return `${e.kind === 'champion' ? '🏆 *CHAMPIONS*' : '🚨 *BREAKING NEWS*'}\n\n${e.text0 || e.title}${TAGS}`;
+  const sp = e.speed, unit = e.unit || 'innings';
+  let l = `*${e.n}*${e.team ? ` (${e.team})` : ''} ${e.title.replace(e.n + ' ', '').replace(/^: /, 'brings up the ')}!`;
+  if (sp) l += sp.pos === 1 ? `\n\n⚡ The *FASTEST EVER* — only ${e.v} ${unit}.` : `\n\n📊 Got there in ${e.v} ${unit} — the *${ord(sp.pos)} fastest* of ${sp.of} players to reach it (record: ${sp.fastestBy}, ${sp.fastest} ${unit}).`;
+  return `${e.kind === 'fastest' ? '⚡ *BREAKING NEWS* ⚡' : '🏏 *LCL MILESTONE*'}\n\n${l}\n\nCongratulations from the whole LCL family! 👏${TAGS}`;
+}
+const from14 = new Date(Date.parse(lastDate) - 14 * 864e5).toISOString().slice(0, 10);
+const drafts = events.filter(e => e.date >= from14 && notable(e)).map(e => ({ key: e.key, date: e.date, kind: e.kind === 'champion' ? 'tournament' : e.kind, title: e.title, body: eventText(e), player_key: e.k || null,
+  card: { k: e.k, n: e.n, s: e.s, team: e.team, stat: e.stat, t: e.t, scope: e.scope } }));
+const ONE1 = { r: 'run', w: 'wicket', s6: 'six', m: 'match' }, LAB1 = { r: 'runs', w: 'wickets', s6: 'sixes', m: 'matches' };
+const watchDrafts = watch.filter(w => w.hook).map(w => {
+  const what = `${fmtN(w.next)} ${LAB1[w.stat]}${w.scope === 'career' ? ' in LCL cricket' : ' in the LCL league'}`;
+  const hook = w.hook === 'first' ? `could become the *FIRST EVER* to reach ${what}` : w.hook === 'fastest' ? `could become the *FASTEST EVER* to reach ${what}` : `could join the ${ord(+w.hook.slice(3))} fastest ever to reach ${what}`;
+  const need = `${w.need} ${w.need === 1 ? ONE1[w.stat] : LAB1[w.stat]}`;
+  return { key: `watch:${w.scope}:${w.stat}:${w.next}:${w.k}`, stat: w.stat, need: w.need, title: `Someone is ${need} away from history`,
+    body: `🚨 *HISTORY TO WATCH* 🚨\n\nOne LCL player ${hook}.\n\nHe needs just *${need}* more. 👀\n\nWho do you think it is? Drop your guess below! ⬇️${TAGS}`, player_key: w.k, card: { k: w.k, n: w.n, team: w.team, stat: w.stat, next: w.next, scope: w.scope, need: w.need } };
+});
+
 // ---- per-player legacy: career totals for badges, rankings held, titles ----
 const players = {};
 for (const p of P) {
@@ -203,5 +226,5 @@ for (const p of P) {
 }
 function pick(s) { return { m: s.m, r: s.r, w: s.w, f50: s.f50, f100: s.f100, s6: s.s6, f4: s.f4, w5: s.w5, potm: s.potm }; }
 
-fs.writeFileSync(ROOT + 'data/legacy.json', JSON.stringify({ updated: new Date().toISOString(), lastDate, scopes: SCOPES, incomplete, speed, records, history, events, players, watch }));
+fs.writeFileSync(ROOT + 'data/legacy.json', JSON.stringify({ updated: new Date().toISOString(), lastDate, scopes: SCOPES, incomplete, speed, records, history, events, players, watch, drafts, watchDrafts }));
 console.log(`legacy.json: ${Object.values(speed).reduce((a, s) => a + Object.keys(s).length, 0)} speed lists, ${records.length} records, ${history.length} history entries, ${events.length} recent achievements, incomplete careers per format:`, incomplete);

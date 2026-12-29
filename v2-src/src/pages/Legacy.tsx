@@ -121,17 +121,23 @@ function Badges({ d, defs }: { d: LegacyData; defs: Badge[] }) {
 // ---------- Admin ----------
 type ATab = 'pending' | 'posts' | 'watch' | 'settings' | 'log';
 function Admin({ d, onChange }: { d: LegacyData; onChange: () => void }) {
-  const [a, setA] = useState<{ posts: LPost[]; settings: LSettings; audit: LAudit[] } | null>(null), [err, setErr] = useState(''), [t, setT] = useState<ATab>('pending'), [msg, setMsg] = useState('');
-  const load = () => legacyApi.admin().then(x => { setA(x); setErr(''); }).catch(e => setErr(e.message));
-  useEffect(() => { load(); }, []);
+  const [a, setA] = useState<{ posts: LPost[]; settings: LSettings; audit: LAudit[] } | null>(null), [err, setErr] = useState(''), [t, setT] = useState<ATab>('posts'), [msg, setMsg] = useState('');
+  const load = () => legacyApi.admin().then(x => { setA(x); setErr(''); return x; }).catch(e => { setErr(e.message); return null; });
+  // new achievements arrive as ready-written drafts (Supabase also does this every 10 minutes and alerts the admins)
+  useEffect(() => { load().then(async x => {
+    if (!x) return; const have = new Set(x.posts.map(p => p.key)); const th = { ...DEFAULT_WATCH, ...(x.settings.watch || {}) } as Record<string, number>;
+    const todo = [...(d.drafts || []), ...(d.watchDrafts || []).filter(w => w.need <= (th[w.stat] || 0)).map(w => ({ ...w, kind: 'watch' }))].filter(p => !have.has(p.key));
+    let n = 0; for (const p of todo) { try { await legacyApi.save({ key: p.key, kind: p.kind, title: p.title, body: p.body, player_key: p.player_key, card: p.card, status: 'draft' }); n++; } catch { /* another admin got there first */ } }
+    if (n) load();
+  }); }, []);
   const act = async (f: () => Promise<unknown>, ok: string) => { try { await f(); setMsg(ok); setTimeout(() => setMsg(''), 2500); await load(); onChange(); } catch (e: any) { alert(e.message); } };
   if (err) return <Empty title="Admin tools not ready" icon="🛡️">{err} Open <a className="text-gold underline" href="https://supabase.com/dashboard/project/irowyqudtcthbgjciguy/sql/new" target="_blank" rel="noreferrer">https://supabase.com/dashboard/project/irowyqudtcthbgjciguy/sql/new</a></Empty>;
   if (!a) return <Loading />;
   const used = new Set(a.posts.map(p => p.key)); const pending = d.events.filter(e => !used.has(e.key));
   return <div className="space-y-3">
-    <Seg label="Admin" value={t} onChange={setT} options={[['pending', `Waiting (${pending.length})`], ['posts', `Announcements (${a.posts.length})`], ['watch', 'History to Watch'], ['settings', 'Settings'], ['log', 'History log']]} />
+    <Seg label="Admin" value={t} onChange={setT} options={[['posts', `To approve (${a.posts.filter(p => p.status === 'draft' || p.status === 'approved').length})`], ['pending', `Smaller milestones (${pending.length})`], ['watch', 'History to Watch'], ['settings', 'Settings'], ['log', 'History log']]} />
     {msg && <p className="rounded-lg bg-green-500/15 px-3 py-2 text-[13px] font-semibold text-green-400">✓ {msg}</p>}
-    {t === 'pending' && <div className="space-y-2"><p className="text-[12.5px] text-mute">Achievements from the last 60 days of scorecards that have no announcement yet. “Create draft” writes the WhatsApp text; nothing is public until you approve and publish it.</p>
+    {t === 'pending' && <div className="space-y-2"><p className="text-[12.5px] text-mute">Smaller milestones from the last 60 days. Big ones (fastest ever, records, 1,000 runs, 100 wickets…) are written for you automatically under “To approve”. Tap “Create draft” to announce one of these too.</p>
       {pending.map(e => <PendingRow key={e.key} e={e} onDraft={() => { const x = eventText(e); act(() => legacyApi.save({ key: e.key, kind: e.kind === 'milestone' ? 'milestone' : e.kind === 'champion' ? 'tournament' : e.kind, title: x.title, body: x.body, player_key: e.k || null, card: { k: e.k, n: e.n, s: e.s, team: e.team, stat: e.stat, t: e.t, scope: e.scope } }), 'Draft created — find it under Announcements'); }} />)}
       {!pending.length && <p className="text-[13px] text-mute">All caught up.</p>}</div>}
     {t === 'posts' && <Posts posts={a.posts} act={act} />}
@@ -148,12 +154,12 @@ function PendingRow({ e, onDraft }: { e: LEvent; onDraft: () => void }) {
     <button onClick={onDraft} className="rounded-full bg-gold px-3 py-1 text-[12px] font-bold text-black">Create draft</button></div>;
 }
 function Posts({ posts, act }: { posts: LPost[]; act: (f: () => Promise<unknown>, ok: string) => void }) {
-  const [f, setF] = useState<'all' | LPost['status']>('all'), [edit, setEdit] = useState<number | null>(null), [body, setBody] = useState(''), [title, setTitle] = useState('');
+  const [f, setF] = useState<'all' | LPost['status']>(posts.some(p => p.status === 'draft' || p.status === 'approved') ? 'draft' : 'all'), [edit, setEdit] = useState<number | null>(null), [body, setBody] = useState(''), [title, setTitle] = useState('');
   const [nw, setNw] = useState(false);
-  const rows = posts.filter(p => f === 'all' || p.status === f);
+  const rows = posts.filter(p => f === 'all' || p.status === f || (f === 'draft' && p.status === 'approved')).sort((x, y) => (x.kind === 'watch' ? 1 : 0) - (y.kind === 'watch' ? 1 : 0));
   const TONE: Record<string, string> = { draft: 'text-mute', approved: 'text-blue-400', published: 'text-green-400', archived: 'text-mute line-through' };
   return <div className="space-y-2">
-    <div className="flex flex-wrap items-center gap-1.5">{(['all', 'draft', 'approved', 'published', 'archived'] as const).map(x => <button key={x} onClick={() => setF(x)} className={chip(f === x)}>{x[0].toUpperCase() + x.slice(1)}</button>)}
+    <div className="flex flex-wrap items-center gap-1.5">{([['draft', 'To approve'], ['published', 'Published'], ['archived', 'Rejected / old'], ['all', 'All']] as const).map(([x, l]) => <button key={x} onClick={() => setF(x)} className={chip(f === x)}>{l}</button>)}
       <button onClick={() => { setNw(true); setTitle(''); setBody('🚨 *BREAKING NEWS*\n\n'); }} className="ml-auto rounded-full bg-gold px-3 py-1.5 text-[12px] font-bold text-black">+ Write news</button></div>
     {nw && <div className="card space-y-2 p-4"><input value={title} onChange={e => setTitle(e.target.value)} placeholder="Headline" className="w-full rounded-lg border border-line bg-card2 px-3 py-2 text-[14px]" />
       <textarea value={body} onChange={e => setBody(e.target.value)} rows={7} className="w-full rounded-lg border border-line bg-card2 px-3 py-2 text-[13px]" />
@@ -166,15 +172,14 @@ function Posts({ posts, act }: { posts: LPost[]; act: (f: () => Promise<unknown>
         : <p className="mt-2 text-[13px] leading-relaxed text-ink/90"><Rich t={p.body} /></p>}
       <div className="mt-3 flex flex-wrap gap-2 text-[12px] font-semibold">
         {edit !== p.id && p.status !== 'archived' && <button onClick={() => { setEdit(p.id); setBody(p.body); setTitle(p.title); }} className="rounded-full border border-line px-3 py-1">✏️ Edit</button>}
-        {p.status === 'draft' && <button onClick={() => act(() => legacyApi.save({ id: p.id, status: 'approved' }), 'Approved')} className="rounded-full border border-blue-400/60 px-3 py-1 text-blue-400">✓ Approve</button>}
-        {p.status === 'approved' && <button onClick={() => act(() => legacyApi.save({ id: p.id, status: 'published' }), 'Published on the website')} className="rounded-full bg-green-500 px-3 py-1 text-black">📣 Publish</button>}
+        {(p.status === 'draft' || p.status === 'approved') && <button onClick={() => act(() => legacyApi.approvePublish(p.id), 'Published — it is on the home page and the Legacy Hub')} className="rounded-full bg-green-500 px-3 py-1 text-black">✓ Approve & publish</button>}
         {p.status === 'published' && !p.featured && p.kind !== 'watch' && <button onClick={() => act(() => legacyApi.save({ id: p.id, status: 'published', featured: true }), 'Now the Achievement of the Week')} className="rounded-full border border-gold/60 px-3 py-1 text-gold">⭐ Achievement of the week</button>}
-        {p.status !== 'archived' && <button onClick={() => act(() => legacyApi.save({ id: p.id, status: 'archived', featured: false }), 'Archived')} className="rounded-full border border-line px-3 py-1 text-mute">🗄️ Archive</button>}
+        {p.status !== 'archived' && <button onClick={() => act(() => legacyApi.save({ id: p.id, status: 'archived', featured: false }), p.status === 'published' ? 'Taken down' : 'Rejected')} className="rounded-full border border-line px-3 py-1 text-mute">{p.status === 'published' ? '🗄️ Take down' : '✗ Reject'}</button>}
         {p.status === 'archived' && <button onClick={() => act(() => legacyApi.save({ id: p.id, status: 'draft' }), 'Back to drafts')} className="rounded-full border border-line px-3 py-1">↩︎ Restore</button>}
       </div>
       <div className="mt-2"><Share text={p.body} /></div>
     </div>)}
-    {!rows.length && <p className="text-[13px] text-mute">No announcements here.</p>}
+    {!rows.length && <p className="text-[13px] text-mute">{f === 'draft' ? 'Nothing to approve — new achievements appear here by themselves after each scorecard import.' : 'Nothing here.'}</p>}
   </div>;
 }
 function WatchAdmin({ d, th, used, act }: { d: LegacyData; th: { r: number; w: number; s6: number; m: number }; used: Set<string | null>; act: (f: () => Promise<unknown>, ok: string) => void }) {
