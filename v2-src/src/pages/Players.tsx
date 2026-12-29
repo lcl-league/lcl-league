@@ -1,3 +1,4 @@
+import { PeriodPick, inPeriod } from '../components/PeriodPick';
 import { PlayerLegacy } from '../components/LegacyBits';
 import { PlayerShowcase } from '../components/Showcase';
 import { DismissalCard } from '../components/Week';
@@ -76,6 +77,23 @@ const sc = (s: any) => ({
   f50: s.f50, f100: s.f100, f4: s.f4, s6: s.s6, w: s.w, winn: s.winn, bb: s.bw >= 0 ? `${s.bw}/${s.br}` : '–', bavg: s.w ? s.rc / s.w : null, econ: s.balls ? s.rc / (s.balls / 6) : null, bsr: s.w ? s.balls / s.w : null, w5: s.w5, potm: s.potm
 });
 
+// a player's statistics for one year / month, from full scorecards — same shape as LCL.playerScopes rows
+function periodScopes(M: any, p: any, yr: string, mo: string) {
+  const blank = () => ({ m: 0, inn: 0, no: 0, r: 0, b: 0, hs: -1, hsNo: false, f4: 0, s6: 0, f50: 0, f100: 0, w: 0, winn: 0, balls: 0, rc: 0, bw: -1, br: 0, w5: 0, potm: 0 });
+  const defs: { id: string; label: string; ok: (m: any) => boolean }[] = [{ id: 'career', label: 'All cricket', ok: () => true }, { id: 'intl', label: 'International', ok: m => m._cat === 'International' }, { id: 'dom', label: 'Domestic', ok: m => m._cat === 'Domestic' }];
+  [...new Set(p.matches.map((x: any) => x.m.format))].forEach((f: any) => defs.push({ id: 'fmt:' + f, label: LCL.FMT_NAME(f), ok: m => m.format === f }));
+  return defs.map(d => {
+    const s: any = blank();
+    for (const x of p.matches) {
+      if (x.m.lite || !inPeriod(x.m.date, yr, mo) || !d.ok(x.m)) continue;
+      s.m++; if (x.potm) s.potm++;
+      for (const { e } of x.bat) { s.inn++; if (!e.out) s.no++; s.r += e.r; s.b += e.b; s.f4 += e.f4; s.s6 += e.s6; if (e.r >= 100) s.f100++; else if (e.r >= 50) s.f50++; if (e.r > s.hs || (e.r === s.hs && !e.out)) { s.hs = e.r; s.hsNo = !e.out; } }
+      for (const { e } of x.bowl) { if (e.balls > 0) s.winn++; s.balls += e.balls; s.rc += e.r; s.w += e.w; if (e.w >= 5) s.w5++; if (e.w > s.bw || (e.w === s.bw && e.r < s.br)) { s.bw = e.w; s.br = e.r; } }
+    }
+    return { id: d.id, label: d.label, kind: d.id, s };
+  }).filter(r => r.s.m);
+}
+
 // 🧠 Quiz Night honours: wins and podiums for linked players (shared, loaded once)
 let honoursP: Promise<{ player_key: string; rnk: number }[]> | null = null;
 function QuizBadge({ k }: { k: string }) {
@@ -101,6 +119,7 @@ export function PlayerProfile() {
   const { M, fixtures } = useData();
   const { isAdmin } = useAuth();
   const [tab, setTab] = useState<'overview' | 'batting' | 'bowling' | 'history' | 'tournaments' | 'achievements' | 'story'>('overview');
+  const [yr, setYr] = useState('all'), [mo, setMo] = useState('all');
   const p = M ? M.playerBySlug.get(slug) : null;
   const data = useMemo(() => {
     if (!M || !p) return null;
@@ -125,6 +144,7 @@ export function PlayerProfile() {
   const tourNow = currentTour(M, fixtures);
   const last20 = p.matches.slice(-20);
   const fmtRows = data.scopes.filter((s: any) => s.kind === 'fmt' || s.kind === 'comp');
+  const tabRows: any[] = yr === 'all' && mo === 'all' ? [career, ...data.scopes.filter((s: any) => s.kind === 'intl' || s.kind === 'dom'), ...fmtRows].filter(Boolean) : periodScopes(M, p, yr, mo);
   const tourRows = data.scopes.filter((s: any) => s.kind === 'tour');
   const teamRows = data.scopes.filter((s: any) => s.kind === 'team');
   // domestic teams: one row per team and league, its seasons combined ("LCL Season 1, 3–5, 7–8"), newest first
@@ -197,15 +217,16 @@ export function PlayerProfile() {
         </div>
       </div>}
 
+      {(tab === 'batting' || tab === 'bowling') && <div className="flex flex-wrap items-center gap-2"><PeriodPick year={yr} month={mo} set={(y, m) => { setYr(y); setMo(m); }} />{yr !== 'all' && <span className="text-[12px] text-mute">From full scorecards only{tabRows.length ? '' : ' — no matches in this period'}</span>}</div>}
       {tab === 'batting' && <PlayerBalls p={p} mode="bat" />}
-      {tab === 'batting' && <DataTable rowKey={(s: any) => s.id} rows={[career, ...data.scopes.filter((s: any) => s.kind === 'intl' || s.kind === 'dom'), ...fmtRows].filter(Boolean)} cols={[
+      {tab === 'batting' && <DataTable rowKey={(s: any) => s.id} rows={tabRows} cols={[
         { k: 'l', h: 'Level', l: true, f: (s: any) => <b>{s.label}</b> }, { k: 'm', h: 'M', f: (s: any) => s.s.m }, { k: 'i', h: 'Inns', f: (s: any) => s.s.inn },
         { k: 'r', h: 'Runs', f: (s: any) => <b className="text-ink">{n0(s.s.r)}</b>, v: (s: any) => s.s.r }, { k: 'hs', h: 'HS', f: (s: any) => sc(s.s).hs },
         { k: 'a', h: 'Avg', f: (s: any) => fx(sc(s.s).avg, 1) }, { k: 'sr', h: 'SR', f: (s: any) => fx(sc(s.s).sr, 1) }, { k: '50', h: '50s', f: (s: any) => s.s.f50 }, { k: '100', h: '100s', f: (s: any) => s.s.f100 },
         { k: '4', h: '4s', f: (s: any) => s.s.f4, hideSm: true }, { k: '6', h: '6s', f: (s: any) => s.s.s6, hideSm: true }
       ]} />}
       {tab === 'bowling' && <PlayerBalls p={p} mode="bowl" />}
-      {tab === 'bowling' && <DataTable rowKey={(s: any) => s.id} rows={[career, ...data.scopes.filter((s: any) => s.kind === 'intl' || s.kind === 'dom'), ...fmtRows].filter(Boolean)} cols={[
+      {tab === 'bowling' && <DataTable rowKey={(s: any) => s.id} rows={tabRows} cols={[
         { k: 'l', h: 'Level', l: true, f: (s: any) => <b>{s.label}</b> }, { k: 'm', h: 'M', f: (s: any) => s.s.m }, { k: 'i', h: 'Inns', f: (s: any) => s.s.winn },
         { k: 'w', h: 'Wkts', f: (s: any) => <b className="text-ink">{n0(s.s.w)}</b>, v: (s: any) => s.s.w }, { k: 'bb', h: 'Best', f: (s: any) => sc(s.s).bb },
         { k: 'a', h: 'Avg', f: (s: any) => fx(sc(s.s).bavg, 1) }, { k: 'e', h: 'Econ', f: (s: any) => fx(sc(s.s).econ, 2) }, { k: 'sr', h: 'SR', f: (s: any) => fx(sc(s.s).bsr, 1) }, { k: '5', h: '5w', f: (s: any) => s.s.w5 }

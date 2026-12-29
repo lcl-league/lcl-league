@@ -1,3 +1,4 @@
+import { PeriodPick, inPeriod } from '../components/PeriodPick';
 import { Suspense, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trophy, MapPin, Coins, Calendar, Hash, Award, Star, SlidersHorizontal } from 'lucide-react';
@@ -13,8 +14,8 @@ import { lazyR } from '../lib/lazy';
 import { GroundLink } from './Grounds';
 const MatchPhotos = lazyR(() => import('../components/MatchPhotos'));
 
-type F = { cat: string; fmt: string; tour: string; team: string };
-export function Filters({ f, set, show = ['cat', 'fmt', 'tour', 'team'] }: { f: F; set: (f: F) => void; show?: (keyof F)[] }) {
+type F = { cat: string; fmt: string; tour: string; team: string; year?: string; month?: string };
+export function Filters({ f, set, show = ['cat', 'fmt', 'tour', 'team', 'year'] }: { f: F; set: (f: F) => void; show?: (keyof F)[] }) {
   const { M } = useData();
   const tours = useMemo(() => M ? toursByDate(M).filter((t: any) => (f.cat === 'all' || t.category === f.cat)) : [], [M, f.cat]);
   const teams = useMemo(() => {
@@ -33,12 +34,13 @@ export function Filters({ f, set, show = ['cat', 'fmt', 'tour', 'team'] }: { f: 
       {show.includes('fmt') && <select aria-label="Format" className="select" value={f.fmt} onChange={e => set({ ...f, fmt: e.target.value })}><option value="all">All formats</option>{FORMATS.map(x => <option key={x} value={x}>{fmtName(x)}</option>)}</select>}
       {show.includes('tour') && <select aria-label="Tournament" className="select max-w-[240px]" value={f.tour} onChange={e => set({ ...f, tour: e.target.value, team: 'all' })}><option value="all">All tournaments</option>{tours.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select>}
       {show.includes('team') && <select aria-label="Team" className="select max-w-[200px]" value={f.team} onChange={e => set({ ...f, team: e.target.value })}><option value="all">All teams</option>{teams.map((t: any) => <option key={t.code} value={t.code}>{t.name}</option>)}</select>}
-      {Object.values(f).some(v => v !== 'all') && <button className="btn-ghost btn-sm" onClick={() => set({ cat: 'all', fmt: 'all', tour: 'all', team: 'all' })}>Clear</button>}
+      {show.includes('year') && <PeriodPick year={f.year || 'all'} month={f.month || 'all'} set={(year, month) => set({ ...f, year, month })} />}
+      {Object.values(f).some(v => v !== 'all') && <button className="btn-ghost btn-sm" onClick={() => set({ ...ALL })}>Clear</button>}
       </div>
     </div>
   );
 }
-export const ALL: F = { cat: 'all', fmt: 'all', tour: 'all', team: 'all' };
+export const ALL: F = { cat: 'all', fmt: 'all', tour: 'all', team: 'all', year: 'all', month: 'all' };
 
 export default function Matches() {
   const { M, fixtures } = useData();
@@ -46,7 +48,7 @@ export default function Matches() {
   const view = (sp.get('view') || 'results') as 'pending' | 'upcoming' | 'results';
   const [f, setF] = useState<F>(ALL);
   const [n, setN] = useState(24);
-  const ms = useMemo(() => M ? M.matches.filter((m: any) => (f.cat === 'all' || m._cat === f.cat) && (f.fmt === 'all' || m.format === f.fmt) && (f.tour === 'all' || m._tour.key === f.tour) && (f.team === 'all' || m._teams.some((t: any) => t.code === f.team))).slice().reverse() : [], [M, f]);
+  const ms = useMemo(() => M ? M.matches.filter((m: any) => (f.cat === 'all' || m._cat === f.cat) && (f.fmt === 'all' || m.format === f.fmt) && (f.tour === 'all' || m._tour.key === f.tour) && inPeriod(m.date, f.year || 'all', f.month || 'all') && (f.team === 'all' || m._teams.some((t: any) => t.code === f.team))).slice().reverse() : [], [M, f]);
   if (!M) return <Loading />;
   const live = fixtures.filter(x => x.status === 'awaiting');
   const up = fixtures.filter(x => x.status === 'upcoming' && (f.team === 'all' || x.A.code === f.team || x.B.code === f.team));

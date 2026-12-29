@@ -1,3 +1,4 @@
+import { PeriodPick, inPeriod } from '../components/PeriodPick';
 import TeamHistory from '../components/TeamHistory';
 import { useMemo, useState } from 'react';
 import { R } from '../lib/root';
@@ -41,19 +42,20 @@ export function TeamProfile() {
   const { M, s09, fixtures } = useData();
   const [tab, setTab] = useState<'overview' | 'squad' | 'fixtures' | 'results' | 'stats' | 'records' | 'history'>('overview');
   const t = M ? [...M.teams.values()].find((x: any) => x.id === id) : null;
+  const [yr, setYr] = useState('all'), [mo, setMo] = useState('all');
   const d = useMemo(() => {
     if (!M || !t) return null;
     const r = record(M, t);
     const fmts = [...new Set(t.matches.map((m: any) => m.format))].map((f: any) => { const ms = t.matches.filter((m: any) => m.format === f); const w = ms.filter((m: any) => m._winner === t).length; return { f, p: ms.length, w, l: ms.filter((m: any) => m._winner && m._winner !== t).length }; });
-    const agg = LCL.aggregate(M, { team: t.code });
-    const rec = LCL.records(M, { team: t.code });
+    const agg = LCL.aggregate(M, { team: t.code, year: yr, month: mo });
+    const rec = LCL.records(M, { team: t.code, year: yr, month: mo });
     const honours = LCL.teamHonours(M, t);
     const titles = [...M.tours.values()].filter((x: any) => x._champ === t);
     const capt = new Map<string, any>(); t.matches.slice().reverse().forEach((m: any) => m.innings.forEach((i: any) => { if (i._team === t) i.batting.forEach((e: any) => { if (e.captain) { const p = P(M, e.name, m.date); if (p && !capt.has(p.key)) capt.set(p.key, { p, last: m.date }); } }); }));
     const squad = s09 && (s09.teams || []).find((x: any) => LCL.teamInfo(x.name, M.cfg).name === t.name);
     const recentPlayers = (() => { const seen = new Map<string, any>(); t.matches.slice(-12).forEach((m: any) => m.innings.forEach((i: any) => { if (i._team === t) i.batting.forEach((e: any) => { const p = P(M, e.name, m.date); if (p) seen.set(p.key, p); }); })); return [...seen.values()]; })();
     return { r, fmts, agg, rec, honours, titles, captains: [...capt.values()], squad, recentPlayers };
-  }, [M, t, s09]);
+  }, [M, t, s09, yr, mo]);
   if (!M) return <Loading />;
   if (!t || !d) return <Empty title="Team not found" />;
   const b = brandOf(M, t);
@@ -105,6 +107,7 @@ export function TeamProfile() {
       })()}
       {tab === 'fixtures' && (up.length ? <div className="grid gap-3 md:grid-cols-2">{up.map(f => <FixtureCard key={f.id} f={f} />)}</div> : <Empty title="No fixtures scheduled" icon="📅" />)}
       {tab === 'results' && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{t.matches.slice().reverse().slice(0, 45).map((m: any) => <MatchCard key={m.id} m={m} />)}</div>}
+      {(tab === 'stats' || tab === 'records') && <div className="flex flex-wrap gap-2"><PeriodPick year={yr} month={mo} set={(y, m) => { setYr(y); setMo(m); }} />{yr !== 'all' && <span className="self-center text-[12px] text-mute">{(() => { const ms = t.matches.filter((m: any) => inPeriod(m.date, yr, mo)); return `${ms.length} matches · ${ms.filter((m: any) => m._winner === t).length} won · ${ms.filter((m: any) => m._winner && m._winner !== t).length} lost`; })()}</span>}</div>}
       {tab === 'stats' && <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Most runs"><DataTable rank rows={d.agg.filter((r: any) => r.bat.r > 0).sort((a: any, b: any) => b.bat.r - a.bat.r)} limit={10} rowKey={(r: any) => r.p.key} cols={[{ k: 'p', h: 'Player', l: true, f: (r: any) => <span className="flex items-center gap-2"><Avatar p={r.p} size={28} /><PlayerLink p={r.p} /></span> }, { k: 'm', h: 'M', f: (r: any) => r.m }, { k: 'r', h: 'Runs', f: (r: any) => <b>{n0(r.bat.r)}</b> }, { k: 'hs', h: 'HS', f: (r: any) => r.bat.hs }]} /></Section>
         <Section title="Most wickets"><DataTable rank rows={d.agg.filter((r: any) => r.bowl.w > 0).sort((a: any, b: any) => b.bowl.w - a.bowl.w)} limit={10} rowKey={(r: any) => r.p.key} cols={[{ k: 'p', h: 'Player', l: true, f: (r: any) => <span className="flex items-center gap-2"><Avatar p={r.p} size={28} /><PlayerLink p={r.p} /></span> }, { k: 'm', h: 'M', f: (r: any) => r.m }, { k: 'w', h: 'Wkts', f: (r: any) => <b>{r.bowl.w}</b> }, { k: 'bb', h: 'Best', f: (r: any) => `${r.bowl.bw}/${r.bowl.br}` }]} /></Section>

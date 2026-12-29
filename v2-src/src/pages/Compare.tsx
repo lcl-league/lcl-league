@@ -1,3 +1,4 @@
+import { PeriodPick } from '../components/PeriodPick';
 import { dismissals, kindsText } from '../lib/more3';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -55,8 +56,9 @@ function Bar({ label, a, b, fmt = (v: number) => n0(v), lower = false }: { label
 function Players({ M, tour, a, b, scope, set }: { M: Model; tour: any; a: string | null; b: string | null; scope: string; set: (k: string, v: string | null) => void }) {
   const A = a ? M.playerBySlug.get(a) : null, B = b ? M.playerBySlug.get(b) : null;
   const cat = tour?.matches?.[0]?._cat;
-  const f = scope === 'season' && tour ? { tour: tour.key } : scope === 'league' && cat ? { cat } : {};
-  const agg = useMemo(() => A && B ? LCL.aggregate(M, f) : [], [M, A, B, scope]);
+  const [yr, setYr] = useState('all'), [mo, setMo] = useState('all');
+  const f = { ...(scope === 'season' && tour ? { tour: tour.key } : scope === 'league' && cat ? { cat } : {}), year: yr, month: mo };
+  const agg = useMemo(() => A && B ? LCL.aggregate(M, f) : [], [M, A, B, scope, yr, mo]);
   const ra = agg.find((r: any) => r.p === A), rb = agg.find((r: any) => r.p === B);
   const mu = useMemo(() => A && B ? LCL.matchups(M) : null, [M, A, B]);
   const meet = useMemo(() => {
@@ -73,6 +75,7 @@ function Players({ M, tour, a, b, scope, set }: { M: Model; tour: any; a: string
     <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]"><Pick M={M} value={A} onPick={v => set('a', v)} label="Player 1" kind="player" /><Swords className="mx-auto text-gold" /><Pick M={M} value={B} onPick={v => set('b', v)} label="Player 2" kind="player" /></div>
     {A && B ? <>
       <div className="seg !flex max-w-md">{([['all', 'All matches'], ['league', 'LCL league'], ['season', 'This season']] as const).map(([k, t]) => <button key={k} aria-pressed={scope === k} className="!flex-1" onClick={() => set('s', k === 'all' ? null : k)}>{t}</button>)}</div>
+      <div className="flex flex-wrap gap-2"><PeriodPick year={yr} month={mo} set={(y, m) => { setYr(y); setMo(m); }} /></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Batting"><div className="card card-pad divide-y divide-line/50">
           <Bar label="Matches" a={ra?.m ?? 0} b={rb?.m ?? 0} />
