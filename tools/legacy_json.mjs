@@ -227,4 +227,5 @@ for (const p of P) {
 function pick(s) { return { m: s.m, r: s.r, w: s.w, f50: s.f50, f100: s.f100, s6: s.s6, f4: s.f4, w5: s.w5, potm: s.potm }; }
 
 fs.writeFileSync(ROOT + 'data/legacy.json', JSON.stringify({ updated: new Date().toISOString(), lastDate, scopes: SCOPES, incomplete, speed, records, history, events, players, watch, drafts, watchDrafts }));
+fs.writeFileSync(ROOT + 'data/legacy_drafts.json', JSON.stringify({ updated: new Date().toISOString(), drafts, watchDrafts }));   // small file for the Supabase autopilot (57/60)
 console.log(`legacy.json: ${Object.values(speed).reduce((a, s) => a + Object.keys(s).length, 0)} speed lists, ${records.length} records, ${history.length} history entries, ${events.length} recent achievements, incomplete careers per format:`, incomplete);

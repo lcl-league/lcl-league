@@ -52,7 +52,7 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
   const busy = useRef<Record<string, boolean>>({}); const [qErr, setQErr] = useState('');
   useEffect(() => {
     if ((phase.k === 'read' || phase.k === 'answer') && !qv[idx] && !busy.current['q' + idx]) {
-      busy.current['q' + idx] = true; const my = idx; const go = (n = 0) => a.question(my).then(q => { setQv(x => ({ ...x, [my]: q })); setQErr(''); }).catch((e: any) => { if (idxRef.current !== my) return; if (n >= 2) setQErr(String(e?.message || 'network')); setTimeout(() => go(n + 1), n < 3 ? 300 : 800); }); go();
+      busy.current['q' + idx] = true; const my = idx; const go = (n = 0) => a.question(my).then(q => { setQv(x => ({ ...x, [my]: q })); setQErr(''); }).catch((e: any) => { if (idxRef.current !== my) return; if (n >= 1) setQErr(/abort|timeout|network|fetch/i.test(String(e?.message || e)) ? 'Slow connection — still trying…' : String(e?.message || 'Still trying…')); setTimeout(() => go(n + 1), n < 3 ? 300 : 800); }); go();
     }
     if ((phase.k === 'reveal' || phase.k === 'break') && !rv[idx] && !busy.current['r' + idx]) {
       busy.current['r' + idx] = true; const my = idx; const go = (n = 0) => a.reveal(my).then(r => setRv(x => ({ ...x, [my]: r }))).catch(() => n < 60 && setTimeout(() => go(n + 1), 300)); go();
@@ -110,7 +110,8 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
     online: rtOn && rtNames ? Math.max(rtNames.length, 1) : live?.online || 0,
     names: rtOn && rtNames ? rtNames : live?.names || [],
     answered: Math.max(live?.answered || 0, (rtAns[idx]?.length || 0) + (chosen[idx] ? 1 : 0)) } : null;
-  const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] === id || awayAt.current[idx] || taken) return; setChosen(c => ({ ...c, [idx]: id })); if (sound) tone(660, 60, 'triangle', 0.08); try { chRef.current?.send({ type: 'broadcast', event: 'ans', payload: { i: idx, d: DEVICE } }); } catch { /* */ } const my = idx, until = S[idx].close + 4000; const send = () => a.answer(my, id).then(() => setErr('')).catch(e => { if (/ANOTHER_PHONE/.test(e.message)) setTaken(true); else if (/timeout|network|fetch/i.test(e.message) && Date.now() < until) setTimeout(send, 500); else setErr(e.message); }); send(); };
+  const pick = (id: string) => { if (phase.k !== 'answer' || chosen[idx] === id || awayAt.current[idx] || taken) return; setChosen(c => ({ ...c, [idx]: id })); if (sound) tone(660, 60, 'triangle', 0.08); try { chRef.current?.send({ type: 'broadcast', event: 'ans', payload: { i: idx, d: DEVICE } }); } catch { /* */ } const my = idx, until = S[idx].close + 4000; const send = () => a.answer(my, id).then(() => setErr('')).catch(e => { if (/ANOTHER_PHONE/.test(e.message)) setTaken(true); else if (/timeout|network|fetch/i.test(e.message) && Date.now() < until) setTimeout(send, 500); else setErr(/timeout|abort|network|fetch/i.test(e.message) ? `Slow connection — your answer to question ${my + 1} may not have saved.` : e.message); }); send(); };
+  useEffect(() => { setErr(''); }, [idx]);   // a message about one question never stays on the next
 
   // sounds and vibration: tick in the last 3 seconds, chime or buzz when the answer shows
   const lastTick = useRef(''); useEffect(() => {

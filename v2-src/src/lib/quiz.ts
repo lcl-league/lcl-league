@@ -36,7 +36,7 @@ export async function loadQuiz(): Promise<Adapter | null | undefined> {
     slots: (d.schedule || []).map((s: any) => ({ idx: s.idx, session: s.session, kind: s.kind, read: L(s.t_read), open: L(s.t_open), close: L(s.t_close) })),
     eligible: !!d.eligible,
     more: (d.more || []).map((x: any) => ({ id: x.id, title: x.title, starts: L(x.starts_at), ends: L(x.ends_at), at: Date.parse(x.starts_at) })),
-    question: async idx => ok<QView>(await fastRpc('quiz_question', { p_event: id, p_idx: idx }, 5000)),
+    question: async idx => ok<QView>(await fastRpc('quiz_question', { p_event: id, p_idx: idx }, 8000)),
     answer: async (idx, c) => { ok(await fastRpc('quiz_answer', { p_event: id, p_idx: idx, p_choice: c, p_device: DEVICE })); },
     away: async idx => { await sb.rpc('quiz_away', { p_event: id, p_idx: idx }); },
     reveal: async idx => ok<Reveal>(await fastRpc('quiz_reveal', { p_event: id, p_idx: idx })),

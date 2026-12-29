@@ -17,7 +17,7 @@ export default function QuizWatch({ a, onExit }: { a: Adapter; onExit: () => voi
   const last = done[done.length - 1];
   useEffect(() => {
     const tick = () => { a.board().then(setBoard).catch(() => { }); a.live(cur?.idx ?? null).then(l => { setOnline(l.online); setAnswered(l.answered); }).catch(() => { }); };
-    tick(); const t = setInterval(tick, 6000); return () => clearInterval(t);
+    tick(); const t = setInterval(tick, 10000); return () => clearInterval(t);
   }, [a, cur?.idx]);
   // the last finished question, with its answer
   useEffect(() => {
