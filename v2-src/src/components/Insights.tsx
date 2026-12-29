@@ -130,13 +130,14 @@ export function StreaksPage() {
 const DFMT: [string, string][] = [['all', 'All formats'], ['Club', 'LCL (Club)'], ['T10', 'T10'], ['T20', 'T20'], ['ODI', 'ODI'], ['Test', 'Test'], ['100 Ball', 'The Hundred']];
 export function DucksPage() {
   const { M } = useData(); const D = useMemo(() => M ? LCL.ducks(M) : null, [M]);
-  const [tab, setTab] = useState<'d' | 'g' | 'p'>('d'); const [yr, setYr] = useState('all'); const [fm, setFm] = useState('all'); const [more, setMore] = useState(false); const [all, setAll] = useState(false);
+  const [tab, setTab] = useState<'d' | 'g' | 'p' | 's'>('d'); const [yr, setYr] = useState('all'); const [fm, setFm] = useState('all'); const [more, setMore] = useState(false); const [all, setAll] = useState(false);
   const years = useMemo(() => D ? [...new Set<string>(D.all.map((o: any) => (o.m.date || '').slice(0, 4)).filter(Boolean))].sort().reverse() : [], [D]);
   const ok = (m: any) => (yr === 'all' || (m.date || '').startsWith(yr)) && (fm === 'all' || m.format === fm);
   const V = useMemo(() => {
     if (!D) return null;
     const agg = new Map<string, any>();
-    D.all.forEach((o: any) => { if (!ok(o.m)) return; let a = agg.get(o.ref.key); if (!a) agg.set(o.ref.key, a = { ref: o.ref, inns: 0, d: 0, g: 0, p: 0 }); a.inns++; a.d += o.d; a.g += o.g; });
+    D.all.forEach((o: any) => { if (!ok(o.m)) return; let a = agg.get(o.ref.key); if (!a) agg.set(o.ref.key, a = { ref: o.ref, inns: 0, d: 0, g: 0, p: 0, s: 0 }); a.inns++; a.d += o.d; a.g += o.g; a.s += o.s1 || 0; });
+    const single = D.all.filter((o: any) => o.s1 && ok(o.m));
     const ducks = D.list.filter((o: any) => ok(o.m));
     const byMatch = new Map<string, any[]>();
     ducks.forEach((o: any) => { if (o.m.format !== 'Test') return; const k = o.ref.key + '|' + o.m.id; byMatch.set(k, [...(byMatch.get(k) || []), o]); });
@@ -144,28 +145,28 @@ export function DucksPage() {
     pairs.forEach(pr => { const a = agg.get(pr.ref.key); if (a) a.p++; });
     const rows = [...agg.values()];
     const by = (f: string) => rows.filter(r => r[f]).sort((a, b) => b[f] - a[f] || a.inns - b.inns);
-    return { ducks, golden: ducks.filter((o: any) => o.golden), pairs: pairs.sort((a, b) => (a.m.date < b.m.date ? 1 : -1)), most: by('d'), mostG: by('g'), mostP: by('p'), inns: rows.reduce((t, r) => t + r.inns, 0) };
+    return { ducks, golden: ducks.filter((o: any) => o.golden), pairs: pairs.sort((a, b) => (a.m.date < b.m.date ? 1 : -1)), most: by('d'), mostG: by('g'), mostP: by('p'), mostS: by('s'), single, inns: rows.reduce((t, r) => t + r.inns, 0) };
   }, [D, yr, fm]);
   if (!M || !D || !V) return <Loading />;
   const who = (o: any) => o.ref.p ? <PlayerLink p={o.ref.p} /> : o.ref.name;
-  const board = tab === 'd' ? V.most : tab === 'g' ? V.mostG : V.mostP, f = tab;
-  const latest: any[] = tab === 'd' ? V.ducks.slice().reverse() : tab === 'g' ? V.golden.slice().reverse() : V.pairs;
+  const board = tab === 'd' ? V.most : tab === 'g' ? V.mostG : tab === 's' ? V.mostS : V.mostP, f = tab;
+  const latest: any[] = tab === 'd' ? V.ducks.slice().reverse() : tab === 'g' ? V.golden.slice().reverse() : tab === 's' ? V.single.slice().reverse() : V.pairs;
   const shown = more ? latest.slice(0, 60) : latest.slice(0, 12);
-  const unit = tab === 'd' ? '🦆' : tab === 'g' ? '🥇🦆' : '🦆🦆';
-  const total = tab === 'd' ? V.ducks.length : tab === 'g' ? V.golden.length : V.pairs.length;
+  const unit = tab === 'd' ? '🦆' : tab === 'g' ? '🥇🦆' : tab === 's' ? '' : '🦆🦆';
+  const total = tab === 'd' ? V.ducks.length : tab === 'g' ? V.golden.length : tab === 's' ? V.single.length : V.pairs.length;
   const scope = [yr === 'all' ? 'all years' : yr, fm === 'all' ? 'all formats' : DFMT.find(x => x[0] === fm)?.[1]].join(' · ');
   return <div className="space-y-5">
-    <PageHead eyebrow="Just for fun" title="🦆 Duck club" sub="A duck is out for 0. A golden duck is out first ball. A pair is a duck in both innings of the same Test. 0 not out and did not bat are not ducks." />
+    <PageHead eyebrow="Just for fun" title="🦆 Duck club" sub="A duck is out for 0. A golden duck is out first ball. A pair is a duck in both innings of the same Test. Single-digit outs = out for 1 to 9. 0 not out and did not bat are not ducks." />
     <div className="flex flex-wrap items-center gap-2">
       <select className="select w-auto" value={yr} onChange={e => setYr(e.target.value)} aria-label="Year"><option value="all">All years</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
       <select className="select w-auto" value={fm} onChange={e => { setFm(e.target.value); if (e.target.value !== 'all' && e.target.value !== 'Test' && tab === 'p') setTab('d'); }} aria-label="Format">{DFMT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
     </div>
-    <Seg label="Show" value={tab} onChange={v => { setTab(v); setMore(false); setAll(false); }} options={[['d', `Ducks ${V.ducks.length}`], ['g', `Golden ducks ${V.golden.length}`], ...((fm === 'all' || fm === 'Test') ? [['p', `Pairs ${V.pairs.length}`]] : []) as any]} />
-    <p className="text-[12.5px] text-mute">{total} {tab === 'd' ? 'ducks' : tab === 'g' ? 'golden ducks' : 'pairs (Tests only)'} in {V.inns.toLocaleString()} innings · {scope}</p>
+    <Seg label="Show" value={tab} onChange={v => { setTab(v); setMore(false); setAll(false); }} options={[['d', `Ducks ${V.ducks.length}`], ['g', `Golden ducks ${V.golden.length}`], ['s', `Out for 1–9: ${V.single.length}`], ...((fm === 'all' || fm === 'Test') ? [['p', `Pairs ${V.pairs.length}`]] : []) as any]} />
+    <p className="text-[12.5px] text-mute">{total} {tab === 'd' ? 'ducks' : tab === 'g' ? 'golden ducks' : tab === 's' ? 'single-digit dismissals (out for 1–9)' : 'pairs (Tests only)'} in {V.inns.toLocaleString()} innings · {scope}</p>
     <div className="grid gap-4 md:grid-cols-2">
-      <Section title={tab === 'd' ? 'Most ducks' : tab === 'g' ? 'Most golden ducks' : 'Most pairs'}>{board.length ? <div className="card divide-y divide-line/70">{(all ? board : board.slice(0, 15)).map((o: any, i: number) => <div key={i} className="flex items-center gap-3 px-3 py-2 text-[13.5px]"><span className="w-5 text-center font-bold text-mute">{i + 1}</span><span className="min-w-0 flex-1 truncate">{who(o)}</span><span className="text-sub">{o[f]} {unit}{tab === 'd' ? <span className="text-mute"> in {o.inns} inns</span> : null}</span></div>)}</div> : <div className="card card-pad text-[13px] text-mute">None for {scope}.</div>}
+      <Section title={tab === 'd' ? 'Most ducks' : tab === 'g' ? 'Most golden ducks' : tab === 's' ? 'Most single-digit outs' : 'Most pairs'}>{board.length ? <div className="card divide-y divide-line/70">{(all ? board : board.slice(0, 15)).map((o: any, i: number) => <div key={i} className="flex items-center gap-3 px-3 py-2 text-[13.5px]"><span className="w-5 text-center font-bold text-mute">{i + 1}</span><span className="min-w-0 flex-1 truncate">{who(o)}</span><span className="text-right text-sub">{o[f]} {unit}{tab === 's' ? 'outs' : ''}{tab === 'd' || tab === 's' ? <span className="block text-[11.5px] text-mute">{tab === 'd' ? `1–9 outs ${o.s} · ` : `ducks ${o.d} · `}{o.inns} inns</span> : null}</span></div>)}</div> : <div className="card card-pad text-[13px] text-mute">None for {scope}.</div>}
         {board.length > 15 && <button className="btn-ghost mt-2 w-full" onClick={() => setAll(!all)}>{all ? 'Show top 15' : `Show all ${board.length} players`}</button>}</Section>
-      <Section title={tab === 'p' ? 'Every pair' : 'Latest'}>{shown.length ? <div className="card divide-y divide-line/70">{shown.map((o: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(o.m.id)}`} className="flex items-center gap-3 px-3 py-2 text-[13px] hover:bg-card2"><span>{tab === 'p' ? '🦆🦆' : o.golden ? '🥇🦆' : '🦆'}</span><span className="min-w-0 flex-1 truncate"><b>{o.ref.name}</b> v {o.opp?.name}{tab === 'p' ? (o.bowlers.length ? ` · b ${o.bowlers.join(', b ')}` : '') : o.bowler ? ` · b ${o.bowler}` : ''}{tab !== 'p' && fm === 'all' ? <span className="text-mute"> · {o.m.format === 'Club' ? 'LCL' : o.m.format}</span> : null}</span><span className="shrink-0 text-mute">{dfmt(o.m.date)}</span></Link>)}</div> : <div className="card card-pad text-[13px] text-mute">None for {scope}.</div>}
+      <Section title={tab === 'p' ? 'Every pair' : 'Latest'}>{shown.length ? <div className="card divide-y divide-line/70">{shown.map((o: any, i: number) => <Link key={i} to={`/matches/${encodeURIComponent(o.m.id)}`} className="flex items-center gap-3 px-3 py-2 text-[13px] hover:bg-card2"><span className="w-8 text-center font-bold">{tab === 's' ? `${o.r} (${o.b})` : tab === 'p' ? '🦆🦆' : o.golden ? '🥇🦆' : '🦆'}</span><span className="min-w-0 flex-1 truncate"><b>{o.ref.name}</b> v {o.opp?.name}{tab === 'p' ? (o.bowlers.length ? ` · b ${o.bowlers.join(', b ')}` : '') : o.bowler ? ` · b ${o.bowler}` : ''}{tab !== 'p' && fm === 'all' ? <span className="text-mute"> · {o.m.format === 'Club' ? 'LCL' : o.m.format}</span> : null}</span><span className="shrink-0 text-mute">{dfmt(o.m.date)}</span></Link>)}</div> : <div className="card card-pad text-[13px] text-mute">None for {scope}.</div>}
         {latest.length > 12 && <button className="btn-ghost mt-2 w-full" onClick={() => setMore(!more)}>{more ? 'Show less' : `Show more (${Math.min(60, latest.length)})`}</button>}</Section>
     </div>
   </div>;

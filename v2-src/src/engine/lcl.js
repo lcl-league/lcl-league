@@ -1941,7 +1941,8 @@ const LCL = (() => {
     model.matches.forEach(m => { if (m.lite) return; const yr = (m.date || '').slice(0, 4);
       m.innings.forEach(inn => (inn.batting || []).forEach(e => { if (e.placeholder || !((e.b || 0) > 0 || e.out)) return;
         const r = pref(model, e.name), d = e.out && (e.r || 0) === 0 ? 1 : 0, g = d && e.b === 1 ? 1 : 0;
-        all.push({ ref: r, m, d, g });
+        const s1 = e.out && (e.r || 0) >= 1 && (e.r || 0) <= 9 ? 1 : 0;   // out for a single-digit score (1–9)
+        all.push({ ref: r, m, d, g, s1, r: e.r || 0, b: e.b || 0, team: inn._team, opp: inn._opp, bowler: e.bowler, kind: e.kind });
         bump(car, r.key, { ref: r }, d, g); bump(season, r.key + '|' + yr, { ref: r, year: yr }, d, g); if (m._tour) bump(tour, r.key + '|' + m._tour.key, { ref: r, tour: m._tour }, d, g);
         if (d) list.push({ ref: r, m, team: inn._team, opp: inn._opp, golden: !!g, b: e.b || 0, bowler: e.bowler, kind: e.kind }); })); });
     const top = (map, f) => [...map.values()].filter(o => o[f]).sort((a, b) => b[f] - a[f] || a.inns - b.inns);
