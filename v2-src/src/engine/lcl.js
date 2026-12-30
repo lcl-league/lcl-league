@@ -1966,7 +1966,7 @@ const LCL = (() => {
   // generic run finder over a chronological sequence of {ok: true|false|null, m}; null = skipped (does not count or break)
   function runsOf(seq) {
     const runs = []; let cur = null;
-    seq.forEach(s => { if (s.ok == null) return; if (s.ok) { if (!cur) runs.push(cur = { len: 0, from: s.m, to: s.m, items: [] }); cur.len++; cur.to = s.m; cur.items.push(s); } else { if (cur) cur.brokenBy = s.m; cur = null; } });
+    seq.forEach(s => { if (s.ok == null) return; if (s.ok) { if (!cur) runs.push(cur = { len: 0, from: s.m, to: s.m, items: [] }); cur.len++; cur.to = s.m; cur.items.push(s); } else { if (cur) { cur.brokenBy = s.m; cur.brokenItem = s; } cur = null; } });
     if (cur) cur.open = true;
     return runs;
   }
@@ -1987,13 +1987,13 @@ const LCL = (() => {
       const xs = p.matches.filter(x => !x.m.lite && (!fmt || x.m.format === fmt)).sort(cmp); if (!xs.length) return;
       const inns = [], bowl = [], match = [], res = [], fin = [];
       xs.forEach(x => {
-        x.bat.forEach(({ e }) => { if (!e.placeholder && ((e.b || 0) > 0 || e.out)) inns.push({ m: x.m, e: { r: e.r || 0, b: e.b || 0, out: !!e.out } }); });
-        const spell = x.bowl.filter(({ e }) => (e.balls || 0) > 0); if (spell.length) bowl.push({ m: x.m, w: spell.reduce((a, { e }) => a + (e.w || 0), 0) });
+        x.bat.forEach(({ e }) => { if (!e.placeholder && ((e.b || 0) > 0 || e.out)) inns.push({ m: x.m, t: x.team, e: { r: e.r || 0, b: e.b || 0, out: !!e.out } }); });
+        const spell = x.bowl.filter(({ e }) => (e.balls || 0) > 0); if (spell.length) bowl.push({ m: x.m, t: x.team, w: spell.reduce((a, { e }) => a + (e.w || 0), 0) });
         match.push({ m: x.m, x }); if (x.team && x.m._teams.length === 2) { res.push({ m: x.m, x }); if (x.m._final) fin.push({ m: x.m, x }); } });
       const R = {};
       PSTREAKS.forEach(([k, , , kind, f]) => {
-        const src = kind === 'inn' ? inns.map(s => ({ m: s.m, ok: f(s.e), v: s.e.r })) : kind === 'bowl' ? bowl.map(s => ({ m: s.m, ok: f(s.w), v: s.w }))
-          : kind === 'match' ? match.map(s => ({ m: s.m, ok: f(s.x) })) : kind === 'res' ? res.map(s => ({ m: s.m, ok: f(s.x) })) : fin.map(s => ({ m: s.m, ok: f(s.x) }));
+        const src = kind === 'inn' ? inns.map(s => ({ m: s.m, t: s.t, ok: f(s.e), v: s.e.r, out: s.e.out })) : kind === 'bowl' ? bowl.map(s => ({ m: s.m, t: s.t, ok: f(s.w), v: s.w }))
+          : kind === 'match' ? match.map(s => ({ m: s.m, t: s.x.team, ok: f(s.x) })) : kind === 'res' ? res.map(s => ({ m: s.m, t: s.x.team, ok: f(s.x) })) : fin.map(s => ({ m: s.m, t: s.x.team, ok: f(s.x) }));
         const runs = runsOf(src); if (!runs.length) return;
         const best = runs.reduce((a, r) => r.len > a.len || (r.len === a.len && r.open) ? r : a, runs[0]);
         const cur = runs[runs.length - 1].open ? runs[runs.length - 1] : null;
@@ -2025,7 +2025,8 @@ const LCL = (() => {
       const win = runsOf(r.seq.map(s => ({ m: s.m, ok: s.res === 'N' ? null : s.res === 'W' })));
       const unb = runsOf(r.seq.map(s => ({ m: s.m, ok: s.res === 'N' ? null : s.res !== 'L' })));
       const pick = runs => ({ best: runs.reduce((a, x) => !a || x.len > a.len ? x : a, null), cur: runs.length && runs[runs.length - 1].open ? runs[runs.length - 1] : null });
-      r.win = pick(win); r.unb = pick(unb);
+      const lose = runsOf(r.seq.map(s => ({ m: s.m, ok: s.res === 'N' ? null : s.res === 'L' })));
+      r.win = pick(win); r.unb = pick(unb); r.lose = pick(lose); r.winRuns = win; r.loseRuns = lose;
       r.p = r.seq.length; r.w = r.seq.filter(s => s.res === 'W').length;
       // finals: tournaments the team took part in, in order
       const mine = tours.filter(o => o.t.matches.some(m => m._teams.includes(r.t)) && o.champ);

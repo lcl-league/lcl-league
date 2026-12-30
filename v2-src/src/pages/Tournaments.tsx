@@ -1,3 +1,4 @@
+import PointsRace from '../components/PointsRace';
 import { useLocks } from '../lib/extras';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -78,6 +79,7 @@ export function TournamentPage() {
         <thead><tr><th className="l w-8">#</th><th className="l">Team</th><th>P</th><th>W</th><th>L</th><th>T/NR</th><th>NRR</th><th>Pts</th><th className="hidden sm:table-cell">Form</th></tr></thead>
         <tbody>{d.table.map((r: any, i: number) => <tr key={r.t.code}><td className="l font-semibold text-mute">{i + 1}</td><td className="l"><span className="flex items-center gap-2"><TeamBadge t={r.t} size={28} /><TeamLink t={r.t} className="font-semibold" /></span></td><td>{r.p}</td><td>{r.w}</td><td>{r.l}</td><td>{r.ti + r.nr + r.d}</td><td>{r.nrr == null ? '–' : (r.nrr > 0 ? '+' : '') + r.nrr.toFixed(3)}</td><td className="font-bold text-ink">{r.pct != null ? `${(r.pct * 100).toFixed(1)}%` : r.pts}</td><td className="hidden sm:table-cell"><FormStrip form={r.form} /></td></tr>)}</tbody>
       </table></div><div className="border-t border-line px-4 py-2 text-[11.5px] text-mute">League matches only (knockouts not counted). NRR = net run rate.</div></div> : <Empty title="No points table for this tournament" />)}
+      {tab === 'table' && d.table.length > 0 && !/test\s*championship/i.test(t.name + ' ' + (t.competition || '')) && <PointsRace tour={t} />}
       {tab === 'fixtures' && (fx_.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{fx_.map(f => <FixtureCard key={f.id} f={f} />)}</div> : <Empty title="No fixtures left" icon="📅">Every scheduled match has been played.</Empty>)}
       {tab === 'results' && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{t.matches.slice().reverse().map((m: any) => <MatchCard key={m.id} m={m} />)}</div>}
       {tab === 'stats' && <div className="grid gap-4 lg:grid-cols-2">

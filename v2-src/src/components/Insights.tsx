@@ -112,15 +112,56 @@ export function HotStreaks({ max = 6 }: { max?: number }) {
   </Section>;
 }
 export function StreaksPage() {
-  const H = useStreaks(); const [k, setK] = useState('b30'), [mode, setMode] = useState<'active' | 'best'>('active');
-  if (!H) return <Loading />;
-  const rows = (H.S.board(k, mode) as any[]).slice(0, 30), def = H.defs.find((d: any) => d.k === k);
+  const { M } = useData();
+  const [grp, setGrp] = useState<'Batting' | 'Bowling' | 'Achievement' | 'Unwanted' | 'Teams'>('Batting');
+  const [fmt, setFmt] = useState('all'), [k, setK] = useState('b30'), [mode, setMode] = useState<'active' | 'best' | 'broken'>('active');
+  const [scope, setScope] = useState('all'), [more, setMore] = useState(false);
+  const S = useMemo(() => M ? LCL.playerStreaks(M, fmt === 'all' ? null : fmt) : null, [M, fmt]);
+  const T = useMemo(() => M ? LCL.teamStreaks(M, scope) : null, [M, scope]);
+  if (!M || !S || !T) return <Loading />;
+  const defs = (S.defs as any[]).filter(d => d.group === grp), def = defs.find(d => d.k === k) || defs[0];
+  const rows = grp === 'Teams' || !def ? [] : (S.board(def.k, mode) as any[]);
+  const shown = more ? rows.slice(0, 100) : rows.slice(0, 25);
+  const vs = (r: any) => r.t ? r.m._teams.find((x: any) => x !== r.t)?.code : '';
+  const why = (it: any, d: any) => { if (!it) return ''; const opp = vs(it) ? ` v ${vs(it)}` : '';
+    if (d.k.startsWith('b') || d.k === 'duck' || d.k === 'gduck' || d.k === 'single') return `${it.v}${it.out === false ? '*' : ''}${opp}`;
+    if (d.k.startsWith('w')) return `${it.v} wkt${it.v === 1 ? '' : 's'}${opp}`;
+    if (d.k === 'win' || d.k === 'final') return `lost${opp}`; return `not POTM${opp}`; };
+  const pickGrp = (g: typeof grp) => { setGrp(g); setMore(false); if (g !== 'Teams') { const d = (S.defs as any[]).find(x => x.group === g); if (d) setK(d.k); } };
+  const lastT = (T.rows as any[]).reduce((d: string, r: any) => { const x = r.seq[r.seq.length - 1]; return x && String(x.m.date) > d ? String(x.m.date) : d; }, '');
+  const fresh = (run: any) => !!run && String(run.to.date) >= new Date(Date.parse(lastT.slice(0, 10)) - 180 * 864e5).toISOString().slice(0, 10);   // teams that still play
+  const tRows = (T.rows as any[]).map(r => ({ ...r, win: { ...r.win, cur: fresh(r.win.cur) ? r.win.cur : null }, unb: { ...r.unb, cur: fresh(r.unb.cur) ? r.unb.cur : null }, lose: r.lose && { ...r.lose, cur: fresh(r.lose.cur) ? r.lose.cur : null } }));
+  const team = (r: any, len: number, from: any, to: any, note?: string) => <Link key={r.t.code + (from?.id || '')} to={`/teams/${r.t.id}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2"><TeamBadge t={r.t} size={30} />
+    <span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.t.name}</b><span className="text-[11.5px] text-mute">{dfmt(from?.date)} – {to ? dfmt(to.date) : 'now'}{note ? ` · ${note}` : ''}</span></span><span className="score text-[20px] text-gold">{len}</span></Link>;
+  const tList = (title: string, eyebrow: string, list: any[], empty: string) => <Section title={title} eyebrow={eyebrow}>{list.length ? <div className="card divide-y divide-line/70">{list}</div> : <div className="card card-pad text-[13px] text-mute">{empty}</div>}</Section>;
+  const brokenWins = tRows.flatMap(r => (r.winRuns || []).filter((x: any) => !x.open && x.len >= 3 && x.brokenBy).map((x: any) => ({ r, x }))).sort((a, b) => String(b.x.brokenBy.date).localeCompare(String(a.x.brokenBy.date))).slice(0, 12);
   return <div className="space-y-5">
-    <PageHead eyebrow="Statistics" title="Streaks" sub="Players and teams on a run — streaks still going, and the best ever." />
-    <div className="flex flex-wrap gap-2"><select className="select h-10" value={k} onChange={e => setK(e.target.value)} aria-label="Streak">{H.defs.map((d: any) => <option key={d.k} value={d.k}>{d.label}</option>)}</select>
-      <div className="seg"><button aria-pressed={mode === 'active'} onClick={() => setMode('active')}>Still going</button><button aria-pressed={mode === 'best'} onClick={() => setMode('best')}>Best ever</button></div></div>
-    {!rows.length ? <Empty title="No streaks here yet" icon="🔥" /> : <div className="card divide-y divide-line/70">{rows.map((r: any, i: number) => <Link key={i} to={`/players/${r.p.slug}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2"><span className="w-5 text-center text-[13px] font-bold text-mute">{i + 1}</span><Avatar p={r.p} size={34} /><span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.p.name}</b><span className="text-[11.5px] text-mute">{dfmt(r.from.date)} – {mode === 'active' ? 'now' : dfmt(r.to.date)}</span></span><span className="score text-[20px] text-gold">{r.len}</span><span className="w-14 text-[11px] text-mute">{def?.unit}</span></Link>)}</div>}
-    <Section title="Team winning runs" eyebrow="Still going">{H.teams.length ? <div className="card divide-y divide-line/70">{H.teams.map((r: any) => <Link key={r.t.code} to={`/teams/${r.t.id}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2"><TeamBadge t={r.t} size={30} /><span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{r.t.name}</span><span className="score text-[20px] text-gold">{r.win.cur.len}</span></Link>)}</div> : <div className="card card-pad text-[13px] text-mute">No team is on a winning run of 2 or more.</div>}</Section>
+    <PageHead eyebrow="Statistics" title="Streaks" sub="Runs of matches or innings in a row — the ones you want (50s, wickets, wins) and the ones you don't (ducks, wicketless spells, defeats). Still going, best ever, and recently broken." />
+    <Seg label="Streak group" value={grp} onChange={pickGrp} options={[['Batting', '🏏 Batting'], ['Bowling', '🎯 Bowling'], ['Achievement', '🏆 Achievements'], ['Unwanted', '😬 Unwanted'], ['Teams', '🛡️ Teams']]} />
+    {grp !== 'Teams' ? <>
+      <div className="flex flex-wrap items-center gap-2">
+        <select className="select h-10 w-auto" value={fmt} onChange={e => setFmt(e.target.value)} aria-label="Format">{[['all', 'All cricket'], ['Club', 'LCL (Club)'], ['T10', 'T10'], ['T20', 'T20I'], ['ODI', 'ODI'], ['Test', 'Test'], ['100 Ball', 'The Hundred']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        <div className="seg"><button aria-pressed={mode === 'active'} onClick={() => setMode('active')}>Still going</button><button aria-pressed={mode === 'best'} onClick={() => setMode('best')}>{grp === 'Unwanted' ? 'Longest ever' : 'Best ever'}</button><button aria-pressed={mode === 'broken'} onClick={() => setMode('broken')}>Recently broken</button></div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">{defs.map(d => <button key={d.k} onClick={() => { setK(d.k); setMore(false); }} className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${def?.k === d.k ? 'border-gold bg-gold/15 text-gold' : 'border-line text-mute'}`}>{d.label}</button>)}</div>
+      <p className="text-[12.5px] text-mute">{def?.label} in a row ({def?.unit}){mode === 'broken' ? ' — streaks of 2 or more that ended, newest first, with what ended them' : mode === 'active' ? ' — streaks still running' : ''}. {grp === 'Bowling' || def?.k === 'w0' ? 'Only matches where he bowled count.' : grp === 'Batting' || grp === 'Unwanted' ? 'Only innings where he batted count.' : ''}</p>
+      {!shown.length ? <Empty title="No streaks here" icon="🔥" /> : <div className="card divide-y divide-line/70">{shown.map((r: any, i: number) => <Link key={i} to={`/players/${r.p.slug}`} className="flex items-center gap-3 px-3 py-2 hover:bg-card2">
+        <span className="w-5 text-center text-[13px] font-bold text-mute">{i + 1}</span><Avatar p={r.p} size={34} />
+        <span className="min-w-0 flex-1"><b className="block truncate text-[13.5px]">{r.p.name}</b><span className="block text-[11.5px] text-mute">{dfmt(r.from.date)} – {mode === 'active' ? 'now' : dfmt(r.to.date)}</span>
+          {mode === 'broken' && r.brokenBy && <span className="block text-[11.5px] text-red">Ended {dfmt(r.brokenBy.date)} — {why(r.brokenItem, def)}</span>}</span>
+        <span className={`score text-[20px] ${grp === 'Unwanted' ? 'text-red' : 'text-gold'}`}>{r.len}</span><span className="w-14 text-[11px] text-mute">{def?.unit}</span></Link>)}</div>}
+      {rows.length > 25 && <button className="btn-ghost w-full" onClick={() => setMore(!more)}>{more ? 'Show top 25' : `Show more (${Math.min(100, rows.length)})`}</button>}
+    </> : <>
+      <select className="select h-10 w-auto" value={scope} onChange={e => setScope(e.target.value)} aria-label="Scope">{(T.scopes as any[]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {tList('Winning runs', '🔥 Still going', tRows.filter(r => r.win.cur?.len >= 2).sort((a, b) => b.win.cur.len - a.win.cur.len).map(r => team(r, r.win.cur.len, r.win.cur.from, null)), 'No team is on a winning run of 2 or more.')}
+        {tList('Longest winning runs', '🏆 Best ever', tRows.filter(r => r.win.best).sort((a, b) => b.win.best.len - a.win.best.len).slice(0, 10).map(r => team(r, r.win.best.len, r.win.best.from, r.win.best.open ? null : r.win.best.to)), '—')}
+        {tList('Unbeaten runs', '🛡️ Still going (wins, ties, no results)', tRows.filter(r => r.unb.cur?.len >= 2 && r.unb.cur.len !== r.win.cur?.len).sort((a, b) => b.unb.cur.len - a.unb.cur.len).map(r => team(r, r.unb.cur.len, r.unb.cur.from, null)), 'No unbeaten runs beyond the winning runs.')}
+        {tList('Losing runs', '😬 Still going (unwanted)', tRows.filter(r => r.lose?.cur?.len >= 2).sort((a, b) => b.lose.cur.len - a.lose.cur.len).map(r => team(r, r.lose.cur.len, r.lose.cur.from, null)), 'No team is on a losing run of 2 or more.')}
+        {tList('Longest losing runs', '😬 Worst ever', tRows.filter(r => r.lose?.best).sort((a, b) => b.lose.best.len - a.lose.best.len).slice(0, 10).map(r => team(r, r.lose.best.len, r.lose.best.from, r.lose.best.open ? null : r.lose.best.to)), '—')}
+        {tList('Winning runs recently broken', '💥 Who ended them', brokenWins.map(({ r, x }) => team(r, x.len, x.from, x.to, `ended ${dfmt(x.brokenBy.date)} by ${x.brokenBy._winner ? x.brokenBy._winner.code : 'a tie / no result'}`)), 'No winning run of 3+ has ended yet.')}
+      </div>
+    </>}
   </div>;
 }
 
