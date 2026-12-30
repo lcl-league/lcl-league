@@ -909,7 +909,7 @@ const LCL = (() => {
     return f;
   }
   // the ranking tables: one per international format, one per domestic league (LCL, The Hundred, BBL ...)
-  const RANK_MIN = 5, MISS_PCT = 0.03;
+  const RANK_MIN = 5, MISS_PCT = 0.03, MISS_SHARE = 0.05, MISS_CAP = 0.3;
   const INTL_FMTS = [['Test', 'Test'], ['ODI', 'ODI'], ['T20', 'T20I'], ['T10', 'T10']];
   function formTables(model) {
     const out = [], has = (c, f) => model.matches.some(m => !m.lite && m._cat === c && m.format === f);
@@ -937,10 +937,8 @@ const LCL = (() => {
     const wOf = m => recencyW(model, m.date, asOf), inMs = new Set(ms);
     const latest = ms.reduce((d, m) => String(m.date) > d ? String(m.date) : d, ''), cutoff = latest ? new Date(new Date(latest.slice(0, 10)) - 730 * 864e5).toISOString().slice(0, 10) : '';
     const res = { bat: [], bowl: [] };
-    // missed matches: his current team in this table played without him (left out, rested or not available).
-    // Counted from his first match for that team, over the 12 months up to the table's latest match; each one
-    // takes MISS_PCT off his rating, so players who keep playing get the advantage.
-    const MISS = (model.cfg.rankWeights && model.cfg.rankWeights.missed != null) ? +model.cfg.rankWeights.missed : MISS_PCT;
+    // missed matches: his current team in this table played without him (left out, rested or not available),
+    // counted from his first match for that team; the reduction rule is below the player loop.
     const win0 = latest ? new Date(new Date(latest.slice(0, 10)) - 365 * 864e5).toISOString().slice(0, 10) : '';
     const byTeam = new Map(); ms.forEach(m => m._teams.forEach(t => { let a = byTeam.get(t); if (!a) byTeam.set(t, a = []); a.push(m); }));
     // the ageing clock for each player is the date of his own team's latest match in this table, so his rating only
@@ -962,19 +960,36 @@ const LCL = (() => {
       // to be ranked: at least RANK_MIN innings in this table, and a match in it within 2 years of its latest match
       const mine = p.matches.filter(x => inMs.has(x.m) && x.team).sort((a, b) => String(a.m.date).localeCompare(String(b.m.date)));
       const last = mine.length ? String(mine[mine.length - 1].m.date) : '', active = last >= cutoff;
-      let missed = 0, team = null;
+      let missed = 0, team = null, tg = 0;
       if (mine.length) {
         team = mine[mine.length - 1].team; const played = new Set(mine.map(x => x.m));
-        const since = String(mine.find(x => x.team === team).m.date), from = since > win0 ? since : win0;
-        missed = (byTeam.get(team) || []).filter(m => String(m.date) >= from && !played.has(m)).length;
+        const since = String(mine.find(x => x.team === team).m.date);
+        // domestic leagues are played one season a year: count only his team's matches in its latest season;
+        // internationals: his team's matches in the last 12 months
+        const lastTour = cat === 'League' ? (byTeam.get(team) || []).reduce((a, m) => !a || String(m.date) > String(a.date) ? m : a, null)?._tour : null;
+        const from = since > win0 || lastTour ? since : win0;
+        const tm = (byTeam.get(team) || []).filter(m => String(m.date) >= from && (!lastTour || m._tour === lastTour));
+        tg = tm.length; missed = tm.filter(m => !played.has(m)).length;
       }
-      const decay = Math.pow(1 - MISS, missed);
-      if (bw && bi >= RANK_MIN && active) res.bat.push({ p, rating: Math.round(bs / bw * ramp(bi) * decay), inns: bi, n, best: Math.round(best), last, missed, team, provisional: false });
-      if (ow && oi >= RANK_MIN && active) res.bowl.push({ p, rating: Math.round(os / ow * ramp(oi) * decay), inns: oi, n, best: Math.round(bestB), last, missed, team, provisional: false });
+      if (bw && bi >= RANK_MIN && active) res.bat.push({ p, base: bs / bw * ramp(bi), inns: bi, n, best: Math.round(best), last, missed, tg, team, provisional: false });
+      if (ow && oi >= RANK_MIN && active) res.bowl.push({ p, base: os / ow * ramp(oi), inns: oi, n, best: Math.round(bestB), last, missed, tg, team, provisional: false });
     });
+    // missed matches (owner's decision, 30 Dec 2026): squads rotate, so missing some matches is normal.
+    // Free share = what the regulars in this table miss (the quarter of ranked players who miss least), and never less
+    // than 1 match. Beyond that the rating drops by share, not by count, so a 24-match LCL season and a 7-match
+    // T20I year are treated alike: every 10% of his team's matches missed beyond the free share takes MISS_SHARE off,
+    // up to MISS_CAP.
+    const shares = [...new Map([...res.bat, ...res.bowl].filter(r => r.tg).map(r => [r.p, r.missed / r.tg])).values()].sort((a, b) => a - b);
+    const freeShare = shares.length ? shares[Math.floor((shares.length - 1) / 4)] : 0;
+    res.freeShare = freeShare;
+    [res.bat, res.bowl].forEach(l => l.forEach(r => {
+      r.allowed = Math.max(1, Math.round(freeShare * r.tg)); r.excess = Math.max(0, r.missed - r.allowed);
+      r.cut = r.tg ? Math.min(MISS_CAP, MISS_SHARE * 10 * r.excess / r.tg) : 0;
+      r.rating = Math.round(r.base * (1 - r.cut)); delete r.base;
+    }));
     res.bat.sort((a, b) => b.rating - a.rating); res.bowl.sort((a, b) => b.rating - a.rating);
     const bm = new Map(res.bowl.map(r => [r.p, r]));
-    res.ar = res.bat.map(b => { const o = bm.get(b.p); return o && b.rating >= 200 && o.rating >= 200 ? { p: b.p, rating: Math.round(b.rating * o.rating / 1000), bat: b.rating, bowl: o.rating, provisional: b.provisional || o.provisional, n: b.n, missed: b.missed, team: b.team, last: b.last } : null; })
+    res.ar = res.bat.map(b => { const o = bm.get(b.p); return o && b.rating >= 200 && o.rating >= 200 ? { p: b.p, rating: Math.round(b.rating * o.rating / 1000), bat: b.rating, bowl: o.rating, provisional: b.provisional || o.provisional, n: b.n, missed: b.missed, excess: b.excess, allowed: b.allowed, tg: b.tg, cut: b.cut, team: b.team, last: b.last } : null; })
       .filter(Boolean).sort((a, b) => b.rating - a.rating);
     [res.bat, res.bowl, res.ar].forEach(l => l.forEach((r, i) => r.rank = i + 1));
     return res;

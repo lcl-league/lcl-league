@@ -381,7 +381,7 @@ export function RankingsHow() {
       <div className="card card-pad space-y-2 text-[13.5px] leading-relaxed">
         <p>Matches in the <b>last 12 months count in full</b>, 12–24 months count half, older ones a quarter.</p>
         <p>New players start lower: with fewer than 10 matches the rating is scaled from 50% upward (55% after 1 match, 95% after 9).</p>
-        <p><b>Missed matches:</b> each match your current team played without you in the last 12 months takes 3% off — players who keep playing get the advantage.</p>
+        <p><b>Missed matches:</b> missing a few of your team's matches is free (about what regular players miss, at least 1). In leagues only the current season counts; in internationals the last 12 months. Beyond that, every 10% of your team's matches you miss takes 5% off, up to 30%.</p>
       </div>
     </Section>
     <Section title="3. Who gets ranked">

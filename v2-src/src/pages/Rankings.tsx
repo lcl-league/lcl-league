@@ -46,7 +46,6 @@ export default function Rankings() {
   const up = movers.filter((r: any) => mv(r)! > 0).sort((a: any, b: any) => mv(b)! - mv(a)! || a.rank - b.rank).slice(0, 5);
   const down = movers.filter((r: any) => mv(r)! < 0).sort((a: any, b: any) => mv(a)! - mv(b)! || a.rank - b.rank).slice(0, 5);
   const fresh = rows.filter((r: any) => mv(r) == null).slice(0, 5);
-  const MISS = (M.cfg?.rankWeights?.missed != null) ? +M.cfg.rankWeights.missed : LCL.MISS_PCT;
   const what = kind === 'ar' ? 'all-rounders' : kind === 'bat' ? 'batters' : 'bowlers';
   return (
     <div className="space-y-5">
@@ -86,12 +85,14 @@ export default function Rankings() {
           { k: 'pw', h: 'Last wk', f: (r: any) => { const p = prev.get(r.p.key); return p ? `#${p.rank}` : '–'; }, v: (r: any) => -(prev.get(r.p.key)?.rank ?? 1e9), hideSm: true },
           ...(kind === 'ar' ? [{ k: 'b', h: 'Bat', f: (r: any) => r.bat, v: (r: any) => r.bat }, { k: 'w', h: 'Bowl', f: (r: any) => r.bowl, v: (r: any) => r.bowl }]
             : [{ k: 'i', h: 'Inns', f: (r: any) => r.inns, v: (r: any) => r.inns, hideSm: true }, { k: 'best', h: 'Best', f: (r: any) => <span title={`Last played ${dfmt(String(r.last).slice(0, 10))}`}>{r.best}</span>, v: (r: any) => r.best, hideSm: true },
-              { k: 'ms', h: 'Missed', f: (r: any) => r.missed ? <span title={`${r.team ? r.team.name : 'His team'} played ${r.missed} match${r.missed > 1 ? 'es' : ''} without him in the last 12 months: rating −${Math.round((1 - Math.pow(1 - MISS, r.missed)) * 100)}%`} className="text-red">{r.missed} <span className="text-[10.5px]">(−{Math.round((1 - Math.pow(1 - MISS, r.missed)) * 100)}%)</span></span> : '–', v: (r: any) => r.missed || 0, hideSm: true },
+              { k: 'ms', h: 'Missed', f: (r: any) => { const when = dom ? 'this season' : 'in the last 12 months';
+                return !r.missed ? '–' : r.cut ? <span title={`${r.team ? r.team.name : 'His team'} played ${r.missed} of ${r.tg} matches without him ${when}. ${r.allowed} are free, so the rating is reduced by ${Math.round(r.cut * 100)}%`} className="text-red">{r.missed}/{r.tg} <span className="text-[10.5px]">(−{Math.round(r.cut * 100)}%)</span></span>
+                : <span title={`Missed ${r.missed} of ${r.tg} ${when}: within the ${r.allowed} free, no reduction`} className="text-mute">{r.missed}/{r.tg}</span>; }, v: (r: any) => r.cut || 0, hideSm: true },
             ]),
           { k: 'tr', h: 'Trend', f: (r: any) => <Spark h={[...(hist.get(r.p.key) || []).filter((x: any) => x.d < W.asOf), { d: W.asOf, rating: r.rating }]} />, hideSm: true }
         ]} />
         {!q && T?.key === 'L:LCL' && <Link to="/week" className="card flex items-center justify-between p-3 text-[13px] hover:text-gold"><b>⭐ Team of the Week</b><span className="text-mute">Open →</span></Link>}
-        <p className="text-[12px] text-mute">Every innings earns match points from its scorecard (runs adjusted for strike rate; wickets plus economy). Bigger matches count a little more, recent ones most. Fewer than 10 innings (batting) or 10 spells (bowling) scales that rating down; each match his team plays without him takes {Math.round(MISS * 1000) / 10}% off. ± is the rating change since last week; Trend is the rating in each weekly table. <Link to="/rankings/how" className="text-gold">Full explanation ›</Link></p>
+        <p className="text-[12px] text-mute">Every innings earns match points from its scorecard (runs adjusted for strike rate; wickets plus economy). Bigger matches count a little more, recent ones most. Fewer than 10 innings (batting) or 10 spells (bowling) scales that rating down; missing a few of his team's matches is normal. Leagues count only his team's current season (internationals: the last 12 months); the free share is what this table's regular players miss (always at least 1 match). Beyond that, every 10% of his team's matches missed takes 5% off, up to 30%. Ratings only change when his team plays. ± is the rating change since last week; Trend is the rating in each weekly table. <Link to="/rankings/how" className="text-gold">Full explanation ›</Link></p>
       </> : <>
         <Seg label="Format" value={tf} onChange={setTf} options={Object.keys(teamR).map(k => [k, fmtName(k)])} />
         {(teamR as any)[tf]?.length ? <DataTable rowKey={(r: any) => r.t.code} rows={(teamR as any)[tf]} cols={[
