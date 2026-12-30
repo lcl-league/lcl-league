@@ -956,7 +956,8 @@ const LCL = (() => {
         x.bat.forEach(({ e }) => { if (!e.b) return; const r = Math.min(1000, batMP(e, x.m.format).mp * I); bs += w * r; bw += w; bi++; best = Math.max(best, r); });
         x.bowl.forEach(({ e }) => { if (!e.balls) return; const r = Math.min(1000, bowlMP(e, x.m.format).mp * I); os += w * r; ow += w; oi++; bestB = Math.max(bestB, r); });
       });
-      const ramp = n < 10 ? 0.5 + 0.05 * n : 1;
+      // fewer than 10 innings in that skill scales the rating down (batting counts innings batted, bowling counts spells bowled; owner's decision, 30 Dec 2026)
+      const ramp = k => k < 10 ? 0.5 + 0.05 * k : 1;
       // to be ranked: at least RANK_MIN innings in this table, and a match in it within 2 years of its latest match
       const mine = p.matches.filter(x => inMs.has(x.m) && x.team).sort((a, b) => String(a.m.date).localeCompare(String(b.m.date)));
       const last = mine.length ? String(mine[mine.length - 1].m.date) : '', active = last >= cutoff;
@@ -967,8 +968,8 @@ const LCL = (() => {
         missed = (byTeam.get(team) || []).filter(m => String(m.date) >= from && !played.has(m)).length;
       }
       const decay = Math.pow(1 - MISS, missed);
-      if (bw && bi >= RANK_MIN && active) res.bat.push({ p, rating: Math.round(bs / bw * ramp * decay), inns: bi, n, best: Math.round(best), last, missed, team, provisional: false });
-      if (ow && oi >= RANK_MIN && active) res.bowl.push({ p, rating: Math.round(os / ow * ramp * decay), inns: oi, n, best: Math.round(bestB), last, missed, team, provisional: false });
+      if (bw && bi >= RANK_MIN && active) res.bat.push({ p, rating: Math.round(bs / bw * ramp(bi) * decay), inns: bi, n, best: Math.round(best), last, missed, team, provisional: false });
+      if (ow && oi >= RANK_MIN && active) res.bowl.push({ p, rating: Math.round(os / ow * ramp(oi) * decay), inns: oi, n, best: Math.round(bestB), last, missed, team, provisional: false });
     });
     res.bat.sort((a, b) => b.rating - a.rating); res.bowl.sort((a, b) => b.rating - a.rating);
     const bm = new Map(res.bowl.map(r => [r.p, r]));

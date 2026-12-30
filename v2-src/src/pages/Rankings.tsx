@@ -91,7 +91,7 @@ export default function Rankings() {
           { k: 'tr', h: 'Trend', f: (r: any) => <Spark h={[...(hist.get(r.p.key) || []).filter((x: any) => x.d < W.asOf), { d: W.asOf, rating: r.rating }]} />, hideSm: true }
         ]} />
         {!q && T?.key === 'L:LCL' && <Link to="/week" className="card flex items-center justify-between p-3 text-[13px] hover:text-gold"><b>⭐ Team of the Week</b><span className="text-mute">Open →</span></Link>}
-        <p className="text-[12px] text-mute">Every innings earns match points from its scorecard (runs adjusted for strike rate; wickets plus economy). Bigger matches count a little more, recent ones most. Fewer than 10 matches scales a rating down; each match his team plays without him takes {Math.round(MISS * 1000) / 10}% off. ± is the rating change since last week; Trend is the rating in each weekly table. <Link to="/rankings/how" className="text-gold">Full explanation ›</Link></p>
+        <p className="text-[12px] text-mute">Every innings earns match points from its scorecard (runs adjusted for strike rate; wickets plus economy). Bigger matches count a little more, recent ones most. Fewer than 10 innings (batting) or 10 spells (bowling) scales that rating down; each match his team plays without him takes {Math.round(MISS * 1000) / 10}% off. ± is the rating change since last week; Trend is the rating in each weekly table. <Link to="/rankings/how" className="text-gold">Full explanation ›</Link></p>
       </> : <>
         <Seg label="Format" value={tf} onChange={setTf} options={Object.keys(teamR).map(k => [k, fmtName(k)])} />
         {(teamR as any)[tf]?.length ? <DataTable rowKey={(r: any) => r.t.code} rows={(teamR as any)[tf]} cols={[
