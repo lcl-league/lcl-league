@@ -55,15 +55,15 @@ export default function QuizGame({ a, who, onExit, photoFor }: { a: Adapter; who
       busy.current['q' + idx] = true; const my = idx; const go = (n = 0) => a.question(my).then(q => { setQv(x => ({ ...x, [my]: q })); setQErr(''); }).catch((e: any) => { if (idxRef.current !== my) return; if (n >= 1) setQErr(/abort|timeout|network|fetch/i.test(String(e?.message || e)) ? 'Slow connection — still trying…' : String(e?.message || 'Still trying…')); setTimeout(() => go(n + 1), n < 3 ? 300 : 800); }); go();
     }
     if ((phase.k === 'reveal' || phase.k === 'break') && !rv[idx] && !busy.current['r' + idx]) {
-      busy.current['r' + idx] = true; const my = idx; const go = (n = 0) => a.reveal(my).then(r => setRv(x => ({ ...x, [my]: r }))).catch(() => n < 60 && setTimeout(() => go(n + 1), 300)); go();
+      busy.current['r' + idx] = true; const my = idx; const go = (n = 0) => a.reveal(my).then(r => setRv(x => ({ ...x, [my]: r }))).catch(() => { if (idxRef.current === my || n < 20) setTimeout(() => go(n + 1), n < 5 ? 300 : 1000); }); go();   // keep trying while this answer is on screen
     }
     if (phase.k === 'final' && !board && !busy.current.board) { busy.current.board = true; setTimeout(() => a.board().then(setBoard).catch(() => setBoard([])), 600); }
   }, [phase.k, idx]);
 
   // fetch the next question up to 10 s early (it stays hidden until its reading time), so a slow moment never costs a question
   useEffect(() => {
-    const j = S.findIndex(x => x.read > now); if (j < 0 || qv[j] || busy.current['q' + j] || S[j].read - now > 10000) return;
-    busy.current['q' + j] = true; const go = (n = 0) => a.question(j).then(q => setQv(x => ({ ...x, [j]: q }))).catch(() => { if (n < 40) setTimeout(() => go(n + 1), 700); }); go();
+    const j = S.findIndex(x => x.read > now); if (j < 0 || qv[j] || busy.current['p' + j] || busy.current['q' + j] || S[j].read - now > 10000) return;
+    busy.current['p' + j] = true; const go = (n = 0) => a.question(j).then(q => setQv(x => ({ ...x, [j]: q }))).catch(() => { if (n < 14 && Date.now() < S[j].read + 2000) setTimeout(() => go(n + 1), 900); }); go();   // own key: never blocks the main loader
   }, [now]);
   // live: join, keep saying "I'm here" every 10 s, and see who is online / how many have answered (every 3 s)
   const [taken, setTaken] = useState(false);
