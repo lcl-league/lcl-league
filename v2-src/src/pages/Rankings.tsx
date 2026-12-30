@@ -98,7 +98,7 @@ export default function Rankings() {
           { k: 'rk', h: '#', l: true, f: (r: any) => <b className={r.rank <= 3 ? 'text-gold' : 'text-mute'}>{r.rank}</b> },
           { k: 't', h: 'Team', l: true, f: (r: any) => <span className="flex items-center gap-2.5"><TeamBadge t={r.t} size={30} /><TeamLink t={r.t} className="font-semibold" />{r.inactive && <span className="text-[10.5px] text-mute">inactive</span>}</span> },
           { k: 'm', h: 'Matches', f: (r: any) => r.m.length ?? r.m }, { k: 'w', h: 'W', f: (r: any) => r.w }, { k: 'l', h: 'L', f: (r: any) => r.l },
-          { k: 'pts', h: 'Points', f: (r: any) => n0(r.pts), hideSm: true }, { k: 'rt', h: 'Rating', f: (r: any) => <b className="text-ink">{r.rating}</b>, v: (r: any) => r.rating }
+          { k: 'pts', h: 'Points', f: (r: any) => n0(r.pts), hideSm: true }, { k: 'rt', h: 'Rating', f: (r: any) => <b className="text-ink">{(Math.round(r.rating * 100) / 100).toFixed(2)}</b>, v: (r: any) => r.rating }
         ]} /> : <Empty title="No team rankings for this format" />}
         <p className="text-[12px] text-mute">International team ratings from results over the ranking period, weighted towards recent matches. League teams are ranked by their tournament points tables.</p>
       </>}
