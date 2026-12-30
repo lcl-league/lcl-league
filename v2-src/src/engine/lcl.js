@@ -942,11 +942,17 @@ const LCL = (() => {
     const MISS = (model.cfg.rankWeights && model.cfg.rankWeights.missed != null) ? +model.cfg.rankWeights.missed : MISS_PCT;
     const win0 = latest ? new Date(new Date(latest.slice(0, 10)) - 365 * 864e5).toISOString().slice(0, 10) : '';
     const byTeam = new Map(); ms.forEach(m => m._teams.forEach(t => { let a = byTeam.get(t); if (!a) byTeam.set(t, a = []); a.push(m); }));
+    // the ageing clock for each player is the date of his own team's latest match in this table, so his rating only
+    // changes when his team plays this format (owner's decision, 30 Dec 2026)
+    const teamLast = new Map(); byTeam.forEach((list, t) => teamLast.set(t, list.reduce((d, m) => String(m.date) > d ? String(m.date) : d, '').slice(0, 10)));
     model.players.forEach(p => {
       let bs = 0, bw = 0, bi = 0, os = 0, ow = 0, oi = 0, n = 0, best = 0, bestB = 0;
+      const mine0 = p.matches.filter(x => inMs.has(x.m) && x.team).sort((a, b) => String(a.m.date).localeCompare(String(b.m.date)));
+      const t0 = mine0.length ? mine0[mine0.length - 1].team : null;
+      const clock = (t0 && teamLast.get(t0)) || (mine0.length ? String(mine0[mine0.length - 1].m.date).slice(0, 10) : asOf);
       p.matches.forEach(x => {
         if (!inMs.has(x.m)) return; n++;
-        const w = wOf(x.m), I = importance(x.m);
+        const w = recencyW(model, x.m.date, clock), I = importance(x.m);
         x.bat.forEach(({ e }) => { if (!e.b) return; const r = Math.min(1000, batMP(e, x.m.format).mp * I); bs += w * r; bw += w; bi++; best = Math.max(best, r); });
         x.bowl.forEach(({ e }) => { if (!e.balls) return; const r = Math.min(1000, bowlMP(e, x.m.format).mp * I); os += w * r; ow += w; oi++; bestB = Math.max(bestB, r); });
       });
