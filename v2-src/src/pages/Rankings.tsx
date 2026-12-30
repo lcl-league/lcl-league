@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { LCL, useData } from '../lib/data';
 import { useAuth } from '../lib/auth';
-import { ShareTop10, TeamOfWeek } from '../components/Week';
+import { ShareTop10 } from '../components/Week';
 import { dfmt, fx, n0 } from '../lib/format';
 import { fmtName } from '../lib/hooks';
 import { Avatar, DataTable, Empty, Loading, PageHead, PlayerLink, Section, Seg, TeamBadge, TeamLink } from '../components/ui';
@@ -70,14 +70,6 @@ export default function Rankings() {
           <div className="mt-2 w-full truncate font-semibold group-hover:text-gold">{r.p.name}</div>
           <div className="score text-[26px] text-gold">{r.rating}</div>{r.team && <div className="text-[11.5px] text-mute">{r.team.code}</div>}
         </Link>)}</div>}
-        {!q && (up.length > 0 || down.length > 0 || fresh.length > 0) && <div className="grid gap-3 md:grid-cols-3">
-          {[['📈 Biggest climbers', up, 'text-pitch'], ['📉 Biggest drops', down, 'text-red'], ['🆕 New in the table', fresh, 'text-sky-400']].map(([t, L, c]: any) => L.length > 0 && <div key={t} className="card p-3">
-            <b className="text-[13px]">{t}</b>
-            {L.map((r: any) => { const d = mv(r), x = dr(r); return <Link key={r.p.key} to={`/players/${r.p.slug}`} className="mt-1.5 flex items-center gap-2 text-[13px] hover:text-gold"><Avatar p={r.p} size={26} /><span className="min-w-0 flex-1 truncate">{r.p.name}</span>
-              <span className="text-[11.5px] text-mute">#{r.rank}{d != null ? ` (was #${prev.get(r.p.key).rank})` : ''}</span>{d != null ? <b className={`w-10 text-right ${c}`}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</b> : <b className={`w-10 text-right ${c}`}>{r.rating}</b>}{x != null && <span className={`hidden w-12 text-right text-[11.5px] sm:block ${x > 0 ? 'text-pitch' : x < 0 ? 'text-red' : 'text-mute'}`}>{x > 0 ? '+' : x < 0 ? '−' : ''}{Math.abs(x)}</span>}</Link>; })}
-          </div>)}
-        </div>}
-        {!q && T?.key === 'L:LCL' && <TeamOfWeek />}
         <DataTable rowKey={(r: any) => r.p.key} rows={shown} limit={50} empty={kind === 'ar' ? 'All-rounder ratings need both a batting and a bowling rating of at least 200.' : 'No ranked players yet.'} cols={[
           { k: 'rk', h: '#', l: true, f: (r: any) => <span className="flex flex-col items-start leading-tight"><b className={r.rank <= 3 ? 'text-gold' : 'text-mute'}>{r.rank}</b><Move d={mv(r)} /></span>, v: (r: any) => -r.rank },
           { k: 'p', h: 'Player', l: true, f: (r: any) => <span className="flex items-center gap-2.5"><Avatar p={r.p} size={32} /><span className="min-w-0"><PlayerLink p={r.p} />{r.provisional && <span className="ml-1 text-[10.5px] text-mute">provisional</span>}{r.team && <span className="block text-[11px] text-mute sm:hidden">{r.team.code}</span>}</span></span> },
@@ -91,6 +83,14 @@ export default function Rankings() {
             ]),
           { k: 'tr', h: 'Trend', f: (r: any) => <Spark h={[...(hist.get(r.p.key) || []).filter((x: any) => x.d < W.asOf), { d: W.asOf, rating: r.rating }]} />, hideSm: true }
         ]} />
+        {!q && (up.length > 0 || down.length > 0 || fresh.length > 0) && <div className="grid gap-3 md:grid-cols-3">
+          {[['📈 Biggest climbers', up, 'text-pitch'], ['📉 Biggest drops', down, 'text-red'], ['🆕 New in the table', fresh, 'text-sky-400']].map(([t, L, c]: any) => L.length > 0 && <div key={t} className="card p-3">
+            <b className="text-[13px]">{t}</b>
+            {L.map((r: any) => { const d = mv(r), x = dr(r); return <Link key={r.p.key} to={`/players/${r.p.slug}`} className="mt-1.5 flex items-center gap-2 text-[13px] hover:text-gold"><Avatar p={r.p} size={26} /><span className="min-w-0 flex-1 truncate">{r.p.name}</span>
+              <span className="text-[11.5px] text-mute">#{r.rank}{d != null ? ` (was #${prev.get(r.p.key).rank})` : ''}</span>{d != null ? <b className={`w-10 text-right ${c}`}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</b> : <b className={`w-10 text-right ${c}`}>{r.rating}</b>}{x != null && <span className={`hidden w-12 text-right text-[11.5px] sm:block ${x > 0 ? 'text-pitch' : x < 0 ? 'text-red' : 'text-mute'}`}>{x > 0 ? '+' : x < 0 ? '−' : ''}{Math.abs(x)}</span>}</Link>; })}
+          </div>)}
+        </div>}
+        {!q && T?.key === 'L:LCL' && <Link to="/week" className="card flex items-center justify-between p-3 text-[13px] hover:text-gold"><b>⭐ Team of the Week</b><span className="text-mute">Open →</span></Link>}
         <p className="text-[12px] text-mute">Every innings earns match points from its scorecard (runs adjusted for strike rate; wickets plus economy). Bigger matches count a little more, recent ones most. Fewer than 10 matches scales a rating down; each match his team plays without him takes {Math.round(MISS * 1000) / 10}% off. ± is the rating change since last week; Trend is the rating in each weekly table. <Link to="/rankings/how" className="text-gold">Full explanation ›</Link></p>
       </> : <>
         <Seg label="Format" value={tf} onChange={setTf} options={Object.keys(teamR).map(k => [k, fmtName(k)])} />
