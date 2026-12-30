@@ -594,9 +594,7 @@ const LCL = (() => {
     const act = k => f[k] && f[k] !== 'all';
     if (!act('tour') && !act('team') && !act('ground') && !act('year') && !act('month')) {
       const cat = f.cat && f.cat !== 'all' ? f.cat : null, fm = f.fmt && f.fmt !== 'all' ? f.fmt : null;
-      // a domestic format played in only one league (Club = LCL, 100 Ball = The Hundred) uses that league's official totals
-      const lgs = fm && FMT_CAT(fm) !== 'International' && cat !== 'International' ? [...new Set(model.matches.filter(m => !m.lite && m._cat === 'Domestic' && m.format === fm && m._tour && m._tour.league).map(m => m._tour.league))] : [];
-      const sid = !cat && !fm ? 'career' : !fm ? (cat === 'International' ? 'intl' : 'dom') : FMT_CAT(fm) === 'International' && cat !== 'Domestic' ? 'fmt:' + fm : lgs.length === 1 ? 'comp:' + lgs[0] : null;
+      const sid = !cat && !fm ? 'career' : !fm ? (cat === 'International' ? 'intl' : 'dom') : FMT_CAT(fm) === 'International' && cat !== 'Domestic' ? 'fmt:' + fm : null;
       if (sid) {
         const byKey = new Map(rows.map((r, i) => [r.p.key, i]));
         model.players.forEach(p => {
