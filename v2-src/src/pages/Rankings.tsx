@@ -113,7 +113,7 @@ export function Stats() {
   const [f, setF] = useState(ALL);
   const [b, setB] = useState('runs');
   const [q, setQ] = useState('');
-  const agg = useMemo(() => M ? LCL.aggregate(M, f).filter((r: any) => (f.team === 'all' || true)) : [], [M, f]);
+  const agg = useMemo(() => M ? LCL.aggregate(M, { ...f, scorecards: true }) : [], [M, f]);
   const rec = useMemo(() => M && (b === 'hs' || b === 'bb') ? (() => {
     const ms = M.matches.filter((m: any) => (f.cat === 'all' || m._cat === f.cat) && (f.fmt === 'all' || m.format === f.fmt) && (f.tour === 'all' || m._tour.key === f.tour) && inPeriod(m.date, f.year || 'all', f.month || 'all'));
     const out: any[] = [];
@@ -152,7 +152,7 @@ export function Stats() {
       <div className="hscroll-hint no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:flex-wrap sm:px-0 sm:![mask-image:none] sm:![-webkit-mask-image:none]">{BOARDS.map(([k, l]) => <button key={k} onClick={() => setB(k)} className={`chip !h-9 !px-3.5 !text-[12.5px] ${b === k ? '!bg-gold !text-[#1a1203] !border-gold' : ''}`}>{l}</button>)}</div>
       <div className="flex flex-wrap items-center gap-2">{b !== 'career' && <Filters f={f} set={setF} />}<label className="relative ml-auto"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" /><input className="input h-10 w-52 pl-9" placeholder="Filter by player" value={q} onChange={e => setQ(e.target.value)} /></label></div>
       <Section title={BOARDS.find(x => x[0] === b)![1]}>{board}</Section>
-      {b !== 'career' && b !== 'hs' && b !== 'bb' && <p className="text-[11.5px] text-mute">{[f.tour, f.team, f.year, f.month].some(v => v && v !== 'all') ? 'Filtered by tournament, team or date: counted from full match scorecards.' : 'Whole-career numbers match each player’s profile (official STUMPS career totals plus every scorecard since).'}</p>}
+      {b !== 'career' && b !== 'hs' && b !== 'bb' && <p className="text-[11.5px] text-mute">Counted from uploaded match scorecards only. LCL = Club-format scorecards, The Hundred = 100-ball scorecards; Leagues = both. Player profiles show official STUMPS career totals, which also include older matches without a scorecard.</p>}
     </div>
   );
 }

@@ -592,7 +592,8 @@ const LCL = (() => {
     // whole-career views (no tournament / team / ground / year / month picked): use the official STUMPS career totals,
     // so the Statistics page, records and the player's own profile always show the same numbers
     const act = k => f[k] && f[k] !== 'all';
-    if (!act('tour') && !act('team') && !act('ground') && !act('year') && !act('month')) {
+    // f.scorecards: count only uploaded scorecards (the Statistics page; owner's decision, 30 Dec 2026)
+    if (!f.scorecards && !act('tour') && !act('team') && !act('ground') && !act('year') && !act('month')) {
       const cat = f.cat && f.cat !== 'all' ? f.cat : null, fm = f.fmt && f.fmt !== 'all' ? f.fmt : null;
       const sid = !cat && !fm ? 'career' : !fm ? (cat === 'International' ? 'intl' : 'dom') : FMT_CAT(fm) === 'International' && cat !== 'Domestic' ? 'fmt:' + fm : null;
       if (sid) {
