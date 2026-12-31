@@ -28,9 +28,9 @@ const STEPS = {
   mw: { every: 25 }, md: { every: 10 }, dots: { every: 500 }, d: { every: 10 }, ht: { every: 1 }, ti: { first: [1, 3], every: 5 },
   ...(M.cfg.milestoneSteps2 || {})
 };
-// some stats only make sense at the wider levels (no "10 ducks against Ireland" or "1 hat-trick for Mumbai Indians")
-const ONLY = { d: ['career', 'comp', 'fmt'], ht: ['career', 'comp', 'fmt'], ti: ['career'], md: ['career', 'intl', 'dom', 'comp', 'fmt'], dots: ['career', 'intl', 'dom', 'comp', 'fmt'] };
-const stepsFor = (o, stat) => { const s = STEPS[stat]; if (ONLY[stat] && !ONLY[stat].includes(o.kind)) return null; return s ? { first: o.kind === 'career' ? (s.first || []) : [], every: s.every } : null; };
+// every stat counts at every level (owner, 31 Dec 2026): career, international, domestic, format, LCL, tournament, team, v opponent
+const ONLY = {};
+const stepsFor = (o, stat) => { const s = STEPS[stat]; if (ONLY[stat] && !ONLY[stat].includes(o.kind)) return null; return s ? { first: o.kind === 'career' || stat === 'ti' ? (s.first || []) : [], every: s.every } : null; };
 const crossings = (S, a, b) => { const out = []; if (b <= a) return out; S.first.forEach(v => { if (v > a && v <= b) out.push(v); }); for (let t = (Math.floor(a / S.every) + 1) * S.every; t <= b; t += S.every) if (!out.includes(t)) out.push(t); return out.sort((x, y) => x - y); };
 const nextOf = (S, v) => { const f = S.first.find(x => x > v); const e = (Math.floor(v / S.every) + 1) * S.every; return f != null && f < e ? f : e; };
 const stepBefore = (S, next) => { const prev = [...S.first, ...Array.from({ length: Math.floor(next / S.every) }, (_, i) => (i) * S.every)].filter(x => x < next); return next - Math.max(0, ...prev); };
