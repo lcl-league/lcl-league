@@ -10,6 +10,10 @@ const { LCL } = await import(join(ROOT, 'v2-src/src/engine/lcl.js'));
 const league = JSON.parse(readFileSync(join(ROOT, 'data/league.json'), 'utf8'));
 let s09 = null; try { s09 = JSON.parse(readFileSync(join(ROOT, 'data/s09.json'), 'utf8')); } catch { }
 const M = LCL.build(league);
+
+// a tournament's champion: the one the owner set, else the winner of its final (from the final's scorecard)
+{ const fin = new Map(); M.matches.forEach(m => { if (m._tour && !m._tour.series && m._final && m._winner && (!fin.has(m._tour.key) || String(m.date) > String(fin.get(m._tour.key).date))) fin.set(m._tour.key, m); });
+  M.matches.forEach(m => { if (m._tour && !m._tour.champion && fin.has(m._tour.key)) m._tour.champion = fin.get(m._tour.key)._winner.name; }); }
 const LAB = {
   r: 'runs', w: 'wickets', f4: 'fours', s6: 'sixes', m: 'matches', f50: 'fifties', f100: 'hundreds', w5: 'five-wicket hauls', w3: 'three-wicket hauls',
   potm: 'Player of the Match awards', cw: 'wins as captain', cm: 'matches as captain', mw: 'matches won', md: 'maidens', dots: 'dot balls',

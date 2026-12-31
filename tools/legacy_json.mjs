@@ -7,6 +7,10 @@ import { batted, bowled, crossed, ranked } from './legacy_core.mjs';
 const ROOT = new URL('..', import.meta.url).pathname;
 const { LCL } = await import(new URL('../v2-src/src/engine/lcl.js', import.meta.url));
 const M = LCL.build(JSON.parse(fs.readFileSync(ROOT + 'data/league.json')));
+
+// a tournament's champion: the one the owner set, else the winner of its final (from the final's scorecard)
+{ const fin = new Map(); M.matches.forEach(m => { if (m._tour && !m._tour.series && m._final && m._winner && (!fin.has(m._tour.key) || String(m.date) > String(fin.get(m._tour.key).date))) fin.set(m._tour.key, m); });
+  M.matches.forEach(m => { if (m._tour && !m._tour.champion && fin.has(m._tour.key)) m._tour.champion = fin.get(m._tour.key)._winner.name; }); }
 const P = [...M.players.values()];
 const day = d => String(d || '').slice(0, 10);
 const lastDate = M.matches.map(m => day(m.date)).filter(Boolean).sort().pop();
@@ -96,10 +100,12 @@ for (const S of SCOPES) {
   R('Tournament legends', 'Most Player of the Match awards', top(S.id, s => s.potm).filter(r => r.st.potm > 0), s => s.potm + ' awards');
   R('Tournament legends', 'Most matches', top(S.id, s => s.m), s => fmtN(s.m) + ' matches');
   // team records from scorecards (every match since 2020)
-  const teamInn = []; for (const m of M.matches) { if (m.lite || !m.date || !inScope(S.id, { m })) continue; (m.innings || []).forEach((i, n) => teamInn.push({ m, i, n, team: nice(i.team || i._team?.name), won: m._winner && nice(m._winner.name) === nice(i.team || i._team?.name) })); }
+  const teamInn = []; for (const m of M.matches) { if (m.lite || !m.date || !inScope(S.id, { m })) continue; (m.innings || []).forEach((i, n) => teamInn.push({ m, i, n, team: nice(i._team?.name || i.team), won: m._winner && nice(m._winner.name) === nice(i._team?.name || i.team) })); }
   const tr = (title, rows, val) => rows.length && records.push({ scope: S.id, scopeLabel: S.label, group: 'Team records', title, holders: rows.map(r => ({ team: r.team, value: val(r), date: day(r.m.date), mid: r.m.id, tour: r.m._tour?.raw })) });
   tr('Highest team total', teamInn.filter(t => t.i.total != null).sort((a, b) => b.i.total - a.i.total).slice(0, 5), t => `${t.i.total}/${t.i.wkts ?? ''}`.replace(/\/$/, ''));
-  tr('Lowest completed team total', teamInn.filter(t => t.i.total != null && !t.won && t.n === (t.m.innings.length - 1)).sort((a, b) => a.i.total - b.i.total).slice(0, 5), t => `${t.i.total}/${t.i.wkts ?? ''}`.replace(/\/$/, ''));
+  // all out = every batter but one dismissed (works for any team size, e.g. LCL sides with fewer players)
+  const allOut = t => t.i.wkts != null && (t.m._cat === 'International' ? t.i.wkts >= 10 : t.i.wkts >= 5 && t.i.wkts >= (t.i.batting || []).filter(b => !b.placeholder).length - 1);
+  tr('Lowest all-out team total', teamInn.filter(t => t.i.total != null && allOut(t)).sort((a, b) => a.i.total - b.i.total).slice(0, 5), t => `${t.i.total}/${t.i.wkts ?? ''}`.replace(/\/$/, ''));
   tr('Highest successful chase', teamInn.filter(t => t.won && t.n === 1 && t.m.innings.length === 2 && t.i.total != null).sort((a, b) => b.i.total - a.i.total).slice(0, 5), t => `${t.i.total}/${t.i.wkts ?? ''}`.replace(/\/$/, ''));
   const wins = M.matches.filter(m => !m.lite && m.date && inScope(S.id, { m }) && m.result && m._winner);
   const byRuns = wins.filter(m => m.result.type === 'runs').sort((a, b) => b.result.margin - a.result.margin).slice(0, 5);
@@ -108,16 +114,68 @@ for (const S of SCOPES) {
   const streak = {}; const best = {}; for (const m of M.matches.filter(m => !m.lite && m.date && inScope(S.id, { m }) && m._teams).sort((a, b) => String(a.date).localeCompare(String(b.date)))) for (const t of m._teams) { const nm = nice(t.name); const w = m._winner && nice(m._winner.name) === nm; streak[nm] = w ? (streak[nm] || 0) + 1 : 0; if (w && streak[nm] > (best[nm]?.n || 0)) best[nm] = { n: streak[nm], date: day(m.date) }; }
   const bs = Object.entries(best).sort((a, b) => b[1].n - a[1].n).slice(0, 5);
   if (bs.length) records.push({ scope: S.id, scopeLabel: S.label, group: 'Team records', title: 'Most consecutive victories', holders: bs.map(([team, v]) => ({ team, value: v.n + ' wins in a row', date: v.date })) });
+
+  // ---- more records (owner's list, 31 Dec 2026): all from scorecards in this scope ----
+  const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+  const ovs = b => `${Math.floor(b / 6)}.${b % 6}`;
+  const PI = []; for (const p of P) for (const x of p.matches) { if (x.m.lite || !x.m.date || !inScope(S.id, x)) continue; PI.push({ p, x }); }
+  const opp = x => (x.m._teams || []).find(t => x.team && t.name !== x.team.name);
+  const H = (p, x, value) => ({ k: p.key, n: p.name, s: p.slug, team: teamOf(p), value, date: day(x.m.date), mid: x.m.id, tour: x.m._tour?.raw, vs: opp(x) ? nice(opp(x).name) : '' });
+  const add = (group, title, holders, extra = {}) => holders.length && records.push({ scope: S.id, scopeLabel: S.label, group, title, holders, ...extra });
+  // record history: every time the record was broken, oldest first (from scorecards)
+  const progress = (evs, better) => { let best = null; const out = []; evs.sort((a, b) => a.date.localeCompare(b.date)).forEach(e => { if (!best || better(e, best)) { best = e; out.push(e); } }); return out.reverse().slice(0, 6).map(e => ({ n: e.n, value: e.value, date: e.date })); };
+  // innings records
+  const bats = [], spells = [];
+  PI.forEach(({ p, x }) => { x.bat.forEach(({ e }) => { if (e.b != null && (e.r || 0) >= 6 * (e.s6 || 0) + 4 * (e.f4 || 0)) bats.push({ p, x, e }); });   // skip innings whose boundaries add up to more than the runs (a scorecard error)
+  x.bowl.forEach(({ e }) => { if (e.balls) spells.push({ p, x, e }); }); });
+  const hsAll = bats.map(({ p, x, e }) => ({ ...H(p, x, `${e.r}${e.out ? '' : '*'} (${e.b})`), r: e.r, b: e.b }));
+  const hsRec = records.find(r => r.scope === S.id && r.title === 'Highest individual score'); if (hsRec) hsRec.hist = progress(hsAll.slice(), (a, b) => a.r > b.r);
+  const bfAll = spells.map(({ p, x, e }) => ({ ...H(p, x, `${e.w}/${e.r}`), w: e.w, r: e.r }));
+  const bfRec = records.find(r => r.scope === S.id && r.title === 'Best bowling figures'); if (bfRec) bfRec.hist = progress(bfAll.slice(), (a, b) => a.w > b.w || (a.w === b.w && a.r < b.r));
+  const s6i = bats.filter(b => (b.e.s6 || 0) > 0).map(({ p, x, e }) => ({ ...H(p, x, `${e.s6} sixes (${e.r} off ${e.b})`), s6: e.s6, r: e.r }));
+  add('Batting legends', 'Most sixes in an innings', s6i.slice().sort((a, b) => b.s6 - a.s6 || b.r - a.r).slice(0, 5), { hist: progress(s6i.slice(), (a, b) => a.s6 > b.s6) });
+  add('Batting legends', 'Highest strike rate in a 50+ innings', bats.filter(b => b.e.r >= 50 && b.e.b > 0).map(({ p, x, e }) => ({ ...H(p, x, `${(e.r / e.b * 100).toFixed(1)} (${e.r} off ${e.b})`), sr: e.r / e.b })).sort((a, b) => b.sr - a.sr).slice(0, 5));
+  add('Bowling legends', 'Most economical spell (min 2 overs)', spells.filter(b => b.e.balls >= 12).map(({ p, x, e }) => ({ ...H(p, x, `${(e.r / e.balls * 6).toFixed(2)} (${e.w}/${e.r} in ${ovs(e.balls)} ov)`), ec: e.r / e.balls, w: e.w })).sort((a, b) => a.ec - b.ec || b.w - a.w).slice(0, 5));
+  // career batting average and strike rate (official totals where STUMPS has them)
+  R('Batting legends', 'Best batting average (min 20 innings)', top(S.id, s => s.r / (s.inn - s.no), true, s => s.inn >= 20 && s.inn - s.no > 0), s => (s.r / (s.inn - s.no)).toFixed(2));
+  R('Batting legends', 'Best career strike rate (min 500 balls)', top(S.id, s => s.r / s.b * 100, true, s => s.b >= 500), s => (s.r / s.b * 100).toFixed(1));
+  // captaincy
+  const cap = new Map(); PI.forEach(({ p, x }) => { if (!x.captain) return; const c = cap.get(p.key) || { p, m: 0, w: 0 }; c.m++; if (x.m._winner && x.team && x.m._winner.name === x.team.name) c.w++; cap.set(p.key, c); });
+  add('Tournament legends', 'Most wins as captain', [...cap.values()].filter(c => c.w > 0).sort((a, b) => b.w - a.w || a.m - b.m).slice(0, 5).map(c => ({ k: c.p.key, n: c.p.name, s: c.p.slug, team: teamOf(c.p), value: `${c.w} wins in ${c.m}` })));
+  // one season / one tournament edition
+  const ed = new Map(); PI.forEach(({ p, x }) => { const t = x.m._tour; if (!t) return; const k = p.key + '|' + t.key; const c = ed.get(k) || { p, t, r: 0, w: 0, s6: 0, last: '' }; x.bat.forEach(({ e }) => { c.r += e.r || 0; c.s6 += e.s6 || 0; }); x.bowl.forEach(({ e }) => { c.w += e.w || 0; }); if (day(x.m.date) > c.last) c.last = day(x.m.date); ed.set(k, c); });
+  const edName = c => c.t.raw || c.t.name;
+  const one = S.id.startsWith('comp:') ? 'season' : 'tournament';
+  for (const [st, lab] of [['r', 'runs'], ['w', 'wickets'], ['s6', 'sixes']]) add('Season & tournament records', `Most ${lab} in one ${one}`, [...ed.values()].filter(c => c[st] > 0).sort((a, b) => b[st] - a[st]).slice(0, 5).map(c => ({ k: c.p.key, n: c.p.name, s: c.p.slug, team: teamOf(c.p), value: `${fmtN(c[st])} ${lab}`, tour: edName(c), date: c.last })));
+  // partnerships (Test, ODI, T20 scorecards have the fall of wickets in batting order)
+  const parts = []; M.matches.forEach(m => { if (m.lite || !m.date || !inScope(S.id, { m })) return; (m.innings || []).forEach(inn => LCL.partnerships(inn).forEach(pt => { if (pt.a && pt.b && pt.runs > 0) parts.push({ m, pt, team: nice(inn._team?.name || inn.team) }); })); });
+  if (parts.length) {
+    const PV = q => ({ n: `${q.pt.a.name} & ${q.pt.b.name}`, team: q.team, value: `${q.pt.runs}${q.pt.unbroken ? '*' : ''} (${q.pt.balls} balls)`, date: day(q.m.date), mid: q.m.id, tour: q.m._tour?.raw, runs: q.pt.runs });
+    const all = parts.map(PV);
+    add('Partnerships', 'Highest partnership', all.slice().sort((a, b) => b.runs - a.runs).slice(0, 5), { hist: progress(all.slice(), (a, b) => a.runs > b.runs) });
+    const perW = []; for (let w = 1; w <= 10; w++) { const b = parts.filter(q => q.pt.wkt === w).sort((a, c) => c.pt.runs - a.pt.runs)[0]; if (b) perW.push({ ...PV(b), lab: ord(w) + ' wkt' }); }
+    add('Partnerships', 'Highest partnership for each wicket', perW, { labelled: true });
+  }
+  // against each opponent (career only): most runs and most wickets v each team
+  if (S.id === 'career') {
+    const vs = new Map(); PI.forEach(({ p, x }) => { const o = opp(x); if (!o) return; const on = nice(o.name), k = on + '|' + p.key; const c = vs.get(k) || { on, p, r: 0, w: 0 }; x.bat.forEach(({ e }) => c.r += e.r || 0); x.bowl.forEach(({ e }) => c.w += e.w || 0); vs.set(k, c); });
+    const byOpp = new Map(); vs.forEach(c => byOpp.set(c.on, (byOpp.get(c.on) || []).concat([c])));
+    [...byOpp.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([on, cs]) => {
+      const r = cs.slice().sort((a, b) => b.r - a.r)[0], w = cs.slice().sort((a, b) => b.w - a.w)[0];
+      const hs = []; if (r && r.r > 0) hs.push({ k: r.p.key, n: r.p.name, s: r.p.slug, value: `${fmtN(r.r)} runs`, lab: 'Most runs' }); if (w && w.w > 0) hs.push({ k: w.p.key, n: w.p.name, s: w.p.slug, value: `${fmtN(w.w)} wickets`, lab: 'Most wickets' });
+      add('Against each opponent', `v ${on}`, hs, { labelled: true });
+    });
+  }
 }
 // championships (from each tournament's champion)
 const champs = {}; const tours = new Map(); for (const m of M.matches) if (m._tour && m._tour.champion) { const t = tours.get(m._tour.key) || { key: m._tour.key, name: m._tour.raw || m._tour.name, champion: nice(m._tour.champion), last: '', cat: m._cat }; if (day(m.date) > t.last) { t.last = day(m.date); t.mid = m.id; } tours.set(m._tour.key, t); }
 for (const t of tours.values()) champs[t.champion] = (champs[t.champion] || 0) + 1;
 const cs = Object.entries(champs).sort((a, b) => b[1] - a[1]).slice(0, 8);
-if (cs.length) records.push({ scope: 'career', scopeLabel: 'All LCL cricket', group: 'Tournament legends', title: 'Most championships (teams)', holders: cs.map(([team, n]) => ({ team, value: n + ' titles' })) });
+if (cs.length) records.push({ scope: 'career', scopeLabel: 'All LCL cricket', group: 'Tournament legends', title: 'Most championships (teams)', holders: cs.map(([team, n]) => ({ team, value: n + (n === 1 ? ' title' : ' titles') })) });
 // champion players: played for the champion team in that tournament
 const champPlayers = {}; for (const p of P) for (const x of p.matches) { const t = tours.get(x.m._tour?.key); if (t && x.team && nice(x.team.name) === t.champion) (champPlayers[p.key] ||= new Set()).add(t.name); }
 const cp = Object.entries(champPlayers).map(([k, s]) => ({ k, n: M.players.get(k).name, slug: M.players.get(k).slug, c: s.size })).sort((a, b) => b.c - a.c).slice(0, 5);
-if (cp.length) records.push({ scope: 'career', scopeLabel: 'All LCL cricket', group: 'Tournament legends', title: 'Most championships (players)', holders: cp.map(r => ({ k: r.k, n: r.n, s: r.slug, value: r.c + ' titles' })) });
+if (cp.length) records.push({ scope: 'career', scopeLabel: 'All LCL cricket', group: 'Tournament legends', title: 'Most championships (players)', holders: cp.map(r => ({ k: r.k, n: r.n, s: r.slug, value: r.c + (r.c === 1 ? ' title' : ' titles') })) });
 // Player of the Tournament (finished tournaments only)
 const pot = {}; for (const t of M.tours.values()) { let a = null; try { a = LCL.awards(M, t).list.find(x => x.id === 'pot' && !/so far/i.test(x.name)); } catch { } if (a?.p && t._champ) (pot[a.p.key] ||= { p: a.p, n: 0, tours: [] }) && (pot[a.p.key].n++, pot[a.p.key].tours.push(t.name)); }
 const potTop = Object.values(pot).sort((a, b) => b.n - a.n).slice(0, 5);
@@ -226,6 +284,8 @@ for (const p of P) {
 }
 function pick(s) { return { m: s.m, r: s.r, w: s.w, f50: s.f50, f100: s.f100, s6: s.s6, f4: s.f4, w5: s.w5, potm: s.potm }; }
 
+// equal values share a place (1, 1, 3)
+records.forEach(r => { if (r.labelled) return; let prev = null, rk = 0; r.holders.forEach((h, i) => { if (h.value !== prev) rk = i + 1; h.rk = rk; prev = h.value; }); });
 fs.writeFileSync(ROOT + 'data/legacy.json', JSON.stringify({ updated: new Date().toISOString(), lastDate, scopes: SCOPES, incomplete, speed, records, history, events, players, watch, drafts, watchDrafts }));
 fs.writeFileSync(ROOT + 'data/legacy_drafts.json', JSON.stringify({ updated: new Date().toISOString(), drafts, watchDrafts }));   // small file for the Supabase autopilot (57/60)
 console.log(`legacy.json: ${Object.values(speed).reduce((a, s) => a + Object.keys(s).length, 0)} speed lists, ${records.length} records, ${history.length} history entries, ${events.length} recent achievements, incomplete careers per format:`, incomplete);

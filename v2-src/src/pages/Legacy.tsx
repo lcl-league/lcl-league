@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { Empty, Loading, PageHead, Seg } from '../components/ui';
-import { dfmt } from '../lib/format';
+import { dfmt, titleCase } from '../lib/format';
 import { PosterBtn } from './Milestones';
 import { badgesOf, DEFAULT_BADGES, DEFAULT_WATCH, eventText, legacyApi, loadLegacy, waShare, watchText, type Badge, type LAudit, type LegacyData, type LEvent, type LPost, type LSettings, type LWatch } from '../lib/legacy';
 
@@ -88,8 +88,13 @@ function Hof({ d }: { d: LegacyData }) {
     {groups.map(g => <div key={g}><h3 className="mb-2 text-[13px] font-bold uppercase tracking-wider text-gold">{g}</h3>
       <div className="grid gap-3 md:grid-cols-2">{recs.filter(r => r.group === g).map((r, i) => <div key={i} className="card p-4">
         <p className="text-[12px] font-semibold text-mute">{r.title}</p>
-        {r.holders.slice(0, 1).map((h, j) => <div key={j} className="mt-1 flex items-baseline justify-between gap-2"><b className="truncate text-[16px]">{h.s ? <Link to={`/players/${h.s}`} className="hover:text-gold">{h.n}</Link> : h.team || h.n}</b><span className="shrink-0 font-extrabold text-gold">{h.value}</span></div>)}
-        {r.holders.length > 1 && <ol className="mt-2 space-y-0.5 text-[12.5px] text-mute">{r.holders.slice(1, 5).map((h, j) => <li key={j} className="flex justify-between gap-2"><span className="truncate">{j + 2}. {h.n || h.team}</span><span>{h.value}</span></li>)}</ol>}
+        {(r as any).labelled ? <ul className="mt-1 space-y-1">{r.holders.map((h: any, j: number) => <li key={j} className="flex items-baseline justify-between gap-2 text-[13px]"><span className="min-w-0 truncate"><span className="mr-1.5 text-[11px] font-bold uppercase text-mute">{h.lab}</span>{h.s ? <Link to={`/players/${h.s}`} className="font-semibold hover:text-gold">{h.n}</Link> : <b>{h.n || h.team}</b>}</span><span className="shrink-0 font-bold text-gold">{h.value}</span></li>)}</ul> : <>
+        {r.holders.slice(0, 1).map((h: any, j) => <div key={j} className="mt-1"><div className="flex items-baseline justify-between gap-2"><b className="truncate text-[16px]">{h.s ? <Link to={`/players/${h.s}`} className="hover:text-gold">{h.n}</Link> : h.n || h.team}</b><span className="shrink-0 font-extrabold text-gold">{h.value}</span></div>
+          {(h.vs || h.tour || h.date) && <p className="text-[11.5px] text-mute">{[h.vs ? 'v ' + h.vs : '', h.tour ? titleCase(h.tour) : '', h.date ? dfmt(h.date) : ''].filter(Boolean).join(' · ')}</p>}</div>)}
+        {r.holders.length > 1 && <ol className="mt-2 space-y-0.5 text-[12.5px] text-mute">{r.holders.slice(1, 5).map((h: any, j) => <li key={j} className="flex justify-between gap-2"><span className="truncate">{h.rk || j + 2}. {h.n || h.team}</span><span>{h.value}</span></li>)}</ol>}
+        {(r as any).hist?.length > 1 && <details className="mt-2 text-[12px]"><summary className="cursor-pointer font-semibold text-sub">📜 Record history</summary>
+          <ol className="mt-1 space-y-0.5 text-mute">{(r as any).hist.map((h: any, j: number) => <li key={j} className="flex justify-between gap-2"><span className="truncate">{j === 0 ? '👑 ' : ''}{h.n}</span><span className="shrink-0">{h.value} · {dfmt(h.date)}</span></li>)}</ol></details>}
+        </>}
       </div>)}</div></div>)}
   </div>;
 }
