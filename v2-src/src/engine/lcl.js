@@ -1678,7 +1678,9 @@ const LCL = (() => {
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
   function dataChecks(model) {
     const full = model.matches.filter(m => !m.lite), out = { sums: [], dups: [], noResult: [], pdfOnly: [], stale: [], missing: [], setup: {} };
+    const accepted = new Set(((model.cfg || {}).acceptedCards || {}).ids || []);   // the owner accepted these as STUMPS originals
     full.forEach(m => {
+      if (accepted.has(m.id)) return;
       m.innings.forEach((i, k) => {
         const sum = i.batting.reduce((a, b) => a + (b.r || 0), 0) + (i.extras || 0);
         if (sum !== i.total) out.sums.push({ m, key: m.id + ':s' + k, t: `Innings ${k + 1} (${i.team}): batting ${sum - (i.extras || 0)} + extras ${i.extras || 0} = ${sum}, but total is ${i.total}` });

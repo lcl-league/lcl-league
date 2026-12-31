@@ -42,7 +42,7 @@ export function ScorecardHealth() {
   return (
     <Section title="🩺 Scorecard health check">
       <div className="card card-pad space-y-3">
-        <p className="text-[13px] text-sub">{d.cards.length ? <>Checked all {d.checked} scorecards. <b>{d.cards.length}</b> have numbers that don't add up. {counts.missing ? <>Most important: <b>{counts.missing}</b> with missing bowling — send their STUMPS PDF to fill them in.</> : null}</> : <>All {d.checked} scorecards add up. ✅</>}</p>
+        <p className="text-[13px] text-sub">{d.cards.length ? <>Checked all {d.checked} scorecards. <b>{d.cards.length}</b> have numbers that don't add up. {counts.missing ? <>Most important: <b>{counts.missing}</b> with missing bowling — send their STUMPS PDF to fill them in.</> : null}</> : <>All {d.checked} scorecards add up. ✅</>}{(d as any).accepted ? <> ({(d as any).accepted} with a small error inside the STUMPS PDF itself were accepted as they are.)</> : null}</p>
         {ok && accepted > 0 && <button className="text-[12px] text-gold underline" onClick={() => setShowOk(!showOk)}>{showOk ? '← Back to open warnings' : `Show ${accepted} accepted as fine`}</button>}
         {err && <p className="text-[12.5px] text-red">{err}</p>}
         {d.cards.length > 0 && <Seg label="Filter" value={k} onChange={setK} options={opts} />}

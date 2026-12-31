@@ -14,17 +14,19 @@ def kind(w):
 
 def main():
     d = json.load(open(os.path.join(ROOT, 'data', 'league.json')))
-    out = []
+    acc = set(((d.get('config') or {}).get('acceptedCards') or {}).get('ids') or [])   # owner accepted as STUMPS originals
+    out = []; accepted = 0
     for m in d['matches']:
         for i, inn in enumerate(m.get('innings') or []): inn.setdefault('num', i + 1)
         ws = check(m)
         if not ws: continue
+        if m['id'] in acc: accepted += 1; continue
         out.append({'id': m['id'], 'date': (m.get('date') or '')[:10], 'tournament': m.get('tournament'), 'format': m.get('format'),
                     'teams': m.get('teams'), 'issues': [{'kind': kind(w), 'text': w} for w in ws]})
     out.sort(key=lambda x: x['date'], reverse=True)
     rank = {'missing': 0, 'overs': 1, 'wickets': 2, 'outs': 3, 'runs': 4, 'other': 5}
     for x in out: x['issues'].sort(key=lambda i: rank[i['kind']])
-    json.dump({'checked': len(d['matches']), 'at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'cards': out},
+    json.dump({'checked': len(d['matches']), 'accepted': accepted, 'at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'cards': out},
               open(os.path.join(ROOT, 'data', 'health.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     print('health:', len(out), 'scorecards with issues')
 
