@@ -29,7 +29,7 @@ const STEPS = {
   ...(M.cfg.milestoneSteps2 || {})
 };
 // every stat counts at every level (owner, 31 Dec 2026): career, international, domestic, format, LCL, tournament, team, v opponent
-const ONLY = {};
+const ONLY = { ti: ['career', 'intl', 'dom', 'comp', 'fmt', 'team', 'dteam', 'tour'] };   // a title is won by a team, not against one opponent
 const stepsFor = (o, stat) => { const s = STEPS[stat]; if (ONLY[stat] && !ONLY[stat].includes(o.kind)) return null; return s ? { first: o.kind === 'career' || stat === 'ti' ? (s.first || []) : [], every: s.every } : null; };
 const crossings = (S, a, b) => { const out = []; if (b <= a) return out; S.first.forEach(v => { if (v > a && v <= b) out.push(v); }); for (let t = (Math.floor(a / S.every) + 1) * S.every; t <= b; t += S.every) if (!out.includes(t)) out.push(t); return out.sort((x, y) => x - y); };
 const nextOf = (S, v) => { const f = S.first.find(x => x > v); const e = (Math.floor(v / S.every) + 1) * S.every; return f != null && f < e ? f : e; };
