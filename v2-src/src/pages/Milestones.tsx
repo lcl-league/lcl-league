@@ -9,11 +9,11 @@ import { dfmt, titleCase } from '../lib/format';
 // Data: data/milestones.json (written on every scorecard import); admins also get a notification for each new one.
 type Up = { k: string; n: string; s: string; stat: string; label: string; st?: string; w?: string; lv?: string; v: number; next: number; need: number; step?: number; t: string };
 type Done = { id: string; k: string; n: string; s: string; stat: string; label: string; st?: string; w?: string; lv?: string; v: number; first?: boolean; d: string; mid: string; vs: string; t: string };
-const ICON: Record<string, string> = { r: '🏏', w: '🎯', f4: '4️⃣', s6: '6️⃣', m: '🧢', f50: '5️⃣0️⃣', f100: '💯', w5: '🖐️', potm: '🏅', cw: '👑' };
+const ICON: Record<string, string> = { r: '🏏', w: '🎯', f4: '4️⃣', s6: '6️⃣', m: '🧢', f50: '5️⃣0️⃣', f100: '💯', w5: '🖐️', w3: '🎳', potm: '🏅', cw: '👑' };
 const ONE: Record<string, string> = { runs: 'run', wickets: 'wicket', fours: 'four', sixes: 'six', matches: 'match', fifties: 'fifty', hundreds: 'hundred', 'five-wicket hauls': 'five-wicket haul', 'Player of the Match awards': 'Player of the Match award', 'wins as captain': 'win as captain' };
 const LEVELS: [string, string][] = [['all', 'All levels'], ['career', '🌍 Career'], ['intl', '🌐 International'], ['dom', '🏟️ Domestic & LCL'], ['team', '🛡️ For a team'], ['fmt', '📋 Format'], ['tour', '🏆 Tournament'], ['season', '📅 This season'], ['vs', '⚔️ Against a team']];
 const what = (x: Up | Done) => x.lv && x.lv !== 'career' ? `${x.st} ${x.w}` : `career ${x.st || x.label}`;
-const STATS: [string, string][] = [['all', 'All'], ['r', 'Runs'], ['w', 'Wickets'], ['s6', 'Sixes'], ['f4', 'Fours'], ['m', 'Matches'], ['f50', 'Fifties'], ['f100', 'Hundreds'], ['w5', '5-wicket hauls'], ['potm', 'Player of the Match'], ['cw', 'Captain wins']];
+const STATS: [string, string][] = [['all', 'All'], ['r', 'Runs'], ['w', 'Wickets'], ['s6', 'Sixes'], ['f4', 'Fours'], ['m', 'Matches'], ['f50', 'Fifties'], ['f100', 'Hundreds'], ['w3', '3-wicket hauls'], ['w5', '5-wicket hauls'], ['potm', 'Player of the Match'], ['cw', 'Captain wins']];
 
 export default function Milestones() {
   const { M, s09 } = useData();

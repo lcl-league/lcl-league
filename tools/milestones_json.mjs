@@ -9,8 +9,8 @@ const { LCL } = await import(join(ROOT, 'v2-src/src/engine/lcl.js'));
 const league = JSON.parse(readFileSync(join(ROOT, 'data/league.json'), 'utf8'));
 let s09 = null; try { s09 = JSON.parse(readFileSync(join(ROOT, 'data/s09.json'), 'utf8')); } catch { }
 const M = LCL.build(league);
-const LAB = { r: 'runs', w: 'wickets', f4: 'fours', s6: 'sixes', m: 'matches', f50: 'fifties', f100: 'hundreds', w5: 'five-wicket hauls', potm: 'Player of the Match awards', cw: 'wins as captain' };
-const NEAR = { r: 60, w: 5, f4: 6, s6: 5, m: 3, f50: 1, f100: 0, w5: 1, potm: 2, cw: 3 };          // "close" = this much (or less) still needed (0 = no "upcoming", e.g. a hundred)
+const LAB = { r: 'runs', w: 'wickets', f4: 'fours', s6: 'sixes', m: 'matches', f50: 'fifties', f100: 'hundreds', w5: 'five-wicket hauls', w3: 'three-wicket hauls', potm: 'Player of the Match awards', cw: 'wins as captain' };
+const NEAR = { r: 60, w: 5, f4: 6, s6: 5, m: 3, f50: 1, f100: 0, w5: 1, w3: 1, potm: 2, cw: 3 };          // "close" = this much (or less) still needed (0 = no "upcoming", e.g. a hundred)
 // one season (a tournament played in the last 60 days) counts in smaller steps, and "close" is nearer
 const SEASON_STEP = { r: 100, w: 10, f4: 10, s6: 10 }, SEASON_NEAR = { r: 25, w: 3, f4: 3, s6: 3 };          // "close" = this much (or less) still needed
 const squad = new Map();
@@ -25,13 +25,13 @@ const daysBefore = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDat
 const ORDER = { career: 0, intl: 1, dom: 2, comp: 3, fmt: 4, team: 5, dteam: 6, tour: 7, season: 8, vs: 9 };
 const FMTS = { Test: 'Tests', ODI: 'ODIs', T20: 'T20Is', T10: 'T10Is', '100 Ball': '100-ball internationals' };
 const nice = t => String(t || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace('Gaints', 'Giants').replace(/\bLcl\b/, 'LCL');
-const from = daysBefore(lastDate, 60), steps = { r: 500, w: 50, f4: 50, s6: 50, m: 50, f50: 5, f100: 1, w5: 5, potm: 10, cw: 25, ...(M.cfg.milestoneSteps || {}) };
+const from = daysBefore(lastDate, 60), steps = { r: 500, w: 50, f4: 50, s6: 50, m: 50, f50: 5, f100: 1, w5: 5, w3: 10, potm: 10, cw: 25, ...(M.cfg.milestoneSteps || {}) };
 const won = x => !!(x.m._winner && x.team && x.m._winner.name === x.team.name);
 const opp = x => (x.m._teams || []).find(t => x.team && t.name !== x.team.name);
-const zero = () => ({ m: 0, r: 0, w: 0, f4: 0, s6: 0, f50: 0, f100: 0, w5: 0, potm: 0, cw: 0 });
+const zero = () => ({ m: 0, r: 0, w: 0, f4: 0, s6: 0, f50: 0, f100: 0, w5: 0, w3: 0, potm: 0, cw: 0, bi: 0 });
 function add(c, x) {
   c.m++; let r = 0, w = 0;
-  x.bat.forEach(({ e }) => { r += e.r || 0; c.f4 += e.f4 || 0; c.s6 += e.s6 || 0; }); x.bowl.forEach(({ e }) => { w += e.w || 0; if ((e.w || 0) >= 5) c.w5++; });
+  x.bat.forEach(({ e }) => { r += e.r || 0; c.f4 += e.f4 || 0; c.s6 += e.s6 || 0; }); x.bowl.forEach(({ e }) => { w += e.w || 0; if ((e.w || 0) >= 5) c.w5++; if ((e.w || 0) >= 3) c.w3++; if (e.balls) c.bi++; });
   c.r += r; c.w += w; if (r >= 100) c.f100++; else if (r >= 50) c.f50++;
   if (x.potm) c.potm++; if (x.captain && won(x)) c.cw++; return c;
 }
@@ -44,7 +44,10 @@ function scopesOf(p) {
   group(x => opp(x), x => opp(x).name, nm => ({ id: 'vs:' + nm, kind: 'vs', label: nice(nm) }));
   group(x => recentTours.has(x.m._tour && x.m._tour.key), x => x.m._tour.key, k => { const t = M.matches.find(m => m._tour && m._tour.key === k)._tour; return { id: 'season:' + k, kind: 'season', label: t.raw || t.name }; });
   // Player of the Match and captain wins come from the scorecards wherever STUMPS has no total for them
-  out.forEach(o => { if (o.src !== 'stumps') return; const t = sc.filter(x => inScope(o, x)).reduce(add, zero()); if (o.s.potm == null) o.s.potm = t.potm; o.s.cw = t.cw; });
+  // three-wicket hauls (3 or more wickets in an innings) come only from scorecards: STUMPS has no total for them, so a level
+  // gets them only when every bowling innings there has a scorecard (never a guessed number)
+  out.forEach(o => { if (o.src !== 'stumps') return; const t = sc.filter(x => inScope(o, x)).reduce(add, zero()); if (o.s.potm == null) o.s.potm = t.potm; o.s.cw = t.cw;
+    o.s.w3 = o.s.winn != null && t.bi >= o.s.winn ? t.w3 : null; });
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
 }
 function inScope(o, x) {
