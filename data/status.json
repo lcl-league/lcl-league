@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T16:27:20.000Z",
+ "updated": "2027-01-01T22:31:52.000Z",
  "fixtures": [
   {
    "id": "s-2026-11-05-indiaa-irelandd",
@@ -804,15 +804,6 @@
   }
  ],
  "matches": [
-  {
-   "id": "iklt7972",
-   "date": "2026-10-02T10:35",
-   "tournament": "INDIA VS NEW ZEALAND 2026",
-   "teams": [
-    "INDIAA",
-    "NEWZEALANDD"
-   ]
-  },
   {
    "id": "oubo3659",
    "date": "2026-10-03T13:32",
@@ -1712,6 +1703,24 @@
     "CHENNAI SUPER KINGS",
     "MUMBAI INDIANS"
    ]
+  },
+  {
+   "id": "ykhs6044",
+   "date": "2027-01-01T20:41",
+   "tournament": "LCL S09",
+   "teams": [
+    "GUJARAT TITANS",
+    "SUNRISERS HYDERABAD"
+   ]
+  },
+  {
+   "id": "omuc7690",
+   "date": "2027-01-01T20:49",
+   "tournament": "LCL S09",
+   "teams": [
+    "ROYAL CHALLENGERS BANGALORE",
+    "RAJASTHAN ROYALS"
+   ]
   }
  ],
  "home": {
@@ -1720,20 +1729,20 @@
   "q": 4,
   "table": [
    {
+    "name": "Gujarat Titans",
+    "code": "GT",
+    "p": 13,
+    "w": 10,
+    "pts": 20,
+    "nrr": 3.016
+   },
+   {
     "name": "Delhi Capitals",
     "code": "DC",
     "p": 11,
     "w": 9,
     "pts": 18,
     "nrr": 3.624
-   },
-   {
-    "name": "Gujarat Titans",
-    "code": "GT",
-    "p": 12,
-    "w": 9,
-    "pts": 18,
-    "nrr": 3.193
    },
    {
     "name": "Lucknow Super Giants",
@@ -1754,18 +1763,18 @@
    {
     "name": "Sunrisers Hyderabad",
     "code": "SH",
-    "p": 12,
+    "p": 13,
     "w": 8,
     "pts": 16,
-    "nrr": 0.549
+    "nrr": 0.39
    },
    {
     "name": "Royal Challengers Bangalore",
     "code": "RCB",
-    "p": 11,
+    "p": 12,
     "w": 5,
     "pts": 10,
-    "nrr": -0.792
+    "nrr": -1.462
    },
    {
     "name": "Kolkata Knight Riders",
@@ -1784,20 +1793,20 @@
     "nrr": -1.818
    },
    {
+    "name": "Rajasthan Royals",
+    "code": "RR",
+    "p": 12,
+    "w": 2,
+    "pts": 4,
+    "nrr": -2.996
+   },
+   {
     "name": "Chennai Super Kings",
     "code": "CSK",
     "p": 12,
     "w": 2,
     "pts": 4,
     "nrr": -3.988
-   },
-   {
-    "name": "Rajasthan Royals",
-    "code": "RR",
-    "p": 11,
-    "w": 1,
-    "pts": 2,
-    "nrr": -4.028
    }
   ]
  },

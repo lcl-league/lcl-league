@@ -1,1 +1,30 @@
-{}
+{
+ "1": {
+  "status": "published",
+  "match": "ykhs6044",
+  "teams": [
+   "GUJARAT TITANS",
+   "SUNRISERS HYDERABAD"
+  ],
+  "date": "2027-01-01T20:41",
+  "text": "GUJARAT TITANS won by 10 runs",
+  "potm": "Mohammed Jaseel",
+  "replaced": false,
+  "file": "Document from mohammedjaseelka.pdf",
+  "at": "2027-01-01T22:31:52.910948+00:00"
+ },
+ "2": {
+  "status": "published",
+  "match": "omuc7690",
+  "teams": [
+   "ROYAL CHALLENGERS BANGALORE",
+   "RAJASTHAN ROYALS"
+  ],
+  "date": "2027-01-01T20:49",
+  "text": "RAJASTHAN ROYALS won by 5 wickets",
+  "potm": "Subin Lcl",
+  "replaced": false,
+  "file": "Document from mohammedjaseelka.pdf",
+  "at": "2027-01-01T22:31:52.910948+00:00"
+ }
+}
