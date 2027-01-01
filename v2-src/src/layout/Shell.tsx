@@ -135,7 +135,7 @@ export default function Shell() {
           <button className="grid h-10 w-10 place-items-center rounded-xl text-sub hover:bg-card2 lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={21} /></button>
           <Link to="/" className="flex items-center gap-2.5 mr-auto">
             <span className="relative shrink-0"><img src={LOGO} alt="" className="h-9 w-9 rounded-xl ring-1 ring-gold/40" />
-              {Date.now() < Date.parse('2027-01-01T23:59:59+04:00') && <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border border-white bg-[#bef24a] px-1 text-[9px] font-black leading-[13px] text-[#061230]" title="Happy New Year 2027">2027</span>}</span>
+              </span>
             <span className="leading-none"><span className="hidden font-disp text-[22px] font-extrabold tracking-wide min-[400px]:block">LCL</span><span className="hidden text-[10px] font-semibold uppercase tracking-[.2em] text-mute sm:block">Legendary Cricket League</span></span>
           </Link>
           <Link to="/search" className="hidden md:flex h-10 w-72 items-center gap-2 rounded-xl border border-line bg-card2 px-3 text-[13px] text-mute hover:border-gold/50"><Search size={16} />Search players, teams, matches…<kbd className="ml-auto rounded border border-line px-1.5 text-[10px]">/</kbd></Link>
